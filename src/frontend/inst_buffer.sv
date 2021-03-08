@@ -33,7 +33,7 @@ chk_inst_re: assert property (@(posedge clk_i) disable iff (rst_i) (stall | flus
 
 chk_free_cnt: assert property (@(posedge clk_i) disable iff (rst_i) rff_free_cnt <= DEPTH) else $error("%m: instruction buffer credit calculation overflow");
 
-chk_overflow: assert property (@(posedge clk_i) disable iff (rst_i) line_valid |-> (rff_rd_ptr != rff_wr_ptr || rff_free_cnt == DEPTH) else $error("%m: instruction buffer overflow");
+chk_overflow: assert property (@(posedge clk_i) disable iff (rst_i) line_valid |-> (rff_rd_ptr != rff_wr_ptr || rff_free_cnt == DEPTH)) else $error("%m: instruction buffer overflow");
 `endif // VERILATOR
 `endif // SYNTHESIS
 
@@ -41,9 +41,9 @@ chk_overflow: assert property (@(posedge clk_i) disable iff (rst_i) line_valid |
 
 logic [1:0] incr_rd_ptr;
 logic is_top_rvc, rd_ptr_en;
-always_comb begin     
+always_comb begin
     //read instruction from buffer
-    is_top_rvc     = apd_pkg::is_inst_rvc(dff_inst_buf[rff_rd_ptr]][1:0]);
+    is_top_rvc     = apd_pkg::is_inst_rvc(dff_inst_buf[rff_rd_ptr][1:0]);
     inst_valid     = (rff_free_cnt <= DEPTH-2) | ((rff_free_cnt == DEPTH-1) & ~is_top_rvc); 
     incr_rd_ptr    = is_top_rvc ? 1 : 2;
     rd_ptr_en      = inst_valid & inst_re & ~stall;
@@ -58,7 +58,7 @@ always_comb begin
         
 end
 
-always_ff @(posedge clk_i) begin
+always_ff @(posedge clk_i) begin : update_ptr_cnt_ff
     if (rst_i) begin
         rff_free_cnt    <= DEPTH;
         rff_rd_ptr      <= '0; 
@@ -84,7 +84,7 @@ always_ff @(posedge clk_i) begin
 end
 
 //refill response
-always_ff @(posedge clk_i) begin
+always_ff @(posedge clk_i) begin : update_ib_ff
     if (line_valid) begin
         for (int i=0;i<ENTRIESPERLINE;i++) 
             dff_inst_buf[rff_wr_ptr+i] <= line_in[i*16 +: 16];
