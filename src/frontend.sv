@@ -1,12 +1,13 @@
 
-module frontend import apd_pkg::*; #()
-(
+module frontend import apd_pkg::*; #(
+    parameter apd_pkg::apd_cfg_t ApdCfg = apd_pkg::ApdDefaultConfig
+) (
     input  logic                            clk_i,
     input  logic                            rst_i,
     input  logic                            flush_i,
     input  logic                            flush_bp_i,
     // global input
-    input  logic [riscv::VLEN-1:0]          boot_addr_i,
+    input  logic [riscv_pkg::VLEN-1:0]      boot_addr_i,
 
     // Instruction Fetch
     output icache_req_f2i_t                 icache_req_o,

@@ -1,5 +1,21 @@
 package apd_pkg;
-    import riscv::*;
+    import riscv_pkg::*;
+
+    // -------------------
+    // Global Configure
+    // -------------------
+    typedef struct packed {
+      // BPs
+      int                               RASDepth;
+      int                               BTBEntries;
+      int                               BHTEntries;
+    } apd_cfg_t;
+
+    localparam apd_cfg_t ApdDefaultConfig = '{
+      RASDepth: 2,
+      BTBEntries: 32,
+      BHTEntries: 128
+    };
 
     // -------------------
     // I$ parameter
@@ -18,6 +34,28 @@ package apd_pkg;
         return (inst_msb != 2'b11);
     endfunction
 
+    // btb
+    localparam BTB_OFFSET_LEN    = $clog2(INSTR_PER_FETCH);
+    localparam BTB_INDEX_LEN     = $clog2(ApdDefaultConfig.BTBEntries / INSTR_PER_FETCH);
+    localparam BTB_TAG_LEN       = riscv_pkg::VLEN - BTB_OFFSET_LEN - BTB_INDEX_LEN;
+
+    typedef struct packed {
+        logic                       valid;
+        logic [riscv_pkg::VLEN-1:0] pc;             // update at PC
+        logic [riscv_pkg::VLEN-1:0] target_address;
+    } btb_update_t;
+
+    typedef struct packed {
+        logic                       valid;
+        logic [BTB_TAG_LEN - 1:0]   tag;
+        logic [riscv_pkg::VLEN-1:0] target_address;
+    } btb_entry_t;
+
+    typedef struct packed {
+        logic                       valid;
+        logic [riscv_pkg::VLEN-1:0] target_address;
+    } btb_output_t;
+
 
 
 
@@ -26,15 +64,15 @@ package apd_pkg;
     // -------------------
     // I$ data requests
     typedef struct packed {
-        logic                     req;                    // request a new line
-        logic [riscv::VLEN-1:0]   vaddr;                  
+        logic                       req;                    // request a new line
+        logic [riscv_pkg::VLEN-1:0] vaddr;                  
     } icache_dreq_i_t;
 
     typedef struct packed {
-        logic                     ready;                  // icache is ready
-        logic                     valid;                  // the data is valid
-        logic [FETCH_WIDTH-1:0]   data;                   
-        logic [riscv::VLEN-1:0]   vaddr;                  // virtual address out
+        logic                       ready;                  // icache is ready
+        logic                       valid;                  // the data is valid
+        logic [FETCH_WIDTH-1:0]     data;                   
+        logic [riscv_pkg::VLEN-1:0] vaddr;                  // virtual address out
     } icache_dreq_o_t;
 
 endpackage // apd_pkg

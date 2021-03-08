@@ -1,5 +1,5 @@
 
-package riscv;
+package riscv_pkg;
 
     // ----------------------
     // Data and Address length
@@ -8,16 +8,16 @@ package riscv;
 
     // Warning: When using STD_CACHE, configuration must be PLEN=56 and VLEN=64
     // Warning: VLEN must be superior or equal to PLEN
-    localparam VLEN       = (XLEN == 32) ? 32 : 64;    // virtual address length
-    localparam PLEN       = (XLEN == 32) ? 32 : 56;    // physical address length
+    localparam VLEN       = 39;    // virtual address length
+    localparam PLEN       = 56;    // physical address length
 
     localparam IS_XLEN64  = (XLEN == 32) ? 1'b0 : 1'b1;
     localparam ModeW      = (XLEN == 32) ? 1 : 4;
     localparam ASIDW      = (XLEN == 32) ? 9 : 16;
     localparam PPNW       = (XLEN == 32) ? 22 : 44;
-    localparam VPN2       = (riscv::VLEN-31 < 8) ? riscv::VLEN-31 : 8;
+    localparam VPN2       = (riscv_pkg::VLEN-31 < 8) ? riscv_pkg::VLEN-31 : 8;
 
-    typedef logic [riscv::XLEN-1:0] xlen_t;
+    typedef logic [riscv_pkg::XLEN-1:0] xlen_t;
 
     // --------------------
     // Privilege Spec
