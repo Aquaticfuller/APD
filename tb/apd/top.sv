@@ -1,0 +1,114 @@
+
+
+import apd_pkg::*;
+
+module top 
+(
+  input logic                   clk_i,
+  input logic                   rst_ni
+);
+
+
+
+
+
+  apd dut
+  (
+    .clk_i              ( clk_i       ),
+    .rst_ni             ( rst_ni      ),
+
+    .boot_addr_i        ( 'h80000000  ), // TODO
+    .hart_id_i          ( '0          )  // TODO
+  );
+
+
+
+`ifdef VCS
+  int        report_f;
+`endif
+  string     image_f;
+  initial begin
+    int        f;
+    int        cnt = 0;
+    bit [63:0] data;
+    logic[31:0]    bdata;
+    int        num_byte;
+    string     kernel_f;
+    
+    string     weights_f;
+    string     report_file_f;
+    string     case_name;
+    bit [39:0] tohost_addr;
+    bit [39:0] image_addr;
+    bit [31:0] tohost_val;
+
+// Loading Image
+      $display("%t Start Loading Image from backdoor", $time);
+
+`ifdef VCS
+  if ($value$plusargs("backdoor_load_image=%s", image_f)) begin
+      $display("%t Start Loading image from backdoor", $time);
+      if ($value$plusargs("report_file=%s", report_file_f)) begin
+        report_f = $fopen(report_file_f, "a");
+        if ($value$plusargs("case_name=%s", case_name))
+          $fdisplay(report_f, "\ncase: %s", case_name);
+        else
+          $fdisplay(report_f, "\ncase: unknown", case_name);
+      end
+      else
+        report_f = 0;
+`endif
+
+      f = $fopen(image_f, "rb");
+      if (f == 0)
+        $display("TOP", $sformatf("Unable to open %s.hex for read", image_f));
+      image_addr ='h80000000; 
+      num_byte = $fread(bdata, f);
+      while (num_byte > 0) begin
+        // align byte endianess
+        if (num_byte == 4) begin
+          data[31:24] = bdata[7:0];
+          data[23:16] = bdata[15:8];
+          data[15:8]  = bdata[23:16];
+          data[7:0]   = bdata[31:24];
+        end
+        else if (num_byte == 3) begin
+          data[31:24] = 0;
+          data[23:16] = bdata[15:8];
+          data[15:8]  = bdata[23:16];
+          data[7:0]   = bdata[31:24];
+        end
+        else if (num_byte == 2) begin
+          data[31:24] = 0;
+          data[23:16] = 0;
+          data[15:8]  = bdata[23:16];
+          data[7:0]   = bdata[31:24];
+        end
+        else if (num_byte == 1) begin
+          data[31:24] = 0;
+          data[23:16] = 0;
+          data[15:8]  = 0;
+          data[7:0]   = bdata[31:24];
+        end
+
+        dut.icache_ideal_u.icache_q[image_addr >> 2] = data[31:0];
+        //$display("Address: 0x%h, Data: 0x%h", image_addr, data);
+        image_addr += 4;
+
+        num_byte = $fread(bdata, f);
+      end
+      while (image_addr < 'h8102ffff)
+      begin
+        dut.icache_ideal_u.icache_q[image_addr >> 2] = 32'd0;
+        image_addr += 4;
+      end
+      $display("%t Done Loading Image from backdoor. addr range: %h", $time, image_addr);
+    end
+`ifdef VCS
+  end
+`endif
+
+
+
+
+endmodule

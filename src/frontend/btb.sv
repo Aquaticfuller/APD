@@ -4,7 +4,7 @@ module btb #(
 )
 (
     input  logic                        clk_i,
-    input  logic                        rst_i,
+    input  logic                        rst_ni,
     input  logic                        btb_flush_i,
 
     input  logic [riscv_pkg::VLEN-1:0]  vpc_i,      // virtual PC from IF stage
@@ -47,8 +47,8 @@ module btb #(
     assign btb_update.target_address = btb_update_i.target_address;
 
     // ff part
-    always_ff @( posedge clk_i ) begin : btb_update_ff
-        if(rst_i) begin
+    always_ff @( posedge clk_i or negedge rst_ni ) begin : btb_update_ff
+        if(rst_ni) begin
             for (int i = 0; i < NR_ROWS; i++) begin
                 btb_q[i] <= '{default: 0};
             end

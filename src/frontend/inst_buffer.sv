@@ -3,7 +3,7 @@ module inst_buffer import apd_pkg::*;
 #(parameter DEPTH = apd_pkg::IB_FIFO_DEPTH, parameter LINEWIDTH = apd_pkg::FETCH_WIDTH) // Depth is in 16-bit RVC instructions
 (
     input  logic clk_i, 
-    input  logic rst_i,
+    input  logic rst_ni,
     input  logic flush,                         //flush instructin buffer
     input  logic stall,                         //pipeline stall
     input  logic [LINEWIDTH-1:0]   line_in,     //instruction in
@@ -21,7 +21,7 @@ localparam ENTRIESPERLINE = LINEWIDTH/16;
 
 //inst buffer pointers
 logic [DEPTHMSB:0]    rff_rd_ptr, rff_wr_ptr;
-logic [DEPTHMSB+1:0]  rff_free_cnt;             //number of free entries (credit based flow control)
+logic [DEPTHMSB+1:0]  rff_free_cnt, next_free_cnt;             //number of free entries (credit based flow control)
 
 rvc_inst_t dff_inst_buf[0:DEPTH-1];
 
@@ -29,11 +29,11 @@ rvc_inst_t dff_inst_buf[0:DEPTH-1];
 //buffer pointer assertions go here
 `ifndef SYNTHESIS
 `ifndef VERILATOR
-chk_inst_re: assert property (@(posedge clk_i) disable iff (rst_i) (stall | flush) |-> !inst_re) else $error("%m: instruction buffer is not supposed to be read during pipeline stall and flush");
+chk_inst_re: assert property (@(posedge clk_i) disable iff (!rst_ni) (stall | flush) |-> !inst_re) else $error("%m: instruction buffer is not supposed to be read during pipeline stall and flush");
 
-chk_free_cnt: assert property (@(posedge clk_i) disable iff (rst_i) rff_free_cnt <= DEPTH) else $error("%m: instruction buffer credit calculation overflow");
+chk_free_cnt: assert property (@(posedge clk_i) disable iff (!rst_ni) rff_free_cnt <= DEPTH) else $error("%m: instruction buffer credit calculation overflow");
 
-chk_overflow: assert property (@(posedge clk_i) disable iff (rst_i) line_valid |-> (rff_rd_ptr != rff_wr_ptr || rff_free_cnt == DEPTH)) else $error("%m: instruction buffer overflow");
+chk_overflow: assert property (@(posedge clk_i) disable iff (!rst_ni) line_valid |-> (rff_rd_ptr != rff_wr_ptr || rff_free_cnt == DEPTH)) else $error("%m: instruction buffer overflow");
 `endif // VERILATOR
 `endif // SYNTHESIS
 
@@ -51,15 +51,15 @@ always_comb begin
     inst_out = { dff_inst_buf[rff_rd_ptr+1], dff_inst_buf[rff_rd_ptr] };
     //refill request
     //issue inst buffer refill request as long as there are free spaces
-    ld_line = (rff_free_cnt >= ENTRIESPERLINE) & ~flush & ~stall & ~rst_i;
+    ld_line = (rff_free_cnt >= ENTRIESPERLINE) & ~flush & ~stall & rst_ni;
     
     //buffer credit calculation
     next_free_cnt = rff_free_cnt - ((ld_line & line_ready) ? ENTRIESPERLINE : 0) + ((inst_valid & inst_re) ? incr_rd_ptr : 0 );
         
 end
 
-always_ff @(posedge clk_i) begin : update_ptr_cnt_ff
-    if (rst_i) begin
+always_ff @(posedge clk_i or negedge rst_ni) begin : update_ptr_cnt_ff
+    if (!rst_ni) begin
         rff_free_cnt    <= DEPTH;
         rff_rd_ptr      <= '0; 
         rff_wr_ptr      <= '0;

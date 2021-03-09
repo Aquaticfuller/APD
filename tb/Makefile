@@ -1,0 +1,114 @@
+# Copyright 2021 RISC-V International Open Source Laboratory (RIOS Lab). All rights reserved.
+# Use of this source code is governed by a BSD-style
+# license that can be found in the LICENSE file.
+
+RTL_ROOT          = ../src
+RTL_CACHE_PATH    = $(RTL_ROOT)/cache_subsystem
+RTL_FRANTEND_PATH = $(RTL_ROOT)/frontend
+RTL_LIB_PATH      = ../include
+
+TB_ROOT           = ../tb
+TB_APD            = $(TB_ROOT)/apd
+
+TOP_NAME          = Vtestbench
+
+# vpath %.vh $(RTL_ROOT)/common
+
+SIM_FILES         = $(wildcard $(TB_APD)/*.sv)
+LIB_FILES         = $(RTL_LIB_PATH)/riscv_pkg.sv \
+					$(RTL_LIB_PATH)/apd_pkg.sv
+RTL_FILES         = $(wildcard $(RTL_CACHE_PATH)/*.sv) \
+					$(wildcard $(RTL_FRANTEND_PATH)/*.sv) \
+					$(wildcard $(RTL_ROOT)/*.sv)
+
+VERILATOR_FILES =   testbench.sv $(LIB_FILES)  \
+                    $(SIM_FILES) $(RTL_FILES) --exe $(TB_ROOT)/sim_main.cpp 
+
+ifeq ($(JOBS),)
+  JOBS := $(shell grep -c ^processor /proc/cpuinfo 2>/dev/null)
+  ifeq ($(JOBS),)
+    JOBS := 1
+  endif
+endif
+
+.PHONY: default, vcs, vcs_run_test, vcs_run, vcs_run_gui, vcs_run_test_gui, clean
+default:
+
+	-mkdir obj_dir
+
+	verilator -I$(RTL_COMMON_PATH) -I"$(LIB_FILES)" -I$(TB_MEM_MODEL)  -I$(TB_RRV64)  -Wno-fatal  --cc    $(VERILATOR_FILES) -LDFLAGS "-ldl -lpthread" --top-module "testbench"
+	
+	make -j$(JOBS) -C obj_dir -f $(TOP_NAME).mk $(TOP_NAME)
+
+	make -j$(JOBS) -C ./test_program/benchmarks 
+
+	cd obj_dir/ && ./$(TOP_NAME) +trace 
+
+vcs:
+	-mkdir obj_dir
+	make -j$(JOBS) -C ./test_program/benchmarks
+	make -j$(JOBS) -C ./test_program/isa XLEN=64
+	vcs -sverilog testbench.sv $(LIB_FILES) $(SIM_FILES) $(RTL_FILES) +incdir+../rtl/common +incdir+/opt/cad/synopsys/installs/syn/Q-2019.12-SP5-1/dw/sim_ver -full64 -debug_access+all
+	chmod -R 775 obj_dir
+
+TEST_CASES=$(wildcard ./test_program/isa/rv64u*-p-*.bin)
+vcs_run_test:
+	-rm -rf ./sim_test_report.txt
+	touch ./sim_test_report.txt
+	$(foreach case, $(TEST_CASES), echo "$(case)" >> sim_test_report.txt; ./simv +backdoor_load_image=$(case) +report_file=./sim_test_report.txt +case_name=$(case);)
+
+vcs_run_test_gui:
+	-rm -rf ./sim_test_report.txt
+	touch ./sim_test_report.txt
+	./simv -gui  +backdoor_load_image=./test_program/isa/rv64ui-p-and.bin +report_file=./sim_test_report.txt +case_name=rv64ui-p-and
+
+BENCHMARK_CASES=$(wildcard /home/ywei/rrv64/tb/test_program/embench-iot/bd/src/*/*.bin)
+vcs_run_benchmark:
+	-rm -rf ./sim_test_report.txt
+	touch ./sim_test_report.txt
+	$(foreach case, $(BENCHMARK_CASES), echo "$(case)" >> sim_test_report.txt; ./simv +backdoor_load_image=$(case) +report_file=./sim_test_report.txt +case_name=$(case);)
+
+
+vcs_run:
+	./simv +backdoor_load_image=./test_program/benchmarks/dhrystone.bin
+
+vcs_run_gui:
+	./simv -gui +backdoor_load_image=./test_program/benchmarks/dhrystone.bin
+
+vcs_cosim:
+	make -j$(JOBS) -C ./cosim
+	vcs -sverilog testbench.sv $(LIB_FILES) $(SIM_FILES) $(RTL_FILES) ./cosim/main.so +incdir+../rtl/common +incdir+/opt/cad/synopsys/installs/syn/Q-2019.12-SP5-1/dw/sim_ver -full64 -debug_access+all +define+COSIM
+	./simv +backdoor_load_image=./test_program/benchmarks/_dhrystone.bin +define+COSIM
+
+verilator_run_test:
+	make -j$(JOBS) -C ./test_program/isa_2/isa_verilator XLEN=64
+	-mkdir obj_dir
+	verilator --trace -DU_TEST -I$(RTL_COMMON_PATH) -I"$(LIB_FILES)" -I$(TB_MEM_MODEL)  -I$(TB_ORV64) -I$(DW_LIB_PATH) -Wno-fatal  --cc    $(VERILATOR_FILES) -CFLAGS "-DU_TEST" -LDFLAGS "-ldl -lpthread" --top-module "testbench"
+	make -j$(JOBS) -C obj_dir -f $(TOP_NAME).mk $(TOP_NAME)
+
+
+verilator_cosim:
+	-mkdir obj_dir
+	make -j$(JOBS) -C ./cosim
+	verilator -I$(RTL_COMMON_PATH) -I"$(LIB_FILES)" -I$(TB_MEM_MODEL)  -I$(TB_RRV64)  -Wno-fatal  --cc    $(VERILATOR_FILES) ../cosim/main.so -LDFLAGS "-ldl -lpthread" --top-module "testbench" -DCOSIM -CFLAGS "-DVERILATOR_COSIM"
+	make -j$(JOBS) -C obj_dir -f $(TOP_NAME).mk $(TOP_NAME)
+	cd obj_dir/ && ./$(TOP_NAME) +trace 
+
+verilator:
+	-mkdir obj_dir
+	verilator --trace --unroll-count 256  -I$(RTL_COMMON_PATH) -I"$(LIB_FILES)" -I$(TB_MEM_MODEL)  -I$(TB_RRV64) -Wno-fatal  --cc    $(VERILATOR_FILES) -CFLAGS "-I$(TB_ROOT)/cache_cal.h"  -LDFLAGS "-ldl -lpthread" --top-module "testbench"
+	make -j$(JOBS) -C obj_dir -f $(TOP_NAME).mk $(TOP_NAME)
+
+verilator_run:
+	-mkdir logs
+	make -j$(JOBS) -C ./test_program/benchmarks
+	cd obj_dir/ && ./$(TOP_NAME) # +trace 
+
+clean:
+	-rm -rf ./*.vpd
+	-rm -r ./obj_dir
+	-rm -rf ./csrc ./simv.daidir ./simv
+	-rm -rf ./logs
+	-make -C ./test_program/benchmarks clean
+	-make -C ./test_program/isa clean
+	-make -C ./cosim clean
