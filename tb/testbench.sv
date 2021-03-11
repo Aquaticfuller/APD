@@ -5,6 +5,7 @@
 `ifndef VERILATOR
     `timescale   1ns/1ps
 `endif
+`timescale   1ns/1ps
 module testbench
 (
 `ifndef VCS
