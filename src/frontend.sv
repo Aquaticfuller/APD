@@ -10,39 +10,104 @@ module frontend import apd_pkg::*; #(
     input  logic [riscv_pkg::VLEN-1:0]      boot_addr_i,
 
     // Instruction Fetch
-    output icache_req_f2ic_t                 f2ic_o,
-    input  icache_req_ic2f_t                 ic2f_i
+    output icache_req_f2ic_t                f2ic_o,
+    input  icache_req_ic2f_t                ic2f_i,
+
+    // To ID
+    output inst_f2d_t                       inst_entry_f2d_o,
+    input  logic                            inst_entry_d2f_ready_i
 );
 
+    logic                   ic_line_req;
+    logic                   ib_ready;
+    logic                   inst_wr;
+    // -------------------
+    // Next PC mux
+    // -------------------
+    // next PC (NPC) can come from (in order of precedence):
+    // 0. Default assignment/replay instruction
+    // 1. Branch Predict taken
+    // 2. Control flow change request (misprediction flush)
+    // 3. Return from environment call
+    // 4. Exception/Interrupt
+    logic npc_rst_en_q;
+    logic [riscv_pkg::VLEN-1:0] npc_d, npc_q;
+    logic [riscv_pkg::VLEN-1:0] fetch_addr_d, fetch_addr_q; 
 
-    
+    always_comb begin : npc_mux
+        if(npc_rst_en_q) begin
+            npc_d           = boot_addr_i;
+        end else begin
+            npc_d           = npc_q;
+        end
+
+        // if(if_ready)
+
+    end
+
+    logic if_ready;
+    assign if_ready = ic2f_i.ready & ib_ready;
+    assign inst_wr  = '1; // TODO 
+    always_comb begin : fetch_addr
+        if(npc_rst_en_q) begin
+            fetch_addr_d    = boot_addr_i;
+        end else begin
+            fetch_addr_d    = fetch_addr_q;
+        end
+        
+        if(if_ready) begin
+            fetch_addr_d    = fetch_addr_d + apd_pkg::BYTE_PER_LINE; // pc + 8 for next cache line
+        end
+    end
+
+    always_ff @(posedge clk_i or negedge rst_ni) begin : npc_mux_ff
+        if(!rst_ni) begin
+            npc_rst_en_q <= 1'b1;
+            npc_q        <= '0;
+            fetch_addr_q <= '0;
+        end else begin
+            npc_rst_en_q <= 1'b0;
+            npc_q        <= npc_d;
+            fetch_addr_q <= fetch_addr_d;
+        end
+    end
+
     // ---------------------
     // Instruction Buffer
     // ---------------------
-    logic [31:0]            inst_out; // TODO
+    logic [31:0]            inst; // TODO
     logic                   inst_valid; // TODO
-    logic                   ld_line;// TODO
+
     inst_buffer #(
-        .DEPTH(apd_pkg::IB_FIFO_DEPTH), 
-        .LINEWIDTH(apd_pkg::FETCH_WIDTH)
+        .DEPTH      (apd_pkg::IB_FIFO_DEPTH ), 
+        .LINEWIDTH  (apd_pkg::FETCH_WIDTH   )
     ) inst_buffer_u
     (
         .clk_i          ( clk_i         ), 
-        .rst_ni         ( rst_ni         ),
+        .rst_ni         ( rst_ni        ),
         .flush          ( flush_bp_i    ),                         //flush instructin buffer
 
         // following: TODO
        .stall           ( '0            ),                         //pipeline stall
-       .line_in         ( '0            ),     //instruction in
-       .line_ready      ( '0            ),  //memory system is ready
-       .line_valid      ( '0            ),
+       .line_i          ( ic2f_i.data   ),     //instruction in
+       .line_addr_i     ( ic2f_i.vaddr  ),
+       .line_ready_i    ( ic2f_i.ready  ),  //memory system is ready
+       .line_valid_i    ( ic2f_i.valid  ),
    
-       .ld_line,     //prefetch a line (split transaction)
-       .inst_re         ( '0            ),
-       .*
-    //    .inst_out,
-    //    .inst_valid
+       .line_req_o      ( ic_line_req   ),     //prefetch a line (split transaction)
+       .inst_o          ( inst          ),
+       .inst_valid_o    ( inst_valid    ),
+       
+       .inst_re_i       ( '1            ),
+       .inst_wr_i       ( inst_wr       ),
+       .ib_ready_o      ( ib_ready      )
     );
+
+    // ---------------------
+    // Instr Fetch
+    // ---------------------
+    assign f2ic_o.vaddr = fetch_addr_q;
+    assign f2ic_o.req   = ic_line_req;
     
     // ---------------------
     // BTB

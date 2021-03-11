@@ -29,7 +29,9 @@ package apd_pkg;
     // -------------------
     // I$ parameter
     // -------------------
-    localparam ICACHE_LINE_WIDTH   = ApdDefaultConfig.ICacheWidth;
+    localparam ICACHE_LINE_WIDTH    = ApdDefaultConfig.ICacheWidth;
+    localparam BYTE_PER_LINE        = ICACHE_LINE_WIDTH / 8;
+    localparam LOG_BYTE_PER_LINE    = $clog2(BYTE_PER_LINE);
 
     // -------------------
     // Fetch stage
@@ -39,7 +41,12 @@ package apd_pkg;
     localparam FETCH_WIDTH      = ICACHE_LINE_WIDTH;
     // max insts can fetch on 1 request (compressed instructions 16 bits)
     localparam INSTR_PER_FETCH  = FETCH_WIDTH / 16;
-    typedef logic [15:0] rvc_inst_t;
+
+    typedef struct packed {
+        logic [15:0]                entry;
+        logic [riscv_pkg::VLEN-1:0] addr;             // update at PC
+    } ib_entry_t;
+
     function logic is_inst_rvc(logic [1:0] inst_msb);
         return (inst_msb != 2'b11);
     endfunction
@@ -85,4 +92,15 @@ package apd_pkg;
         logic [riscv_pkg::VLEN-1:0] vaddr;                  // virtual address out
     } icache_req_ic2f_t;
 
+    // -------------------
+    // Frontend to ID
+    // -------------------
+    typedef struct packed {
+        logic [riscv_pkg::VLEN-1:0] addr1;        // the address of the instructions from below
+        logic [31:0]                inst1;    // instruction word
+        logic                       valid1;
+        logic [riscv_pkg::VLEN-1:0] addr2;        // the address of the instructions from below
+        logic [31:0]                inst2;    // instruction word
+        logic                       valid2;
+    } inst_f2d_t;
 endpackage // apd_pkg

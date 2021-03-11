@@ -8,7 +8,7 @@ module top
   input logic                   rst_ni
 );
 
-
+parameter BIT_PER_LINE = $clog2(ICACHE_LINE_WIDTH / 8);
 
 
 
@@ -31,6 +31,7 @@ module top
     int        f;
     int        cnt = 0;
     bit [63:0] data;
+    bit        oneline;
     logic[31:0]    bdata;
     int        num_byte;
     string     kernel_f;
@@ -64,6 +65,7 @@ module top
         $display("TOP", $sformatf("Unable to open %s.hex for read", image_f));
       image_addr ='h80000000; 
       num_byte = $fread(bdata, f);
+      oneline = 0;
       while (num_byte > 0) begin
         // align byte endianess
         if (num_byte == 4) begin
@@ -90,16 +92,19 @@ module top
           data[15:8]  = 0;
           data[7:0]   = bdata[31:24];
         end
-
-        dut.icache_ideal_u.icache_q[image_addr >> 2] = data[31:0];
+        if(oneline == 0)
+            dut.icache_ideal_u.icache_q[image_addr >> BIT_PER_LINE][31:0]  = data[31:0];
+        else
+            dut.icache_ideal_u.icache_q[image_addr >> BIT_PER_LINE][63:32] = data[31:0];
         //$display("Address: 0x%h, Data: 0x%h", image_addr, data);
         image_addr += 4;
 
         num_byte = $fread(bdata, f);
+        oneline = ~oneline;
       end
       while (image_addr < 'h8102ffff)
       begin
-        dut.icache_ideal_u.icache_q[image_addr >> 2] = 32'd0;
+        dut.icache_ideal_u.icache_q[image_addr >> BIT_PER_LINE] = 32'd0;
         image_addr += 4;
       end
       $display("%t Done Loading Image from backdoor. addr range: %h", $time, image_addr);

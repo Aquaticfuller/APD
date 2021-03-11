@@ -41,9 +41,9 @@ module apd import riscv_pkg::*; #()
         .clk_i          ( clk_i         ),
         .rst_ni         ( rst_ni        ),
         .flush_i ('0),       // TODO
-        .dreq_i         ( f2ic          ),        
+        .dreq_i         ( f2ic          ),        // TODO
         .dreq_o         ( ic2f          ),
-        .icache_d   ('0), //TODO
+        .icache_line_i   ('0), //TODO
         .wr_en_i        ( '0            ) //TODO
     );
     
