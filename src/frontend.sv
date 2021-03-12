@@ -33,6 +33,8 @@ module frontend import apd_pkg::*; #(
     logic npc_rst_en_q;
     logic [riscv_pkg::VLEN-1:0] npc_d, npc_q;
     logic [riscv_pkg::VLEN-1:0] fetch_addr_d, fetch_addr_q; 
+    logic [riscv_pkg::VLEN-1:0] flush_pc_i; // TODO
+    assign flush_pc_i = 'h80001000; // TODO 
 
     always_comb begin : npc_mux
         if(npc_rst_en_q) begin
@@ -75,8 +77,8 @@ module frontend import apd_pkg::*; #(
     // ---------------------
     // Instruction Buffer
     // ---------------------
-    logic [31:0]            inst; // TODO
-    logic                   inst_valid; // TODO
+    inst_f2d_t              inst_from_ib;
+    logic                   inst_valid; // 1 valid inst can make it valid
 
     inst_buffer #(
         .DEPTH      (apd_pkg::IB_FIFO_DEPTH ), 
@@ -85,20 +87,20 @@ module frontend import apd_pkg::*; #(
     (
         .clk_i          ( clk_i         ), 
         .rst_ni         ( rst_ni        ),
-        .flush          ( flush_bp_i    ),                         //flush instructin buffer
-
+        .flush_i        ( flush_i       ),                         //flush instructin buffer
+        .flush_order_i  ( flush_pc_i[$clog2(ENTRIESPERLINE):1]  ),
         // following: TODO
-       .stall           ( '0            ),                         //pipeline stall
+       .stall_i         ( '0            ),                         //pipeline stall
        .line_i          ( ic2f_i.data   ),     //instruction in
        .line_addr_i     ( ic2f_i.vaddr  ),
        .line_ready_i    ( ic2f_i.ready  ),  //memory system is ready
        .line_valid_i    ( ic2f_i.valid  ),
    
        .line_req_o      ( ic_line_req   ),     //prefetch a line (split transaction)
-       .inst_o          ( inst          ),
+       .inst_ib2d_o     ( inst_from_ib  ),
        .inst_valid_o    ( inst_valid    ),
        
-       .inst_re_i       ( '1            ),
+       .inst_re_i       ( '1            ), // TODO, from ID
        .inst_wr_i       ( inst_wr       ),
        .ib_ready_o      ( ib_ready      )
     );

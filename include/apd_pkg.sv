@@ -25,7 +25,8 @@ package apd_pkg;
       ICacheLineNum: 1024,
       ICacheWayNum: 1
     };
-
+    
+    localparam ISSUE_NUM = 2;
     // -------------------
     // I$ parameter
     // -------------------
@@ -39,9 +40,13 @@ package apd_pkg;
     // ib
     localparam IB_FIFO_DEPTH    = 16;
     localparam FETCH_WIDTH      = ICACHE_LINE_WIDTH;
+    localparam ENTRIESPERLINE = FETCH_WIDTH/16;
+    
+    localparam DEPTHMSB         = $clog2(IB_FIFO_DEPTH)-1;
     // max insts can fetch on 1 request (compressed instructions 16 bits)
     localparam INSTR_PER_FETCH  = FETCH_WIDTH / 16;
-
+    typedef logic [DEPTHMSB:0] rd_ptr_t; 
+    typedef logic [$clog2(ENTRIESPERLINE)-1:0] idx_per_ic_line_t;
     typedef struct packed {
         logic [15:0]                entry;
         logic [riscv_pkg::VLEN-1:0] addr;             // update at PC
@@ -96,11 +101,13 @@ package apd_pkg;
     // Frontend to ID
     // -------------------
     typedef struct packed {
-        logic [riscv_pkg::VLEN-1:0] addr1;        // the address of the instructions from below
-        logic [31:0]                inst1;    // instruction word
-        logic                       valid1;
-        logic [riscv_pkg::VLEN-1:0] addr2;        // the address of the instructions from below
-        logic [31:0]                inst2;    // instruction word
-        logic                       valid2;
+        logic [riscv_pkg::VLEN-1:0] addr;        // the address of the instructions from below
+        logic [31:0]                inst;    // instruction word
+        logic                       valid;
+        logic                       is_rvc;
+    } inst_per_issue_t;
+    
+    typedef struct packed {
+        inst_per_issue_t [ISSUE_NUM-1:0] issue_inst;
     } inst_f2d_t;
 endpackage // apd_pkg

@@ -102,7 +102,7 @@ parameter BIT_PER_LINE = $clog2(ICACHE_LINE_WIDTH / 8);
         num_byte = $fread(bdata, f);
         oneline = ~oneline;
       end
-      while (image_addr < 'h8102ffff)
+      while (image_addr < 'h8002ffff)
       begin
         dut.icache_ideal_u.icache_q[image_addr >> BIT_PER_LINE] = 32'd0;
         image_addr += 4;
