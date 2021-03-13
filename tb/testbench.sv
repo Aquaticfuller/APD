@@ -65,6 +65,15 @@ initial begin
     #20;
     rstn = 1'b1;
 end
+
+logic [5:0] cnt;
+
+always_ff @(posedge clk or negedge rstn) begin
+    if(!rstn)   cnt <= '0;
+    else        cnt <= cnt + 1; 
+end
+
+assign top_u.dut.flush = (&cnt == 1'b1) ? 1'b1 : 1'b0;
 `endif
 
 `ifndef VCS

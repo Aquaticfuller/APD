@@ -14,13 +14,16 @@ module apd import riscv_pkg::*; #()
     // ---------------------
     // Front End
     // ---------------------
+    logic flush; // TODO
+
     frontend #(
         .ApdCfg(apd_pkg::ApdDefaultConfig)
     ) frontend_u 
     (
         .clk_i          ( clk_i             ),
         .rst_ni         ( rst_ni            ),
-        .flush_i        ( '0),// TODO
+        .flush_i        ( flush             ),// TODO
+        .flush_pc_i     ( 'h80001048        ), // TODO
         .flush_bp_i     ( '0),// TODO
         // global input
         .boot_addr_i    ( boot_addr_i       ),

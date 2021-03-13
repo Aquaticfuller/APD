@@ -5,6 +5,7 @@ module frontend import apd_pkg::*; #(
     input  logic                            clk_i,
     input  logic                            rst_ni,
     input  logic                            flush_i,
+    input  logic [riscv_pkg::VLEN-1:0]      flush_pc_i, // TODO
     input  logic                            flush_bp_i,
     // global input
     input  logic [riscv_pkg::VLEN-1:0]      boot_addr_i,
@@ -33,8 +34,6 @@ module frontend import apd_pkg::*; #(
     logic npc_rst_en_q;
     logic [riscv_pkg::VLEN-1:0] npc_d, npc_q;
     logic [riscv_pkg::VLEN-1:0] fetch_addr_d, fetch_addr_q; 
-    logic [riscv_pkg::VLEN-1:0] flush_pc_i; // TODO
-    assign flush_pc_i = 'h80001000; // TODO 
 
     always_comb begin : npc_mux
         if(npc_rst_en_q) begin
@@ -68,9 +67,15 @@ module frontend import apd_pkg::*; #(
             npc_q        <= '0;
             fetch_addr_q <= '0;
         end else begin
-            npc_rst_en_q <= 1'b0;
-            npc_q        <= npc_d;
-            fetch_addr_q <= fetch_addr_d;
+            if(flush_i) begin
+                npc_rst_en_q <= 1'b0;
+                npc_q        <= flush_pc_i;
+                fetch_addr_q <= flush_pc_i;
+            end else begin
+                npc_rst_en_q <= 1'b0;
+                npc_q        <= npc_d;
+                fetch_addr_q <= fetch_addr_d;
+            end
         end
     end
 
@@ -104,7 +109,11 @@ module frontend import apd_pkg::*; #(
        .inst_wr_i       ( inst_wr       ),
        .ib_ready_o      ( ib_ready      )
     );
-
+    `ifndef SYNTHESIS
+    `ifndef VERILATOR
+        chk_flush_order_i_bitwidth: assert property (@(posedge clk_i) (rst_ni) |-> $clog2(ENTRIESPERLINE) >= 1) else $error("%m: flush_order_i bit width less than 0");
+    `endif
+    `endif
     // ---------------------
     // Instr Fetch
     // ---------------------

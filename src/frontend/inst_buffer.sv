@@ -9,10 +9,10 @@ module inst_buffer import apd_pkg::*;
 (
     input  logic                    clk_i, 
     input  logic                    rst_ni,
-    input  logic                    flush_i,                         //flush instructin buffer
+    input  logic                    flush_i,                         //flush_i instructin buffer
     input  apd_pkg::idx_per_ic_line_t flush_order_i,
     
-    input  logic                    stall_i,                         //pipeline stall
+    input  logic                    stall_i,                         //pipeline stall_i
     input  logic [LINEWIDTH-1:0]    line_i,     //instruction in
     input  logic [riscv_pkg::VLEN-1:0]  line_addr_i,
     input  logic                    line_ready_i,  //memory system is ready
@@ -31,7 +31,7 @@ module inst_buffer import apd_pkg::*;
     localparam ENTRIES_TO_CHECK_FOR_RVC = apd_pkg::INSTR_PER_FETCH - 1;
     
     //inst buffer pointers
-    rd_ptr_t                rff_rd_ptr, rff_wr_ptr;
+    rd_ptr_t                rff_rd_ptr, rff_wr_ptr, rd_ptr_next;
     logic [DEPTH_BIT_NUM:0] rff_free_cnt, next_free_cnt;             //number of free entries (credit based flow control)
     
     ib_entry_t [DEPTH-1:0]dff_inst_buf;
@@ -40,7 +40,7 @@ module inst_buffer import apd_pkg::*;
     //buffer pointer assertions go here
     `ifndef SYNTHESIS
     `ifndef VERILATOR
-    chk_inst_re_i: assert property (@(posedge clk_i) disable iff (!rst_ni) (stall | flush) |-> !inst_re_i) else $error("%m: instruction buffer is not supposed to be read during pipeline stall and flush");
+    chk_inst_re_i: assert property (@(posedge clk_i) disable iff (!rst_ni) (stall_i | flush_i) |-> !inst_re_i) else $error("%m: instruction buffer is not supposed to be read during pipeline stall_i and flush_i");
     
     chk_free_cnt: assert property (@(posedge clk_i) disable iff (!rst_ni) rff_free_cnt <= DEPTH) else $error("%m: instruction buffer credit calculation overflow");
     
@@ -57,7 +57,8 @@ module inst_buffer import apd_pkg::*;
     logic is_top_rvc;
     logic [ENTRIES_TO_CHECK_FOR_RVC-1:0] is_entry_rvc; // for dual issue, need to check the top 3 enrties for rvc to dp the fetch and next rd_ptr update
     logic ib_notfull;
-    
+    logic wr_will_take_space_en;
+    apd_pkg::idx_per_ic_line_t dff_flush_order, flush_order_nextcnt;
     
     // ---------------
     // Instr Output
@@ -96,18 +97,69 @@ module inst_buffer import apd_pkg::*;
         incr_rd_ptr_inst1 = is_top_rvc ? 1 : 2;
         incr_rd_ptr_inst2 = inst_ib2d_o.issue_inst[1].valid ? (inst_ib2d_o.issue_inst[1].is_rvc ? 1 : 2) : 0;
         incr_rd_ptr    = incr_rd_ptr_inst1 + incr_rd_ptr_inst2 ;
-        rd_ptr_en      = inst_valid_o & inst_re_i & ~stall;
+        rd_ptr_en      = inst_valid_o & inst_re_i & ~stall_i;
     
         //refill request
         //issue inst buffer refill request as long as there are free spaces
         ib_notfull = (rff_free_cnt >= ENTRIESPERLINE);
-        line_req_o = ib_notfull & ~flush & ~stall & rst_ni & inst_wr_i;
+        line_req_o = ib_notfull & ~flush_i & ~stall_i & rst_ni & inst_wr_i;
         
         //buffer credit calculation
-        next_free_cnt = rff_free_cnt - ((line_req_o & line_ready_i & ib_ready_o) ? ENTRIESPERLINE : 0) 
+        wr_will_take_space_en = line_req_o & line_ready_i & ib_ready_o;
+        next_free_cnt = rff_free_cnt - (wr_will_take_space_en ? ENTRIESPERLINE : 0) + flush_order_nextcnt
                                      + ((inst_valid_o & inst_re_i) ? incr_rd_ptr : 0 );
             
     end
+    
+    // -------------------------
+    // FSM when flush_i for rd_ptr
+    // state 0: no flush_i, 1: flush_i for the first cycle, rest rd_ptr, 2: after the flush_i, the ib is empty and start to read a line, change the rff_free_cnt to fit the right free cnt
+    enum {SEQUENTIAL, FLUSH_RST_RDPTR, FLUSH_FIT_FREECNT} rd_ptr_state_d, rd_ptr_state_q; 
+    assign rd_ptr_next = rff_rd_ptr + incr_rd_ptr;
+    always_comb begin: rd_ptr_state_d_comb
+        rd_ptr_state_d = rd_ptr_state_q;
+        case(rd_ptr_state_q)
+            SEQUENTIAL: begin
+                if(flush_i) begin
+                    rd_ptr_state_d = FLUSH_RST_RDPTR;
+                end
+            end
+            FLUSH_RST_RDPTR: begin
+                if(!flush_i) begin
+                    rd_ptr_state_d = FLUSH_FIT_FREECNT;
+                end
+            end
+            FLUSH_FIT_FREECNT: begin
+                if(wr_will_take_space_en & line_valid_i) begin
+                    rd_ptr_state_d = SEQUENTIAL;
+                end
+            end
+            default: rd_ptr_state_d = SEQUENTIAL;
+        endcase
+    end // rd_ptr_state_d_comb 
+    
+    always_comb begin: rd_ptr_state_output
+        case(rd_ptr_state_q)
+           FLUSH_RST_RDPTR: begin
+                flush_order_nextcnt = dff_flush_order;
+           end
+           default: flush_order_nextcnt = '0;
+        endcase
+    end // rd_ptr_state_output
+    
+    always_ff @(posedge clk_i or negedge rst_ni) begin :rd_ptr_state_q_update_ff 
+        if(!rst_ni)begin
+            rd_ptr_state_q <= SEQUENTIAL;
+        end else begin
+            rd_ptr_state_q <= rd_ptr_state_d;
+        end
+    end // rd_ptr_state_q_update_ff
+    
+    always_ff @(posedge clk_i) begin: dff_flush_order_update_ff
+       if(flush_i)
+            dff_flush_order <= flush_order_i; 
+    end // dff_flush_order_update_ff
+    // -------------------------
     
     always_ff @(posedge clk_i or negedge rst_ni) begin : update_ptr_cnt_ff
         if (!rst_ni) begin
@@ -115,14 +167,14 @@ module inst_buffer import apd_pkg::*;
             rff_rd_ptr      <= '0; 
             rff_wr_ptr      <= '0;
         end
-        else if (flush) begin
+        else if (flush_i) begin
             rff_free_cnt    <= DEPTH;
-            rff_rd_ptr      <= '0; 
+            rff_rd_ptr      <= {{(DEPTHMSB+1-$clog2(ENTRIESPERLINE)){1'b0}}, flush_order_i}; 
             rff_wr_ptr      <= '0;
         end
         else begin
             if (rd_ptr_en) 
-                    rff_rd_ptr <= rff_rd_ptr + incr_rd_ptr;
+                    rff_rd_ptr <= rd_ptr_next;
     
             if ((line_req_o & line_ready_i) | rd_ptr_en)
                     rff_free_cnt <= next_free_cnt;
@@ -134,6 +186,12 @@ module inst_buffer import apd_pkg::*;
         end     
     end
     
+    `ifndef SYNTHESIS
+    `ifndef VERILATOR
+        chk_rff_rd_ptr_bitwidth: assert property (@(posedge clk_i) (rst_ni) |-> DEPTHMSB+1-$clog2(ENTRIESPERLINE) >= 0) else $error("%m: rff_rd_ptr bit width less than 0");
+    `endif
+    `endif
+    
     always_ff @(posedge clk_i) begin : update_ib_ff
         if (line_valid_i) begin
             for (int i=0;i<ENTRIESPERLINE;i++) begin
@@ -143,9 +201,9 @@ module inst_buffer import apd_pkg::*;
         end
     end 
     
-    // ----------
-    // ib state
-    // ----------
+    // ---------------
+    // ib_ready_o FSM
+    // ---------------
     enum {IDLE, BUSY} ib_state_d, ib_state_q; // state 0: idle, 1: fetching a line
     always_comb begin : ib_state_d_comb
         ib_state_d = ib_state_q;
