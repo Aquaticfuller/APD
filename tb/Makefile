@@ -2,10 +2,12 @@
 # Use of this source code is governed by a BSD-style
 # license that can be found in the LICENSE file.
 
-RTL_ROOT          = ../src
-RTL_CACHE_PATH    = $(RTL_ROOT)/cache_subsystem
-RTL_FRANTEND_PATH = $(RTL_ROOT)/frontend
-RTL_LIB_PATH      = ../include
+RTL_ROOT            = ../src
+RTL_COMMONCELL_PATH = $(RTL_ROOT)/common_cell
+RTL_CACHE_PATH      = $(RTL_ROOT)/cache_subsystem
+RTL_FRANTEND_PATH   = $(RTL_ROOT)/frontend
+RTL_IDSTAGE_PATH    = $(RTL_ROOT)/id_stage
+RTL_LIB_PATH        = ../include
 
 TB_ROOT           = ../tb
 TB_APD            = $(TB_ROOT)/apd
@@ -17,8 +19,10 @@ TOP_NAME          = Vtestbench
 SIM_FILES         = $(wildcard $(TB_APD)/*.sv)
 LIB_FILES         = $(RTL_LIB_PATH)/riscv_pkg.sv \
 					$(RTL_LIB_PATH)/apd_pkg.sv
-RTL_FILES         = $(wildcard $(RTL_CACHE_PATH)/*.sv) \
+RTL_FILES         = $(wildcard $(RTL_COMMONCELL_PATH)/*.sv */) \
+                    $(wildcard $(RTL_CACHE_PATH)/*.sv) \
 					$(wildcard $(RTL_FRANTEND_PATH)/*.sv) \
+                    $(wildcard $(RTL_IDSTAGE_PATH)/*.sv) \
 					$(wildcard $(RTL_ROOT)/*.sv)
 
 VERILATOR_FILES =   testbench.sv $(LIB_FILES)  \

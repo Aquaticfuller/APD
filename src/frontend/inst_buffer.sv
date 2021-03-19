@@ -23,7 +23,7 @@ module inst_buffer import apd_pkg::*;
     output inst_f2d_t               inst_ib2d_o,
     output logic                    inst_valid_o,
     
-    input  logic                    inst_re_i,  // id read a inst
+    input  logic                    id_ready_i,  // id read a inst
     input  logic                    inst_wr_i,  // can load a line from ic
     output logic                    ib_ready_o  // ib is idle, if can change the fetch addr to start a new line fetch
 );
@@ -40,7 +40,7 @@ module inst_buffer import apd_pkg::*;
     //buffer pointer assertions go here
     `ifndef SYNTHESIS
     `ifndef VERILATOR
-    chk_inst_re_i: assert property (@(posedge clk_i) disable iff (!rst_ni) (stall_i | flush_i) |-> !inst_re_i) else $error("%m: instruction buffer is not supposed to be read during pipeline stall_i and flush_i");
+    chk_inst_re_i: assert property (@(posedge clk_i) disable iff (!rst_ni) (stall_i | flush_i) |-> !id_ready_i) else $error("%m: instruction buffer is not supposed to be read during pipeline stall_i and flush_i");
     
     chk_free_cnt: assert property (@(posedge clk_i) disable iff (!rst_ni) rff_free_cnt <= DEPTH) else $error("%m: instruction buffer credit calculation overflow");
     
@@ -97,7 +97,7 @@ module inst_buffer import apd_pkg::*;
         incr_rd_ptr_inst1 = is_top_rvc ? 1 : 2;
         incr_rd_ptr_inst2 = inst_ib2d_o.issue_inst[1].valid ? (inst_ib2d_o.issue_inst[1].is_rvc ? 1 : 2) : 0;
         incr_rd_ptr    = incr_rd_ptr_inst1 + incr_rd_ptr_inst2 ;
-        rd_ptr_en      = inst_valid_o & inst_re_i & ~stall_i;
+        rd_ptr_en      = inst_valid_o & id_ready_i & ~stall_i;
     
         //refill request
         //issue inst buffer refill request as long as there are free spaces
@@ -107,7 +107,7 @@ module inst_buffer import apd_pkg::*;
         //buffer credit calculation
         wr_will_take_space_en = line_req_o & line_ready_i & ib_ready_o;
         next_free_cnt = rff_free_cnt - (wr_will_take_space_en ? ENTRIESPERLINE : 0) + flush_order_nextcnt
-                                     + ((inst_valid_o & inst_re_i) ? incr_rd_ptr : 0 );
+                                     + ((inst_valid_o & id_ready_i) ? incr_rd_ptr : 0 );
             
     end
     

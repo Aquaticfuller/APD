@@ -105,7 +105,7 @@ module frontend import apd_pkg::*; #(
        .inst_ib2d_o     ( inst_from_ib  ),
        .inst_valid_o    ( inst_valid    ),
        
-       .inst_re_i       ( '1            ), // TODO, from ID
+       .id_ready_i      ( inst_entry_d2f_ready_i ), // TODO, from ID
        .inst_wr_i       ( inst_wr       ),
        .ib_ready_o      ( ib_ready      )
     );
@@ -114,6 +114,11 @@ module frontend import apd_pkg::*; #(
         chk_flush_order_i_bitwidth: assert property (@(posedge clk_i) (rst_ni) |-> $clog2(ENTRIESPERLINE) >= 1) else $error("%m: flush_order_i bit width less than 0");
     `endif
     `endif
+    
+    // ---------------------
+    // FR to ID output
+    // ---------------------
+    assign inst_entry_f2d_o = inst_from_ib;
     // ---------------------
     // Instr Fetch
     // ---------------------

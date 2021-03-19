@@ -1,22 +1,22 @@
 // Description:    Decodes RISC-V compressed instructions into their RV32
-//                 equivalent. This module is fully combinatorial.
+//                 equivalent. This module is fully combinatorial, no clk, rstn needed
 
 
 module decoder_compressed
 (
     input  logic [31:0] instr_i,
     output logic [31:0] instr_o,
-    output logic        illegal_instr_o,
-    output logic        is_compressed_o
+    output logic        is_illegal_instr_o
 );
 
     // -------------------
     // Compressed Decoder
     // -------------------
+    logic is_compressed;
     always_comb begin
-        illegal_instr_o = 1'b0;
+        is_illegal_instr_o = 1'b0;
         instr_o         = '0;
-        is_compressed_o = 1'b1;
+        is_compressed   = 1'b1;
         instr_o         = instr_i;
 
         // I: |    imm[11:0]    | rs1 | funct3 |    rd    | opcode |
@@ -28,7 +28,7 @@ module decoder_compressed
                     riscv_pkg::OpcodeC0Addi4spn: begin
                         // c.addi4spn -> addi rd', x2, imm
                         instr_o = {2'b0, instr_i[10:7], instr_i[12:11], instr_i[5], instr_i[6], 2'b00, 5'h02, 3'b000, 2'b01, instr_i[4:2], riscv_pkg::OpcodeOpImm};
-                        if (instr_i[12:5] == 8'b0)  illegal_instr_o = 1'b1;
+                        if (instr_i[12:5] == 8'b0)  is_illegal_instr_o = 1'b1;
                     end
 
                     riscv_pkg::OpcodeC0Fld: begin
@@ -64,7 +64,7 @@ module decoder_compressed
                     end
 
                     default: begin
-                        illegal_instr_o = 1'b1;
+                        is_illegal_instr_o = 1'b1;
                     end
               endcase
             end
@@ -85,7 +85,7 @@ module decoder_compressed
                             if (instr_i[11:7] != 5'h0) begin // only valid if the destination is not r0
                                 instr_o = {{6 {instr_i[12]}}, instr_i[12], instr_i[6:2], instr_i[11:7], 3'b0, instr_i[11:7], riscv_pkg::OpcodeOpImm32};
                             end else begin
-                                illegal_instr_o = 1'b1;
+                                is_illegal_instr_o = 1'b1;
                             end
                         end else begin
                             // c.jal -> jal x1, imm for RV32IC only
@@ -110,7 +110,7 @@ module decoder_compressed
                             instr_o = {{3 {instr_i[12]}}, instr_i[4:3], instr_i[5], instr_i[2], instr_i[6], 4'b0, 5'h02, 3'b000, 5'h02, riscv_pkg::OpcodeOpImm};
                         end
 
-                        if ({instr_i[12], instr_i[6:2]} == 6'b0) illegal_instr_o = 1'b1;
+                        if ({instr_i[12], instr_i[6:2]} == 6'b0) is_illegal_instr_o = 1'b1;
                     end
 
                     riscv_pkg::OpcodeC1MiscAlu: begin
@@ -162,7 +162,7 @@ module decoder_compressed
                                     3'b111: begin
                                         // 100: c.subw
                                         // 101: c.addw
-                                        illegal_instr_o = 1'b1;
+                                        is_illegal_instr_o = 1'b1;
                                         instr_o = {16'b0, instr_i};
                                     end
                                 endcase
@@ -199,13 +199,13 @@ module decoder_compressed
                     riscv_pkg::OpcodeC2Lwsp: begin
                         // c.lwsp -> lw rd, imm(x2)
                         instr_o = {4'b0, instr_i[3:2], instr_i[12], instr_i[6:4], 2'b00, 5'h02, 3'b010, instr_i[11:7], riscv_pkg::OpcodeLoad};
-                        if (instr_i[11:7] == 5'b0)  illegal_instr_o = 1'b1;
+                        if (instr_i[11:7] == 5'b0)  is_illegal_instr_o = 1'b1;
                     end
 
                     riscv_pkg::OpcodeC2Ldsp: begin
                         // c.ldsp -> ld rd, imm(x2)
                         instr_o = {3'b0, instr_i[4:2], instr_i[12], instr_i[6:5], 3'b000, 5'h02, 3'b011, instr_i[11:7], riscv_pkg::OpcodeLoad};
-                        if (instr_i[11:7] == 5'b0)  illegal_instr_o = 1'b1;
+                        if (instr_i[11:7] == 5'b0)  is_illegal_instr_o = 1'b1;
                     end
 
                     riscv_pkg::OpcodeC2JalrMvAdd: begin
@@ -217,7 +217,7 @@ module decoder_compressed
                                 // c.jr -> jalr x0, rd/rs1, 0
                                 instr_o = {12'b0, instr_i[11:7], 3'b0, 5'b0, riscv_pkg::OpcodeJalr};
                                 // rs1 != 0
-                                illegal_instr_o = (instr_i[11:7] != '0) ? 1'b0 : 1'b1;
+                                is_illegal_instr_o = (instr_i[11:7] != '0) ? 1'b0 : 1'b1;
                             end
                         end else begin
                             // c.add -> add rd, rd, rs2
@@ -249,17 +249,17 @@ module decoder_compressed
                     end
 
                     default: begin
-                        illegal_instr_o = 1'b1;
+                        is_illegal_instr_o = 1'b1;
                     end
                 endcase
             end
 
             // normal instruction
-            default: is_compressed_o = 1'b0;
+            default: is_compressed = 1'b0;
         endcase
 
         // Check if the instruction was illegal, if it was then output the offending instruction (zero-extended)
-        if (illegal_instr_o && is_compressed_o) begin
+        if (is_illegal_instr_o && is_compressed) begin
             instr_o = instr_i;
         end
     end

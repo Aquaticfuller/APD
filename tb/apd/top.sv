@@ -17,7 +17,7 @@ parameter BIT_PER_LINE = $clog2(ICACHE_LINE_WIDTH / 8);
     .clk_i              ( clk_i       ),
     .rst_ni             ( rst_ni      ),
 
-    .boot_addr_i        ( 'h80000000  ), // TODO
+    .boot_addr_i        ( 39'h80000000), // TODO
     .hart_id_i          ( '0          )  // TODO
   );
 
