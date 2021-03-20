@@ -1,6 +1,6 @@
 
 module fifo #(
-    parameter bit          FALL_THROUGH = 1'b1, // fifo is in fall-through mode
+    parameter bit          FALL_THROUGH = 1'b0, // fifo is in fall-through mode
     parameter type dtype                = logic [32-1:0],
     parameter int unsigned DATA_WIDTH   = $bits(dtype),   // default data width if the fifo is of type logic
     parameter int unsigned DEPTH        = 8,    // depth can be arbitrary from 0 to 2**32
@@ -76,6 +76,8 @@ module fifo #(
             end else begin
                 write_pointer_d = write_pointer_q + 1;
             end
+            // decrement free_cnt
+            free_cnt_d = free_cnt_q - 1;
             // un-gate the clk to write fifo 
             gate_clock = 1'b0;
         end
@@ -89,6 +91,12 @@ module fifo #(
             end else begin
                 read_pointer_d = read_pointer_q + 1;
             end
+            // increment free_cnt
+            free_cnt_d = free_cnt_q + 1;
+        end
+        
+        if(push_pop_en) begin
+            free_cnt_d = free_cnt_q;
         end
         
         if(fall_through_mode_en & pop_i) begin
@@ -99,6 +107,7 @@ module fifo #(
             gate_clock = 1'b0;
         end
     end
+     
     
     // sequential logic
     always_ff @(posedge clk_i or negedge rst_ni) begin : pointer_ff
@@ -131,7 +140,7 @@ module fifo #(
     //buffer pointer assertions go here
     `ifndef SYNTHESIS
     `ifndef VERILATOR
-    chk_inst_re_i: assert property (@(posedge clk_i) disable iff (!rst_ni) (flush_i) |-> !pop_en) else $error("%m: fifo is not supposed to be read during flush_i");
+    chk_inst_re_i: assert property (@(posedge clk_i) disable iff (!rst_ni) (flush_i | !rst_ni) |-> !pop_en) else $error("%m: fifo is not supposed to be read during flush_i or !rst_ni");
     
     chk_free_cnt: assert property (@(posedge clk_i) disable iff (!rst_ni) free_cnt_q <= FIFO_DEPTH) else $error("%m: fifo credit calculation overflow");
     

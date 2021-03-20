@@ -3,6 +3,7 @@ module id_stage import apd_pkg::*; #(
 )(
     input  logic                clk_i,
     input  logic                rst_ni,
+    input  logic                flush_i,
     
     // from IF
     input  inst_f2d_t           inst_entry_f2d_i,
@@ -69,7 +70,7 @@ module id_stage import apd_pkg::*; #(
     for(i = 0; i < apd_pkg::ISSUE_NUM; i++) begin
         assign issue_entry_d.issue_inst[i].sbe                      = update_en ? inst_decoded[i] : issue_entry_q.issue_inst[i].sbe;
         assign issue_entry_d.issue_inst[i].is_ctrl_flow             = update_en ? is_control_flow_inst[i] : issue_entry_q.issue_inst[i].is_ctrl_flow;
-        assign issue_entry_d.issue_inst[i].valid                    = update_en ? 1'b1 : (issue_entry_id2issue_ready_i ? 1'b0 : issue_entry_q.issue_inst[i].valid);
+        assign issue_entry_d.issue_inst[i].valid                    = ~flush_i & (update_en | (~issue_entry_id2issue_ready_i & issue_entry_q.issue_inst[i].valid));
     end
     
     always_ff @(posedge clk_i or negedge rst_ni) begin : issue_entry_q_update

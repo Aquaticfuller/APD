@@ -12,7 +12,8 @@ module apd import riscv_pkg::*; #()
     icache_req_ic2f_t   ic2fr;
     inst_f2d_t          fr2id;
     logic               id_ready_id2fr;
-    inst_id2is_t        id2is;
+    inst_id2is_t        id2is_fifo_in;
+    inst_id2is_t        id2is_fifo_out;
     logic[apd_pkg::ISSUE_NUM-1:0] id2is_fifo_full;
     // ---------------------
     // Front End
@@ -63,11 +64,12 @@ module apd import riscv_pkg::*; #()
     id_stage id_stage_instance (
         .clk_i              ( clk_i             ),
         .rst_ni             ( rst_ni            ),
+        .flush_i            ( flush             ),
         // from IF
         .inst_entry_f2d_i   ( fr2id             ),
         .inst_entry_d2f_ready_o( id_ready_id2fr ),
         // to IS TODO
-        .issue_entry_id2issue_o(id2is           ),
+        .issue_entry_id2issue_o(id2is_fifo_in           ),
         .issue_entry_id2issue_ready_i(~(|id2is_fifo_full))
     );
 
@@ -79,19 +81,19 @@ module apd import riscv_pkg::*; #()
     generate
         for(i = 0; i < apd_pkg::ISSUE_NUM; i++) begin
             fifo #(
-                .FALL_THROUGH   ( 1'b1          ),
+                .FALL_THROUGH   ( 1'b0          ),
                 .dtype          ( id_per_issue_t),
                 .DEPTH          ( 4             )
             ) fifo_u (
                 .clk_i              ( clk_i         ),
                 .rst_ni             ( rst_ni        ),
-                .flush_i            ( '0            ), // TODO
+                .flush_i            ( flush         ), // TODO
                 .gate_clock_en      ( 1'b1          ),
                 .full_o             ( id2is_fifo_full[i]        ),
 //                .empty_o            ( empty_o       ), // TODO
-                .data_i             ( id2is.issue_inst[i]         ),
-                .push_i             ( id2is.issue_inst[0].valid   ),
-//                .data_o             ( data_o        ), // TODO
+                .data_i             ( id2is_fifo_in.issue_inst[i]         ),
+                .push_i             ( id2is_fifo_in.issue_inst[0].valid   ),
+                .data_o             ( id2is_fifo_out.issue_inst[i]        ), // TODO
                 .pop_i              ( '1         )   // TODO
             );
         end
