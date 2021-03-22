@@ -56,7 +56,7 @@ module frontend import apd_pkg::*; #(
             fetch_addr_d    = fetch_addr_q;
         end
         
-        if(if_ready) begin
+        if(if_ready & ic_line_req) begin
             fetch_addr_d    = fetch_addr_d + apd_pkg::BYTE_PER_LINE; // pc + 8 for next cache line
         end
     end

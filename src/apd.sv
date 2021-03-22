@@ -13,8 +13,13 @@ module apd import riscv_pkg::*; #()
     inst_f2d_t          fr2id;
     logic               id_ready_id2fr;
     inst_id2is_t        id2is_fifo_in;
+    logic               id2is_valid;
     inst_id2is_t        id2is_fifo_out;
     logic[apd_pkg::ISSUE_NUM-1:0] id2is_fifo_full;
+    logic[apd_pkg::ISSUE_NUM-1:0] id2is_fifo_empty;
+    logic[apd_pkg::ISSUE_NUM-1:0] id2is_fifo_pop_req;
+    id_per_issue_t      is2ex_entry;
+    logic               is2ex_entry_valid;
     // ---------------------
     // Front End
     // ---------------------
@@ -27,7 +32,7 @@ module apd import riscv_pkg::*; #()
         .clk_i          ( clk_i             ),
         .rst_ni         ( rst_ni            ),
         .flush_i        ( flush             ),// TODO
-        .flush_pc_i     ( 39'h80001048      ), // TODO
+        .flush_pc_i     ( 39'h8000104e      ), // TODO
         .flush_bp_i     ( '0),// TODO
         // global input
         .boot_addr_i    ( boot_addr_i       ),
@@ -69,7 +74,8 @@ module apd import riscv_pkg::*; #()
         .inst_entry_f2d_i   ( fr2id             ),
         .inst_entry_d2f_ready_o( id_ready_id2fr ),
         // to IS TODO
-        .issue_entry_id2issue_o(id2is_fifo_in           ),
+        .issue_entry_id2issue_o ( id2is_fifo_in           ),
+        .id2is_valid_o          ( id2is_valid             ),
         .issue_entry_id2issue_ready_i(~(|id2is_fifo_full))
     );
 
@@ -90,13 +96,28 @@ module apd import riscv_pkg::*; #()
                 .flush_i            ( flush         ), // TODO
                 .gate_clock_en      ( 1'b1          ),
                 .full_o             ( id2is_fifo_full[i]        ),
-//                .empty_o            ( empty_o       ), // TODO
+                .empty_o            ( id2is_fifo_empty[i]       ), // TODO
                 .data_i             ( id2is_fifo_in.issue_inst[i]         ),
-                .push_i             ( id2is_fifo_in.issue_inst[0].valid   ),
+                .push_i             ( id2is_valid                         ),
                 .data_o             ( id2is_fifo_out.issue_inst[i]        ), // TODO
-                .pop_i              ( '1         )   // TODO
+                .pop_i              ( id2is_fifo_pop_req[i]         )   // TODO
             );
         end
     endgenerate
+    
+    // -------------------
+    // ISSUE stage TODO
+    // -------------------
+    is_stage is_stage_instance (
+        .clk_i                  ( clk_i                 ),
+        .rst_ni                 ( rst_ni                ),
+        .flush_i                ( flush                 ),
+        .id2is_fifo_pop_req_o   ( id2is_fifo_pop_req    ),
+        .inst_entry_id2is_i     ( id2is_fifo_out        ),
+        .fifo_empty_i           ( id2is_fifo_empty      ),
+        .is2ex_entry_o          ( is2ex_entry           ), // TODO
+        .is2ex_entry_valid_o    ( is2ex_entry_valid     ), //TODO
+        .is2ex_ready_i          ( '1                    )  // TODO
+    );
     
 endmodule
