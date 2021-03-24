@@ -27,6 +27,7 @@ package apd_pkg;
     };
     
     localparam ISSUE_NUM = 2;
+    localparam BACK_END_ISSUE_NUM = 1;
     // -------------------
     // I$ parameter
     // -------------------
@@ -124,9 +125,7 @@ package apd_pkg;
         ALU,       // 3
         CTRL_FLOW, // 4
         MULT,      // 5
-        CSR,       // 6
-        FPU,       // 7
-        FPU_VEC    // 8
+        CSR        // 6
     } fu_t;
     localparam SupervisorIrq = 1;
     localparam MachineIrq = 0;
@@ -146,26 +145,10 @@ package apd_pkg;
                                MRET, SRET, DRET, ECALL, WFI, FENCE, FENCE_I, SFENCE_VMA, CSR_WRITE, CSR_READ, CSR_SET, CSR_CLEAR,
                                // LSU functions
                                LD, SD, LW, LWU, SW, LH, LHU, SH, LB, SB, LBU,
-                               // Atomic Memory Operations
-                               AMO_LRW, AMO_LRD, AMO_SCW, AMO_SCD,
-                               AMO_SWAPW, AMO_ADDW, AMO_ANDW, AMO_ORW, AMO_XORW, AMO_MAXW, AMO_MAXWU, AMO_MINW, AMO_MINWU,
-                               AMO_SWAPD, AMO_ADDD, AMO_ANDD, AMO_ORD, AMO_XORD, AMO_MAXD, AMO_MAXDU, AMO_MIND, AMO_MINDU,
                                // Multiplications
                                MUL, MULH, MULHU, MULHSU, MULW,
                                // Divisions
-                               DIV, DIVU, DIVW, DIVUW, REM, REMU, REMW, REMUW,
-                               // Floating-Point Load and Store Instructions
-                               FLD, FLW, FLH, FLB, FSD, FSW, FSH, FSB,
-                               // Floating-Point Computational Instructions
-                               FADD, FSUB, FMUL, FDIV, FMIN_MAX, FSQRT, FMADD, FMSUB, FNMSUB, FNMADD,
-                               // Floating-Point Conversion and Move Instructions
-                               FCVT_F2I, FCVT_I2F, FCVT_F2F, FSGNJ, FMV_F2X, FMV_X2F,
-                               // Floating-Point Compare Instructions
-                               FCMP,
-                               // Floating-Point Classify Instruction
-                               FCLASS,
-                               // Vectorial Floating-Point Instructions that don't directly map onto the scalar ones
-                               VFMIN, VFMAX, VFSGNJ, VFSGNJN, VFSGNJX, VFEQ, VFNE, VFLT, VFGE, VFLE, VFGT, VFCPKAB_S, VFCPKCD_S, VFCPKAB_D, VFCPKCD_D
+                               DIV, DIVU, DIVW, DIVUW, REM, REMU, REMW, REMUW
                              } fu_op;
     typedef enum logic [2:0] {
       NoCF,   // No control flow prediction
@@ -200,10 +183,7 @@ package apd_pkg;
         logic [REG_ADDR_SIZE-1:0] rs1;           // register source address 1
         logic [REG_ADDR_SIZE-1:0] rs2;           // register source address 2
         logic [REG_ADDR_SIZE-1:0] rd;            // register destination address
-        riscv_pkg::xlen_t             result;        // for unfinished instructions this field also holds the immediate,
-                                                 // for unfinished floating-point that are partly encoded in rs2, this field also holds rs2
-                                                 // for unfinished floating-point fused operations (FMADD, FMSUB, FNMADD, FNMSUB)
-                                                 // this field holds the address of the third operand from the floating-point register file
+        riscv_pkg::xlen_t         result;        // for unfinished instructions this field also holds the immediate,
         logic                     valid;         // is the result valid (execution finished)
         logic                     use_imm;       // should we use the immediate as operand b?
         logic                     use_zimm;      // use zimm as operand a
@@ -235,9 +215,28 @@ package apd_pkg;
       logic        global_enable;
     } irq_ctrl_t;
 
-
-
-
+    // ------------
+    // ISSUE Stage
+    // ------------
+    typedef struct packed {
+        fu_t                      fu;            // functional unit to use
+        fu_op                     op;            // operation to perform in each functional unit
+        logic [REG_ADDR_SIZE-1:0] rs1;           // register source address 1
+        logic [REG_ADDR_SIZE-1:0] rs2;           // register source address 2
+        riscv_pkg::xlen_t         imm;
+        logic [REG_ADDR_SIZE-1:0] rd;            // register destination address
+    } issue_entry_t;
+    // ------------
+    // EX Stage
+    // ------------
+    // alu
+    typedef struct packed {
+        fu_t                      fu;
+        fu_op                     operator;
+        riscv_pkg::xlen_t             operand_a;
+        riscv_pkg::xlen_t             operand_b;
+        riscv_pkg::xlen_t             imm;
+    } fu_data_t;
     
 
     

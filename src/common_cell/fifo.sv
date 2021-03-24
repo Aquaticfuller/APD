@@ -1,11 +1,12 @@
 
 module fifo #(
     parameter bit          FALL_THROUGH = 1'b0, // fifo is in fall-through mode
-    parameter type dtype                = logic [32-1:0],
+    parameter type         dtype        = logic [32-1:0],
     parameter int unsigned DATA_WIDTH   = $bits(dtype),   // default data width if the fifo is of type logic
     parameter int unsigned DEPTH        = 8,    // depth can be arbitrary from 0 to 2**32
     // DO NOT OVERWRITE THIS PARAMETER
-    parameter int unsigned ADDR_DEPTH   = (DEPTH > 1) ? $clog2(DEPTH) : 1
+    parameter int unsigned ADDR_DEPTH   = (DEPTH > 1) ? $clog2(DEPTH) : 1,
+    parameter int unsigned FIFO_DEPTH   = (DEPTH > 0) ? DEPTH : 1 // FIFO depth - handle the case of pass-through, synthesizer will do constant propagation
 )(
     input  logic            clk_i,
     input  logic            rst_ni,
@@ -22,8 +23,6 @@ module fifo #(
     input  logic            pop_i
 );
 
-    // FIFO depth - handle the case of pass-through, synthesizer will do constant propagation
-    localparam int unsigned FIFO_DEPTH = (DEPTH > 0) ? DEPTH : 1;
     // gate clock control
     logic gate_clock;
     // read pointer

@@ -13,13 +13,13 @@ module is_stage import apd_pkg::*; #(
     // to EX
     output id_per_issue_t       is2ex_entry_o,
     output logic                is2ex_entry_valid_o,
-    input  logic                is2ex_ready_i
+    input  logic                ex_ready_i
 );
     
     localparam FRONTEND_ISSUE_NUM_WIDTH = apd_pkg::ISSUE_NUM ? $clog2(apd_pkg::ISSUE_NUM) : 1;
     
     // ----------------------
-    // fetch from ID2IS FIFO
+    // 1. pick inst from ID2IS FIFO
     // ----------------------
     logic[FRONTEND_ISSUE_NUM_WIDTH-1:0] id2is_ptr_d, id2is_ptr_d_plus1, id2is_ptr_q;
     logic id2is_valid;
@@ -55,8 +55,12 @@ module is_stage import apd_pkg::*; #(
       end
   end
   
+  // --------------------------------
+  // 2. read regfile, issue instruction
+  // --------------------------------
+  
   // ----------
-  // Output
+  // 3. Output
   // ----------
   assign is2ex_entry_o       = inst_entry_id2is_i.issue_inst[id2is_ptr_q];
   assign is2ex_entry_valid_o = inst_entry_id2is_i.issue_inst[id2is_ptr_q].valid && id2is_valid;
