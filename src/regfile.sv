@@ -8,8 +8,6 @@ module regfile #(
   // clock and reset
   input  logic                                      clk_i,
   input  logic                                      rst_ni,
-  // disable clock gates for testing
-  input  logic                                      test_en_i,
   // read port
   input  logic [NR_READ_PORTS-1:0][4:0]             raddr_i,
   output logic [NR_READ_PORTS-1:0][DATA_WIDTH-1:0]  rdata_o,
