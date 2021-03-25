@@ -18,7 +18,7 @@ module apd import riscv_pkg::*; #()
     logic[apd_pkg::ISSUE_NUM-1:0] id2is_fifo_full;
     logic[apd_pkg::ISSUE_NUM-1:0] id2is_fifo_empty;
     logic[apd_pkg::ISSUE_NUM-1:0] id2is_fifo_pop_req;
-    id_per_issue_t      is2ex_entry;
+    fu_data_t           is2ex_entry;
     logic               is2ex_entry_valid;
     // ---------------------
     // Front End
@@ -115,9 +115,9 @@ module apd import riscv_pkg::*; #()
         .id2is_fifo_pop_req_o   ( id2is_fifo_pop_req    ),
         .inst_entry_id2is_i     ( id2is_fifo_out        ),
         .fifo_empty_i           ( id2is_fifo_empty      ),
-        .is2ex_entry_o          ( is2ex_entry           ), // TODO
-        .is2ex_entry_valid_o    ( is2ex_entry_valid     ), //TODO
-        .is2ex_ready_i          ( '1                    )  // TODO
+        .is2ex_o                ( is2ex_entry           ), // TODO
+        .is2ex_valid_o          ( is2ex_entry_valid     ), //TODO
+        .ex_ready_i             ( '1                    )  // TODO
     );
     
 endmodule

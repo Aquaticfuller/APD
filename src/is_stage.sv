@@ -11,13 +11,14 @@ module is_stage import apd_pkg::*; #(
     input  logic[apd_pkg::ISSUE_NUM-1:0]    fifo_empty_i,
 
     // to EX
-    output id_per_issue_t       is2ex_entry_o,
-    output logic                is2ex_entry_valid_o,
+    output fu_data_t            is2ex_o,
+    output logic                is2ex_valid_o,
     input  logic                ex_ready_i
 );
     
     localparam FRONTEND_ISSUE_NUM_WIDTH = apd_pkg::ISSUE_NUM ? $clog2(apd_pkg::ISSUE_NUM) : 1;
     
+    logic is_ready;
     // ----------------------
     // 1. pick inst from ID2IS FIFO
     // ----------------------
@@ -29,11 +30,11 @@ module is_stage import apd_pkg::*; #(
        id2is_fifo_pop_req_o       = '0;
        id2is_ptr_d = id2is_ptr_q;
        id2is_valid = 1'b0;
-       if(inst_entry_id2is_i.issue_inst[id2is_ptr_q].valid && !fifo_empty_i[id2is_ptr_q]) begin // the instruction to issue is valid
+       if(inst_entry_id2is_i.issue_inst[id2is_ptr_q].valid && !fifo_empty_i[id2is_ptr_q] && is_ready) begin // the instruction to issue is valid
            id2is_fifo_pop_req_o[id2is_ptr_q]   = 1'b1;
            id2is_ptr_d          = id2is_ptr_q_plus1;
            id2is_valid          = 1'b1;
-       end else if(inst_entry_id2is_i.issue_inst[id2is_ptr_q_plus1].valid && !fifo_empty_i[id2is_ptr_q_plus1]) begin
+       end else if(inst_entry_id2is_i.issue_inst[id2is_ptr_q_plus1].valid && !fifo_empty_i[id2is_ptr_q_plus1] && is_ready) begin
            id2is_fifo_pop_req_o[id2is_ptr_q]       = 1'b1;
            id2is_fifo_pop_req_o[id2is_ptr_q_plus1] = 1'b1;
            id2is_ptr_d              = id2is_ptr_q;
@@ -58,11 +59,16 @@ module is_stage import apd_pkg::*; #(
   // --------------------------------
   // 2. read regfile, issue instruction
   // --------------------------------
-  
-  // ----------
-  // 3. Output
-  // ----------
-  assign is2ex_entry_o       = inst_entry_id2is_i.issue_inst[id2is_ptr_q];
-  assign is2ex_entry_valid_o = inst_entry_id2is_i.issue_inst[id2is_ptr_q].valid && id2is_valid;
+  issue issue_instance (
+      .clk_i        ( clk_i             ),
+      .rst_ni       ( rst_ni            ),
+      .flush_i      ( flush_i           ),
+      .pick_entry_i ( inst_entry_id2is_i.issue_inst[id2is_ptr_q]),
+      .pick_entry_valid_i(inst_entry_id2is_i.issue_inst[id2is_ptr_q].valid && id2is_valid),
+      .is_ready_o   ( is_ready          ),
+      .is2ex_o      ( is2ex_o           ),
+      .is2ex_valid_o( is2ex_valid_o     ),
+      .ex_ready_i   ( ex_ready_i        )
+  );
 
 endmodule

@@ -219,19 +219,32 @@ package apd_pkg;
     // ISSUE Stage
     // ------------
     typedef struct packed {
-        fu_t                      fu;            // functional unit to use
-        fu_op                     op;            // operation to perform in each functional unit
+//        fu_t                      fu;            // functional unit to use
+//        fu_op                     op;            // operation to perform in each functional unit
         logic [REG_ADDR_SIZE-1:0] rs1;           // register source address 1
         logic [REG_ADDR_SIZE-1:0] rs2;           // register source address 2
-        riscv_pkg::xlen_t         imm;
+//        riscv_pkg::xlen_t         imm;
         logic [REG_ADDR_SIZE-1:0] rd;            // register destination address
+        logic                     rs1_en;       // operation_a is a register
+        logic                     rs2_en;
+        logic                     rd_en;
     } issue_entry_t;
     // ------------
     // EX Stage
     // ------------
     // alu
     typedef struct packed {
-        fu_t                      fu;
+        logic               alu_valid;
+        logic               lsu_valid;
+        logic               mult_valid;
+        logic               csr_valid;
+        logic               branch_valid;
+    } fu_valid_t;
+    
+    typedef struct packed {
+        // fu
+        fu_valid_t               fu_valid;
+        logic [riscv_pkg::VLEN-1:0]   pc;
         fu_op                     operator;
         riscv_pkg::xlen_t             operand_a;
         riscv_pkg::xlen_t             operand_b;

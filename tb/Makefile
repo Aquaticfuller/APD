@@ -7,6 +7,7 @@ RTL_COMMONCELL_PATH = $(RTL_ROOT)/common_cell
 RTL_CACHE_PATH      = $(RTL_ROOT)/cache_subsystem
 RTL_FRANTEND_PATH   = $(RTL_ROOT)/frontend
 RTL_IDSTAGE_PATH    = $(RTL_ROOT)/id_stage
+RTL_ISSTAGE_PATH    = $(RTL_ROOT)/is_stage
 RTL_LIB_PATH        = ../include
 
 TB_ROOT           = ../tb
@@ -23,6 +24,7 @@ RTL_FILES         = $(wildcard $(RTL_COMMONCELL_PATH)/*.sv */) \
                     $(wildcard $(RTL_CACHE_PATH)/*.sv) \
 					$(wildcard $(RTL_FRANTEND_PATH)/*.sv) \
                     $(wildcard $(RTL_IDSTAGE_PATH)/*.sv) \
+                    $(wildcard $(RTL_ISSTAGE_PATH)/*.sv) \
 					$(wildcard $(RTL_ROOT)/*.sv)
 
 VERILATOR_FILES =   testbench.sv $(LIB_FILES)  \

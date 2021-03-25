@@ -17,7 +17,7 @@ package riscv_pkg;
     localparam PPNW       = (XLEN == 32) ? 22 : 44;
     localparam VPN2       = (riscv_pkg::VLEN-31 < 8) ? riscv_pkg::VLEN-31 : 8;
 
-    typedef logic [riscv_pkg::XLEN-1:0] xlen_t;
+    typedef logic [XLEN-1:0] xlen_t;
 
     // --------------------
     // Privilege Spec
