@@ -24,6 +24,7 @@ module issue import apd_pkg::*; #(
     // issue control
     fu_data_t is2ex_d, is2ex_q;
     logic issue_valid_d, issue_valid_q;
+    logic the_inst_at_ex_rd_not_x0_en;
     logic rs1_pending_en, rs2_pending_en;
     logic operand_a_pc_en, operand_a_zimm_en, operand_b_imm_en;
     
@@ -31,8 +32,9 @@ module issue import apd_pkg::*; #(
     assign operand_a_zimm_en    = pick_entry_i.sbe.use_zimm;
     assign operand_b_imm_en     = pick_entry_i.sbe.use_imm && (pick_entry_i.sbe.fu != STORE) && (pick_entry_i.sbe.fu != CTRL_FLOW);
     
-    assign rs1_pending_en = pick_entry_i.sbe.rs1 == the_inst_at_ex.rd;
-    assign rs2_pending_en = pick_entry_i.sbe.rs2 == the_inst_at_ex.rd;
+    assign the_inst_at_ex_rd_not_x0_en = |the_inst_at_ex.rd;
+    assign rs1_pending_en = (pick_entry_i.sbe.rs1 == the_inst_at_ex.rd) && !fifo_empty && the_inst_at_ex_rd_not_x0_en;
+    assign rs2_pending_en = (pick_entry_i.sbe.rs2 == the_inst_at_ex.rd) && !fifo_empty && the_inst_at_ex_rd_not_x0_en;
     assign issue_valid_d = pick_entry_valid_i 
                       && (!the_inst_at_ex.rd_en || (!rs1_pending_en || !the_inst_at_is.rs1_en) && (!rs2_pending_en || !the_inst_at_is.rs2_en))
                       && !fifo_full 
@@ -45,6 +47,7 @@ module issue import apd_pkg::*; #(
     assign fifo_pop  = ex_ready_i && !fifo_empty && !flush_i;
 //    assign the_inst_at_is.fu  = pick_entry_i.sbe.fu;
 //    assign the_inst_at_is.op  = pick_entry_i.sbe.op;
+    assign the_inst_at_is.pc  = pick_entry_i.sbe.pc;
     assign the_inst_at_is.rd  = pick_entry_i.sbe.rd;
     assign the_inst_at_is.rs1 = pick_entry_i.sbe.rs1;
     assign the_inst_at_is.rs2 = pick_entry_i.sbe.rs2;

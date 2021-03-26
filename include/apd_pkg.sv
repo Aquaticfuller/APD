@@ -219,6 +219,7 @@ package apd_pkg;
     // ISSUE Stage
     // ------------
     typedef struct packed {
+        logic [riscv_pkg::VLEN-1:0]   pc;
 //        fu_t                      fu;            // functional unit to use
 //        fu_op                     op;            // operation to perform in each functional unit
         logic [REG_ADDR_SIZE-1:0] rs1;           // register source address 1
