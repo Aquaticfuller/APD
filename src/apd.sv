@@ -1,5 +1,8 @@
 
-module apd import riscv_pkg::*; #()
+module apd 
+import riscv_pkg::*; 
+import apd_pkg::*;
+#()
 (
     input logic         clk_i,
     input logic         rst_ni,
@@ -20,6 +23,13 @@ module apd import riscv_pkg::*; #()
     logic[apd_pkg::ISSUE_NUM-1:0] id2is_fifo_pop_req;
     fu_data_t           is2ex_entry;
     logic               is2ex_entry_valid;
+    logic               ex_ready;
+    ex2wb_t             ex2wb;
+    logic               commit_valid;
+    apd_pkg::bp_resolve_t resolved_branch;
+    logic               resolved_branch_valid;
+    logic [riscv_pkg::VLEN-1:0] flush_pc;
+
     // ---------------------
     // Front End
     // ---------------------
@@ -32,7 +42,7 @@ module apd import riscv_pkg::*; #()
         .clk_i          ( clk_i             ),
         .rst_ni         ( rst_ni            ),
         .flush_i        ( flush             ),// TODO
-        .flush_pc_i     ( 39'h8000104e      ), // TODO
+        .flush_pc_i     ( flush_pc          ), // TODO
         .flush_bp_i     ( '0),// TODO
         // global input
         .boot_addr_i    ( boot_addr_i       ),
@@ -108,16 +118,66 @@ module apd import riscv_pkg::*; #()
     // -------------------
     // ISSUE stage TODO
     // -------------------
-    is_stage is_stage_instance (
+    is_stage is_stage_u (
         .clk_i                  ( clk_i                 ),
         .rst_ni                 ( rst_ni                ),
         .flush_i                ( flush                 ),
+        
+        // from ID2IS FIFO
         .id2is_fifo_pop_req_o   ( id2is_fifo_pop_req    ),
         .inst_entry_id2is_i     ( id2is_fifo_out        ),
         .fifo_empty_i           ( id2is_fifo_empty      ),
-        .is2ex_o                ( is2ex_entry           ), // TODO
-        .is2ex_valid_o          ( is2ex_entry_valid     ), //TODO
-        .ex_ready_i             ( '1                    )  // TODO
+        
+        // to EX
+        .is2ex_o                ( is2ex_entry           ), 
+        .is2ex_valid_o          ( is2ex_entry_valid     ),
+        .ex_ready_i             ( ex_ready              ),
+        
+        // from EX to write back
+        .ex2wb_i                ( ex2wb                 ),
+        // from EX
+        .commit_valid_i         ( commit_valid          )
+    );
+    // ---------------
+    // EX stage
+    // ---------------
+    ex_stage ex_stage_u (
+        .clk_i              ( clk_i                 ),
+        .rst_ni             ( rst_ni                ),
+        .flush_i            ( flush                 ),
+        
+        // from ISSUE
+        .is_entry_i         ( is2ex_entry           ),
+        .is_entry_valid_i   ( is2ex_entry_valid     ),
+        .ex_ready_o         ( ex_ready              ),
+        
+        // to COMMIT
+        .ma_ready_i         ( '1                    ), //TODO
+        
+        // to ISSUE for write back
+        .ex2wb_o            ( ex2wb                 ),        
+        // to ISSUE 
+        .commit_valid_o     ( commit_valid          ),
+        
+        // to control for flush
+        .resolved_branch_o  ( resolved_branch       ),
+        .resolved_branch_valid_o ( resolved_branch_valid )
+    );
+    
+    // -------------
+    // COMMIT stage
+    // -------------
+    
+    // ----------
+    // Control
+    // ----------
+    control control_instance (
+        .clk_i  ( clk_i         ),
+        .rst_ni ( rst_ni        ),
+        .resolved_branch_i( resolved_branch   ),
+        .resolved_branch_valid_i ( resolved_branch_valid ),
+        .flush_o    ( flush     ),
+        .flush_pc_o ( flush_pc  )
     );
     
 endmodule

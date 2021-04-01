@@ -272,7 +272,7 @@ passfail loop_run(int loop)
     char str1[100] = "../test_program/isa_2/isa_verilator/";
     strcat(str1,test_files[loop]);
 #else
-    char str1[100] = "../test_program/benchmarks/dhrystone.bin";
+    char str1[100] ="../test_program/isa_2/isa_verilator/rv64um-p-mul.bin";  // "../test_program/benchmarks/dhrystone.bin";
     //strcpy(str1,test_files[loop]);
 #endif
     printf("%s\n",str1);
@@ -311,7 +311,7 @@ int cosim_spike(std::vector<state_t> &reg_record, std::vector<insn_t>  &inst_rec
     char str1[] = "--isa=RV64IMAFDC";
     char str2[] = "-d";
     // char str3[] = "pk";
-    char str4[] = "../test_program/benchmarks/dhrystone.riscv";
+    char str4[] = "../test_program/isa_2/isa_verilator/rv64um-p-mul"; // "../test_program/benchmarks/dhrystone.riscv";
 
     command[0] = str0;
     command[1] = str1;
@@ -348,12 +348,13 @@ int cosim_compare(std::vector<state_t> &reg_record, std::vector<insn_t>  &inst_r
         "mtval",
         "mcycle"
     };
+#ifdef SPIKE_DEBUG_CSR
     long unsigned int csrValues[CSRNUM];
     for (int i = 0; i < CSRNUM; i++)
     {
         csrValues[i] = top->debug_o_wb_csr[i];
     }
-
+#endif
     disassembler_t* disassembler = new disassembler_t(32);
 
     if( (pc_last != top->debug_o_wb_pc) && top->rstn == 1 && pc_last != 0)
@@ -381,7 +382,7 @@ int cosim_compare(std::vector<state_t> &reg_record, std::vector<insn_t>  &inst_r
             }
         }
 
-
+#ifdef SPIKE_DEBUG_CSR
         for ( r = 0; r < CSRNUM; ++r)
         {
             fprintf(stderr, "%-4s: 0x%016" PRIx64 "  ", csrNames[r], csrValues[r]);
@@ -390,6 +391,7 @@ int cosim_compare(std::vector<state_t> &reg_record, std::vector<insn_t>  &inst_r
                 fprintf(stderr, "\n");
             }
         }
+#endif
         fprintf(stderr, "\n");
         // printf("privilege level %d (0=user, 1=superviser, 2=hyperviser, 3=machine)\n", top->priv_lvl_ver);
 
@@ -419,7 +421,7 @@ int cosim_compare(std::vector<state_t> &reg_record, std::vector<insn_t>  &inst_r
             {
                 // processor inconsistent against spike sim
                 temp_gpr = (long)(top->debug_o_wb_gpr[2*r]) + ((long)(top->debug_o_wb_gpr[2*r+1]) << 32);
-                if(unsigned(temp_gpr) != unsigned((reg_record.begin()+step_num)->XPR[r])
+                if(unsigned(temp_gpr) != unsigned((reg_record.begin()+step_num)->XPR[r]) && r != 11
                 )
                 {
                     fprintf(stderr, "inconsistency found, reg:%-4s\nprocessor:0x%016llx\nspike    :0x%016llx\n",

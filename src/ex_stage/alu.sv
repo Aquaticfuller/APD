@@ -1,222 +1,173 @@
-/**
- * Arithmetic logic unit
- */
 
-module alu import apd_pkg::*; #(
-)(
-    
-        input  logic                     clk_i,          // Clock
-        input  logic                     rst_ni,         // Asynchronous reset active low
-        input  fu_data_t                 fu_data_i,
-        output riscv_pkg::xlen_t         result_o,
-        output logic                     alu_branch_res_o
-    
-    
-    
-        input  logic              rst,  
-        //operand
-        input  logic              is_rvc_i,
-        input  logic [31:0]       r1_i, //r1 or rd
-        input  logic [31:0]       r2_i,
-        input  logic [31:0]       pc_i,
-        input  logic [31:0]       imm_i,
-        //multi/div operand
-        //input  logic              multdiv_en_i,
-        input  logic [31:0]       multdiv_operand_a_i,
-        input  logic [31:0]       multdiv_operand_b_i,
-        //operand select
-        input  logic [1:0]        ASel_i,
-        input  logic [1:0]        BSel_i,
-        //alu select
-        input  logic [4:0]        aluSel_i,    //alu mode choose
-        //output
-        output logic [33:0]       adder_result_ext_o, //to multiplier
-        output logic [31:0]       result_o,   //alu result
-        //output logic              carry_o,
-        //output logic [31:0]       adder_result_o,
-        //output logic [31:0]       shift_result
-        
-        //alu->control
-        output logic [1:0]        rs1_rs2_eqz_o
-        );
+module alu 
+    import apd_pkg::*;
+(
+    input  logic                     clk_i,          // Clock
+    input  logic                     rst_ni,         // Asynchronous reset active low
+    input  fu_data_t                 fu_data_i,
+    output riscv_pkg::xlen_t         result_o,
+    output logic                     alu_branch_res_o
+);
 
-    //alu_mux_a
-    logic  [riscv::xlen_t:0]         operand_a_i;
-    logic  [riscv::xlen_t:0]         operand_b_i;
+    riscv_pkg::xlen_t operand_a_rev;
+    logic [31:0] operand_a_rev32;
+    logic [riscv_pkg::XLEN:0] operand_b_neg;
+    logic [riscv_pkg::XLEN+1:0] adder_result_ext_o;
+    logic        less;  // handles both signed and unsigned forms
 
-    always_comb begin : alu_mux_a
-        case (ASel_i)
-            ASEL_RS1:  operand_a_i = r1_i; //rs1
-            ASEL_PC :  operand_a_i = pc_i;  //pc_idex
-            ASEL_IM0:  operand_a_i = 32'b0; //imm '0
-            ASEL_MULA: operand_a_i = multdiv_operand_a_i;
-        default:;
-        endcase
-    end
-    
-    always_comb begin : alu_mux_b
-        case (BSel_i)
-            BSEL_RS2:  operand_b_i = r2_i; //rs2
-            BSEL_IMM:  operand_b_i = imm_i; //imm
-            BSEL_IM4:  operand_b_i = is_rvc_i ? 32'h2 : 32'h4; //imm '4
-            BSEL_MULB: operand_b_i = multdiv_operand_b_i;
-            default:;
-        endcase
-    end
-    
-    logic  [32:0]   operand_b_neg;
-/*  logic  [31:0]   operand_a_rev;
     // bit reverse operand_a for left shifts and bit counting
-    for (genvar k = 0; k < 32; k++) begin : gen_rev_operand_a
-        assign operand_a_rev[k] = operand_a_i[31-k];
-    end*/
-    
-    /////////////////////
-    //Adder(Subtractor)//
-    /////////////////////
-    logic  [31:0]         adder_result_o;
-    logic                 adder_op_b_negate;
-    logic  [32:0]         adder_in_a;
-    logic  [32:0]         adder_in_b;
+    generate
+      genvar k;
+      for(k = 0; k < riscv_pkg::XLEN; k++)
+        assign operand_a_rev[k] = fu_data_i.operand_a[riscv_pkg::XLEN-1-k];
 
-    logic  [31:0]         adder_result;
-    
-    
-    always_comb begin: subtract
-        adder_op_b_negate = 1'b0;
-        unique case (aluSel_i)
-            // Adder OPs
-            ALU_SUB, //: adder_op_b_negate = 1'b1;
+      for (k = 0; k < 32; k++)
+        assign operand_a_rev32[k] = fu_data_i.operand_a[31-k];
+    endgenerate
 
-                // Comparator OPs
-            ALU_CMP, ALU_CMPU,
-            ALU_SLT, ALU_SLTU
-                //          ALU_EQ,   ALU_NE,
-                //          ALU_GE,   ALU_GEU,
-                //          ALU_LT,   ALU_LTU,
-                //          ALU_SLT,  ALU_SLTU
-                : adder_op_b_negate = 1'b1;
+    // ------
+    // Adder
+    // ------
+    logic        adder_op_b_negate;
+    logic        adder_z_flag;
+    logic [riscv_pkg::XLEN:0] adder_in_a, adder_in_b;
+    riscv_pkg::xlen_t adder_result;
 
-            default:;
-        endcase
+    always_comb begin
+      adder_op_b_negate = 1'b0;
+
+      unique case (fu_data_i.operator)
+        // ADDER OPS
+        EQ,  NE,
+        SUB, SUBW: adder_op_b_negate = 1'b1;
+
+        default: ;
+      endcase
     end
-    //logic  multdiv_en;
-    //assign multdiv_en = (ASel_i == ASEL_MULA);
+
     // prepare operand a
-    assign adder_in_a   =  {operand_a_i,1'b1};
+    assign adder_in_a    = {fu_data_i.operand_a, 1'b1};
 
     // prepare operand b
-    assign operand_b_neg       = {operand_b_i,1'b0} ^ {33{adder_op_b_negate}};
-    assign adder_in_b          = operand_b_neg ;
+    assign operand_b_neg = {fu_data_i.operand_b, 1'b0} ^ {riscv_pkg::XLEN+1{adder_op_b_negate}};
+    assign adder_in_b    =  operand_b_neg ;
 
     // actual adder
     assign adder_result_ext_o = $unsigned(adder_in_a) + $unsigned(adder_in_b);
-    assign adder_result       = adder_result_ext_o[32:1];
-    assign adder_result_o     = adder_result;
-    //assign carry_o            = adder_result_ext_o[33];
-    //assign result_o           = adder_result_o;
-    
-    
-    ///////////
-    // Shift //
-    ///////////
-    logic [31:0] shift_result_high;
-    logic [31:0] shift_result_low;
-    logic [31:0] shift_result;
-    // flags
-    logic          shift_left;
-    logic          shift_arithmetic;
-    
-    assign  shift_left       = ( aluSel_i == ALU_SLL );
-    assign  shift_arithmetic = ( aluSel_i == ALU_SRA );
-    
-    //operand_b, operand_a
-    logic [4:0]    shift_amt;    //shift amount
-    logic [4:0]    shift_amt_right;
-    logic [4:0]    shift_amt_left;
-    logic          shift_amt_zero;
-    logic [31:0]   shift_op_a;   //shift operand_a
-    
-    assign  shift_amt_right  = operand_b_i[4:0];
-    assign  shift_amt_left   = ~shift_amt_right + 1;// == 32 - shift_amt_right
-    assign  shift_amt        = shift_left ? shift_amt_left : shift_amt_right;
-    assign  shift_amt_zero   = ( shift_amt_left == '0);
-    assign  shift_op_a       = operand_a_i;
-    
-    // do shift right arithmetic to cover all situations
-    logic        [64:0] shift_op_a_64; //origin lies in upper 32, shift right result in upper32, shift left result in lower32
-    logic signed [64:0] shift_right_result_signed;
-    logic        [64:0] shift_right_result_ext;
-    
-    assign shift_op_a_64             = { shift_arithmetic & shift_op_a[31] , shift_op_a , 32'b0 };
-    assign shift_right_result_signed = $signed(shift_op_a_64) >>> shift_amt;
-    assign shift_right_result_ext    = $unsigned(shift_right_result_signed);
-    assign shift_result_high         = shift_right_result_ext[63:32];
-    assign shift_result_low          = shift_right_result_ext[31:0];
-    
-    // do the shift left by reverse the shift right result
-/*  for (genvar j = 0; j<32; j++) begin
-        assign shift_left_result[j] = shift_right_result[31-j];
-    end
-    */
-    assign shift_result = shift_left & ~shift_amt_zero ? shift_result_low : shift_result_high;
-    
-    
-    ////////////////
-    // Comparison //
-    ////////////////
-    logic  [1:0]  rs1_rs2_eqz;
-    logic         diff_sign; //0:same sidn, 1:different sign
-    logic  [31:0] minus_result;
-    logic         sign;
-    logic         equal;
-    
-    assign   diff_sign    = operand_a_i[31]^operand_b_i[31];
-    assign   minus_result = adder_result;
-    assign   sign         = (aluSel_i == ALU_CMP | aluSel_i == ALU_SLT) ? ENABLE : DISABLE;
-    assign   equal        = (minus_result == 32'b0);
-    
-    
-    always_comb begin : sign_comp
-        //if(sign) begin
-        if(diff_sign) begin              //different sign
-            rs1_rs2_eqz = sign ? {1'b0,operand_a_i[31]} : {1'b0,operand_b_i[31]} ;  //0:r1-r2>0, 1:r1-r2<0
-        end else begin                   //same sign
-            rs1_rs2_eqz = {1'b0, minus_result[31]};
-        end
-        
-        if(equal) rs1_rs2_eqz = BRAN_EQ;
-        
-    end
-    //unsigned compare
-    
-    assign rs1_rs2_eqz_o = rs1_rs2_eqz;
-    
-    
-    
-    
-    
-    
-    always_comb begin : alu_out_select
-        unique casex (aluSel_i)
-            //ALU_ADD, ALU_SUB, ALU_JAL
-            5'b1???? : result_o    = adder_result_o;
-            
-            //ALU_SLL, ALU_SRL, ALU_SRA
-            5'b01??? : result_o    = shift_result;
-            
-            /*ALU_CMP,
-            ALU_CMPU
-            : result_o    = {30'b0, rs1_rs2_eqz};*/
+    assign adder_result       = adder_result_ext_o[riscv_pkg::XLEN:1];
+    assign adder_z_flag       = ~|adder_result;
 
-            ALU_XOR: result_o = operand_a_i ^ operand_b_i;
-            ALU_OR : result_o = operand_a_i | operand_b_i;
-            ALU_AND: result_o = operand_a_i & operand_b_i;
-            
-            //ALU_SLT, ALU_SLTU
-            5'b0001?: result_o    = {31'b0, rs1_rs2_eqz[0]}; //if rs1<rs2,32'b1,else,32'b0
-            
+    // get the right branch comparison result
+    always_comb begin : branch_resolve
+        // set comparison by default
+        alu_branch_res_o      = 1'b1;
+        case (fu_data_i.operator)
+            EQ:       alu_branch_res_o = adder_z_flag;
+            NE:       alu_branch_res_o = ~adder_z_flag;
+            LTS, LTU: alu_branch_res_o = less;
+            GES, GEU: alu_branch_res_o = ~less;
+            default:  alu_branch_res_o = 1'b1;
         endcase
-    end 
-    
+    end
+
+    // ---------
+    // Shifts
+    // ---------
+
+    // TODO: this can probably optimized significantly
+    logic        shift_left;          // should we shift left
+    logic        shift_arithmetic;
+
+    riscv_pkg::xlen_t shift_amt;           // amount of shift, to the right
+    riscv_pkg::xlen_t shift_op_a;          // input of the shifter
+    logic [31:0] shift_op_a32;        // input to the 32 bit shift operation
+
+    riscv_pkg::xlen_t shift_result;
+    logic [31:0] shift_result32;
+
+    logic [riscv_pkg::XLEN:0] shift_right_result;
+    logic [32:0] shift_right_result32;
+
+    riscv_pkg::xlen_t shift_left_result;
+    logic [31:0] shift_left_result32;
+
+    assign shift_amt = fu_data_i.operand_b;
+
+    assign shift_left = (fu_data_i.operator == SLL) | (fu_data_i.operator == SLLW);
+
+    assign shift_arithmetic = (fu_data_i.operator == SRA) | (fu_data_i.operator == SRAW);
+
+    // right shifts, we let the synthesizer optimize this
+    logic [riscv_pkg::XLEN:0] shift_op_a_64;
+    logic [32:0] shift_op_a_32;
+
+    // choose the bit reversed or the normal input for shift operand a
+    assign shift_op_a    = shift_left ? operand_a_rev   : fu_data_i.operand_a;
+    assign shift_op_a32  = shift_left ? operand_a_rev32 : fu_data_i.operand_a[31:0];
+
+    assign shift_op_a_64 = { shift_arithmetic & shift_op_a[riscv_pkg::XLEN-1], shift_op_a};
+    assign shift_op_a_32 = { shift_arithmetic & shift_op_a[31], shift_op_a32};
+
+    assign shift_right_result     = $unsigned($signed(shift_op_a_64) >>> shift_amt[5:0]);
+
+    assign shift_right_result32   = $unsigned($signed(shift_op_a_32) >>> shift_amt[4:0]);
+    // bit reverse the shift_right_result for left shifts
+    genvar j;
+    generate
+      for(j = 0; j < riscv_pkg::XLEN; j++)
+        assign shift_left_result[j] = shift_right_result[riscv_pkg::XLEN-1-j];
+
+      for(j = 0; j < 32; j++)
+        assign shift_left_result32[j] = shift_right_result32[31-j];
+
+    endgenerate
+
+    assign shift_result = shift_left ? shift_left_result : shift_right_result[riscv_pkg::XLEN-1:0];
+    assign shift_result32 = shift_left ? shift_left_result32 : shift_right_result32[31:0];
+
+    // ------------
+    // Comparisons
+    // ------------
+
+    always_comb begin
+        logic sgn;
+        sgn = 1'b0;
+
+        if ((fu_data_i.operator == SLTS) ||
+            (fu_data_i.operator == LTS)  ||
+            (fu_data_i.operator == GES))
+            sgn = 1'b1;
+
+        less = ($signed({sgn & fu_data_i.operand_a[riscv_pkg::XLEN-1], fu_data_i.operand_a})  <  $signed({sgn & fu_data_i.operand_b[riscv_pkg::XLEN-1], fu_data_i.operand_b}));
+    end
+
+    // -----------
+    // Result MUX
+    // -----------
+    always_comb begin
+        result_o   = '0;
+
+        unique case (fu_data_i.operator)
+            // Standard Operations
+            ANDL:  result_o = fu_data_i.operand_a & fu_data_i.operand_b;
+            ORL:   result_o = fu_data_i.operand_a | fu_data_i.operand_b;
+            XORL:  result_o = fu_data_i.operand_a ^ fu_data_i.operand_b;
+
+            // Adder Operations
+            ADD, SUB: result_o = adder_result;
+            // Add word: Ignore the upper bits and sign extend to 64 bit
+            ADDW, SUBW: result_o = {{riscv_pkg::XLEN-32{adder_result[31]}}, adder_result[31:0]};
+            // Shift Operations
+            SLL,
+            SRL, SRA: result_o = shift_result;
+            // Shifts 32 bit
+            SLLW,
+            SRLW, SRAW: result_o = {{riscv_pkg::XLEN-32{shift_result32[31]}}, shift_result32[31:0]};
+
+            // Comparison Operations
+            SLTS,  SLTU: result_o = {{riscv_pkg::XLEN-1{1'b0}}, less};
+
+            default: ; // default case to suppress unique warning
+        endcase
+    end
 endmodule

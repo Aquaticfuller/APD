@@ -220,7 +220,7 @@ package apd_pkg;
     // ------------
     typedef struct packed {
         logic [riscv_pkg::VLEN-1:0]   pc;
-//        fu_t                      fu;            // functional unit to use
+        fu_t                      fu;            // functional unit to use
 //        fu_op                     op;            // operation to perform in each functional unit
         logic [REG_ADDR_SIZE-1:0] rs1;           // register source address 1
         logic [REG_ADDR_SIZE-1:0] rs2;           // register source address 2
@@ -233,6 +233,9 @@ package apd_pkg;
     // ------------
     // EX Stage
     // ------------
+    function automatic riscv_pkg::xlen_t sext32 (logic [31:0] operand);
+        return {{riscv_pkg::XLEN-32{operand[31]}}, operand[31:0]};
+    endfunction
     // alu
     typedef struct packed {
         logic               alu_valid;
@@ -244,15 +247,48 @@ package apd_pkg;
     
     typedef struct packed {
         // fu
+        fu_t                      fu;
         fu_valid_t               fu_valid;
         logic [riscv_pkg::VLEN-1:0]   pc;
         fu_op                     operator;
         riscv_pkg::xlen_t             operand_a;
         riscv_pkg::xlen_t             operand_b;
         riscv_pkg::xlen_t             imm;
+        logic                    is_rvc;
+        branchpredict_sbe_t      bp;
+        
+        logic [REG_ADDR_SIZE-1:0] rd;            // register destination address
+        logic                     rd_en;
     } fu_data_t;
     
-
+    // branch unit
+    typedef struct packed {
+        logic                   valid;           // prediction with all its values is valid
+        logic [riscv_pkg::VLEN-1:0] pc;              // PC of predict or mis-predict
+        logic [riscv_pkg::VLEN-1:0] target_address;  // target address at which to jump, or not
+        logic                   is_mispredict;   // set if this was a mis-predict
+        logic                   is_taken;        // branch is taken
+        cf_t                    cf_type;         // Type of control flow change
+    } bp_resolve_t;
     
+    function automatic logic op_is_branch (input fu_op op);
+        unique case (op) inside
+            EQ, NE, LTS, GES, LTU, GEU: return 1'b1;
+            default                   : return 1'b0; // all other ops
+        endcase
+    endfunction
+    
+    // ------------
+    // EX2COMMIT
+    // ------------
+    typedef struct packed {
+      riscv_pkg::xlen_t         wb_data;
+      logic                     wb_valid;
+      logic[REG_ADDR_SIZE-1:0]  wb_rd;
+      logic                     wb_rd_en;
+      logic[REG_ADDR_SIZE-1:0]  ex_rd_q;
+      logic                     ex_rd_en_q;
+      logic [riscv_pkg::VLEN-1:0] pc;
+    } ex2wb_t;
     
 endpackage // apd_pkg

@@ -21,7 +21,7 @@ import apd_pkg::*;
   input  logic              wr_en_i
 );
 
-    logic[ICACHE_LINE_WIDTH-1:0] icache_q[bit[ICACHE_ROW_NUM-1:0]];
+    logic[ICACHE_LINE_WIDTH-1:0] icache_q[bit[36-1:0]];
     logic                        valid_q;
     logic                        ready_q;
 

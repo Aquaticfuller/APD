@@ -10,100 +10,104 @@ module issue import apd_pkg::*; #(
   input  logic                pick_entry_valid_i,
   output logic                is_ready_o,
   
-  // to/from ex
+  // to ex
   output fu_data_t            is2ex_o,
   output logic                is2ex_valid_o,
-  input  logic                ex_ready_i
+  input  logic                ex_ready_i,
+  
+  // from ex for wb
+  input ex2wb_t               ex2wb_i,
+  
+  // from ex
+  input  logic                commit_valid_i
 );
-    // fifo info
-    issue_entry_t the_inst_at_is;
+    // data hazard
     issue_entry_t the_inst_at_ex;
-    logic fifo_full, fifo_empty;
-    logic fifo_push, fifo_pop;
-    
-    // issue control
-    fu_data_t is2ex_d, is2ex_q;
-    logic issue_valid_d, issue_valid_q;
-    logic the_inst_at_ex_rd_not_x0_en;
-    logic rs1_pending_en, rs2_pending_en;
+    logic the_inst_at_is_rs1_en;
+    logic the_inst_at_is_rs2_en;
+    logic the_inst_at_is_rd_en;
     logic operand_a_pc_en, operand_a_zimm_en, operand_b_imm_en;
     
     assign operand_a_pc_en      = pick_entry_i.sbe.use_pc;
     assign operand_a_zimm_en    = pick_entry_i.sbe.use_zimm;
     assign operand_b_imm_en     = pick_entry_i.sbe.use_imm && (pick_entry_i.sbe.fu != STORE) && (pick_entry_i.sbe.fu != CTRL_FLOW);
     
-    assign the_inst_at_ex_rd_not_x0_en = |the_inst_at_ex.rd;
-    assign rs1_pending_en = (pick_entry_i.sbe.rs1 == the_inst_at_ex.rd) && !fifo_empty && the_inst_at_ex_rd_not_x0_en;
-    assign rs2_pending_en = (pick_entry_i.sbe.rs2 == the_inst_at_ex.rd) && !fifo_empty && the_inst_at_ex_rd_not_x0_en;
-    assign issue_valid_d = pick_entry_valid_i 
-                      && (!the_inst_at_ex.rd_en || (!rs1_pending_en || !the_inst_at_is.rs1_en) && (!rs2_pending_en || !the_inst_at_is.rs2_en))
-                      && !fifo_full 
-                      && !flush_i
-                      && ex_ready_i;
-    
-    
-    // instruction in ex fifo
-    assign fifo_push = issue_valid_d;
-    assign fifo_pop  = ex_ready_i && !fifo_empty && !flush_i;
-//    assign the_inst_at_is.fu  = pick_entry_i.sbe.fu;
-//    assign the_inst_at_is.op  = pick_entry_i.sbe.op;
-    assign the_inst_at_is.pc  = pick_entry_i.sbe.pc;
-    assign the_inst_at_is.rd  = pick_entry_i.sbe.rd;
-    assign the_inst_at_is.rs1 = pick_entry_i.sbe.rs1;
-    assign the_inst_at_is.rs2 = pick_entry_i.sbe.rs2;
-//    assign the_inst_at_is.imm = pick_entry_i.sbe.result;
-    assign the_inst_at_is.rd_en  =  !(pick_entry_i.sbe.fu == CTRL_FLOW) 
+    assign the_inst_at_is_rs1_en =  !operand_a_pc_en && !operand_a_zimm_en;
+    assign the_inst_at_is_rs2_en =  !operand_b_imm_en;
+    assign the_inst_at_is_rd_en  =  !(pick_entry_i.sbe.fu == CTRL_FLOW) 
                                  && !(pick_entry_i.sbe.fu == STORE);
-    assign the_inst_at_is.rs1_en =  !operand_a_pc_en && !operand_a_zimm_en;
-    assign the_inst_at_is.rs2_en =  !operand_b_imm_en;
-                        
+    
+    fu_data_t is2ex_d;
+    logic issue_valid_d;
+    logic the_inst_at_ex_rd_not_x0_en;
+    logic rs1_pending_en, rs2_pending_en;
+    logic no_data_hazard_en;
+
+    assign the_inst_at_ex_rd_not_x0_en = |ex2wb_i.ex_rd_q[4:0];
+    assign rs1_pending_en = (pick_entry_i.sbe.rs1 == ex2wb_i.ex_rd_q) && the_inst_at_ex_rd_not_x0_en;
+    assign rs2_pending_en = (pick_entry_i.sbe.rs2 == ex2wb_i.ex_rd_q) && the_inst_at_ex_rd_not_x0_en;
+    assign no_data_hazard_en = !ex2wb_i.ex_rd_en_q || (!rs1_pending_en || !the_inst_at_is_rs1_en) && (!rs2_pending_en || !the_inst_at_is_rs2_en);
+    
+    // issue control
+    assign issue_valid_d = pick_entry_valid_i 
+                      && no_data_hazard_en
+                      && !flush_i;
+//                      && ex_ready_i;
+//                      && !(commit_valid_i && (the_inst_at_ex.fu inside { MULT }));
     
     
-    fifo #(
-        .FALL_THROUGH   ( 1'b0          ),
-        .dtype          ( issue_entry_t ),
-        .DEPTH          ( 2             )
-    ) fifo_the_inst_at_ex_u (
-        .clk_i          ( clk_i             ),
-        .rst_ni         ( rst_ni            ),
-        .flush_i        ( flush_i           ),
-        .gate_clock_en  ( 1'b1            ),
-        .full_o         ( fifo_full         ),
-        .empty_o        ( fifo_empty        ),
-        .data_i         ( the_inst_at_is    ),
-        .push_i         ( fifo_push         ),
-        .data_o         ( the_inst_at_ex    ),
-        .pop_i          ( fifo_pop          )
-    );
+
     
+    logic [riscv_pkg::VLEN-1:0] wb_pc;
+    always_ff @(posedge clk_i or negedge rst_ni) begin
+        if(!rst_ni) begin
+            wb_pc <= 'h80000000;
+        end else if(commit_valid_i) begin
+            wb_pc <= ex2wb_i.pc;
+        end
+    end
+
     // --------------
     // register file
     // --------------
+    // read
     logic [1:0][riscv_pkg::XLEN-1:0] rdata;
     logic [riscv_pkg::XLEN-1:0] operand_a_regfile, operand_b_regfile;
     logic [1:0][4:0]  raddr_pack;
-    assign raddr_pack = {the_inst_at_is.rs1[4:0], the_inst_at_is.rs2[4:0]};
+    assign raddr_pack = {pick_entry_i.sbe.rs2[4:0], pick_entry_i.sbe.rs1[4:0]};
     assign operand_a_regfile = rdata[0];
     assign operand_b_regfile = rdata[1];
+    
+    //write
+    logic [BACK_END_ISSUE_NUM-1:0][4:0] waddr;
+    logic [BACK_END_ISSUE_NUM-1:0]      we;
+    assign waddr = ex2wb_i.wb_rd;
+    assign we    = ex2wb_i.wb_valid; //the_inst_at_ex.rd_en && wb_valid_i && !fifo_empty;
+    
     regfile #(
         .DATA_WIDTH     ( riscv_pkg::XLEN ),
         .NR_READ_PORTS  ( 2               ),
         .NR_WRITE_PORTS ( BACK_END_ISSUE_NUM ),
         .ZERO_REG_ZERO  ( 1               )
-    ) regfile_instance (
+    ) regfile_u (
         .clk_i      ( clk_i         ),
         .rst_ni     ( rst_ni        ),
         .raddr_i    ( raddr_pack    ),
         .rdata_o    ( rdata         ),
-        .waddr_i    ( '0            ), //TODO
-        .wdata_i    ( '0            ), //TODO
-        .we_i       ( '0            ) // TODO
+        .waddr_i    ( waddr         ), //TODO
+        .wdata_i    ( ex2wb_i.wb_data), //TODO
+        .we_i       ( we            ) // TODO
     );
     
     // Output MUX (is2ex_d)
     assign is2ex_d.imm      = pick_entry_i.sbe.result;
     assign is2ex_d.operator = pick_entry_i.sbe.op;
     assign is2ex_d.pc       = pick_entry_i.sbe.pc;
+    assign is2ex_d.fu       = pick_entry_i.sbe.fu;
+    assign is2ex_d.is_rvc   = pick_entry_i.sbe.is_compressed;
+    assign is2ex_d.bp       = pick_entry_i.sbe.bp;
+    assign is2ex_d.rd       = pick_entry_i.sbe.rd;
+    assign is2ex_d.rd_en    = the_inst_at_is_rd_en;
     always_comb begin : operand_select
         // default is regfiles
         is2ex_d.operand_a = operand_a_regfile;
@@ -127,7 +131,7 @@ module issue import apd_pkg::*; #(
     
     always_comb begin : fu_select
         is2ex_d.fu_valid = '0;
-        if (!pick_entry_i.sbe.ex.valid && pick_entry_valid_i && issue_valid_q) begin
+        if (!pick_entry_i.sbe.ex.valid && pick_entry_valid_i && issue_valid_d) begin
             case (pick_entry_i.sbe.fu)
                 ALU:
                     is2ex_d.fu_valid.alu_valid    = 1'b1;
@@ -144,25 +148,12 @@ module issue import apd_pkg::*; #(
         end
     end
     
-    // sequential logic
-    always_ff @(posedge clk_i or negedge rst_ni) begin : is2ex_q_update_ff
-       if(!rst_ni) begin
-           is2ex_q       <= '0;
-           issue_valid_q <= '0;
-       end else begin
-           if(flush_i) begin
-                issue_valid_q <= '0;
-           end else begin
-                is2ex_q       <= is2ex_d;
-                issue_valid_q <= issue_valid_d;
-           end
-       end
-    end
+
     
     // output
-    assign is2ex_valid_o = issue_valid_q;
-    assign is2ex_o       = is2ex_q;
-    assign is_ready_o    = (ex_ready_i && !rs1_pending_en && !rs2_pending_en) || fifo_empty;
+    assign is2ex_valid_o = issue_valid_d;
+    assign is2ex_o       = is2ex_d;
+    assign is_ready_o    = (ex_ready_i && no_data_hazard_en) && !flush_i;
     
     
 endmodule

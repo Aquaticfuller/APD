@@ -62,7 +62,10 @@ module decoder import apd_pkg::*; (
         instruction_o.trans_id      = '0;
         instruction_o.is_compressed = is_compressed_i;
         instruction_o.use_zimm      = 1'b0;
-        instruction_o.bp            = branch_predict_i;
+//        instruction_o.bp            = branch_predict_i; // TODO
+        instruction_o.bp.cf = NoCF; // TODO
+        instruction_o.bp.predict_address = pc_i + (is_compressed_i ? 2 : 4); // TODO
+        
         ecall                       = 1'b0;
         ebreak                      = 1'b0;
         check_fprm                  = 1'b0;

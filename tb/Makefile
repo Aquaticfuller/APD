@@ -1,6 +1,3 @@
-# Copyright 2021 RISC-V International Open Source Laboratory (RIOS Lab). All rights reserved.
-# Use of this source code is governed by a BSD-style
-# license that can be found in the LICENSE file.
 
 RTL_ROOT            = ../src
 RTL_COMMONCELL_PATH = $(RTL_ROOT)/common_cell
@@ -8,7 +5,15 @@ RTL_CACHE_PATH      = $(RTL_ROOT)/cache_subsystem
 RTL_FRANTEND_PATH   = $(RTL_ROOT)/frontend
 RTL_IDSTAGE_PATH    = $(RTL_ROOT)/id_stage
 RTL_ISSTAGE_PATH    = $(RTL_ROOT)/is_stage
+RTL_EXSTAGE_PATH    = $(RTL_ROOT)/ex_stage
 RTL_LIB_PATH        = ../include
+
+# verilator spike cosim
+SPIKE_LIB_PATH = ../mine_spike/riscv-isa-sim/build
+SPIKE_INCLUDE_PATH = ../../mine_spike/include
+SPIKE_LIB_FILES = ../$(SPIKE_LIB_PATH)/libspike.a  ../$(SPIKE_LIB_PATH)/libspike_main.a  ../$(SPIKE_LIB_PATH)/libriscv.a ../$(SPIKE_LIB_PATH)/libsoftfloat.a ../$(SPIKE_LIB_PATH)/libfesvr.a  #$(SPIKE_LIB_PATH)/spike.o
+
+
 
 TB_ROOT           = ../tb
 TB_APD            = $(TB_ROOT)/apd
@@ -20,11 +25,12 @@ TOP_NAME          = Vtestbench
 SIM_FILES         = $(wildcard $(TB_APD)/*.sv)
 LIB_FILES         = $(RTL_LIB_PATH)/riscv_pkg.sv \
 					$(RTL_LIB_PATH)/apd_pkg.sv
-RTL_FILES         = $(wildcard $(RTL_COMMONCELL_PATH)/*.sv */) \
+RTL_FILES         = $(wildcard $(RTL_COMMONCELL_PATH)/*.sv) \
                     $(wildcard $(RTL_CACHE_PATH)/*.sv) \
 					$(wildcard $(RTL_FRANTEND_PATH)/*.sv) \
                     $(wildcard $(RTL_IDSTAGE_PATH)/*.sv) \
                     $(wildcard $(RTL_ISSTAGE_PATH)/*.sv) \
+                    $(wildcard $(RTL_EXSTAGE_PATH)/*.sv) \
 					$(wildcard $(RTL_ROOT)/*.sv)
 
 VERILATOR_FILES =   testbench.sv $(LIB_FILES)  \
@@ -42,7 +48,7 @@ default:
 
 	-mkdir obj_dir
 
-	verilator -I$(RTL_COMMON_PATH) -I"$(LIB_FILES)" -I$(TB_MEM_MODEL)  -I$(TB_RRV64)  -Wno-fatal  --cc    $(VERILATOR_FILES) -LDFLAGS "-ldl -lpthread" --top-module "testbench"
+	verilator -I$(RTL_COMMON_PATH) -I"$(LIB_FILES)" -I$(TB_MEM_MODEL)    -Wno-fatal  --cc    $(VERILATOR_FILES) -LDFLAGS "-ldl -lpthread" --top-module "testbench"
 	
 	make -j$(JOBS) -C obj_dir -f $(TOP_NAME).mk $(TOP_NAME)
 
@@ -76,7 +82,7 @@ vcs_run_benchmark:
 
 
 vcs_run:
-	./simv +backdoor_load_image=./test_program/benchmarks/dhrystone.bin
+	./simv +backdoor_load_image=./test_program/isa_2/isa_verilator/rv64um-p-mul.bin #./test_program/benchmarks/dhrystone.bin 
 
 vcs_run_gui:
 	./simv -gui +backdoor_load_image=./test_program/benchmarks/dhrystone.bin
@@ -89,26 +95,41 @@ vcs_cosim:
 verilator_run_test:
 	make -j$(JOBS) -C ./test_program/isa_2/isa_verilator XLEN=64
 	-mkdir obj_dir
-	verilator --trace -DU_TEST -I$(RTL_COMMON_PATH) -I"$(LIB_FILES)" -I$(TB_MEM_MODEL)  -I$(TB_ORV64) -I$(DW_LIB_PATH) -Wno-fatal  --cc    $(VERILATOR_FILES) -CFLAGS "-DU_TEST" -LDFLAGS "-ldl -lpthread" --top-module "testbench"
+	verilator --trace -DU_TEST -I"$(LIB_FILES)"   -Wno-fatal  --cc    $(VERILATOR_FILES) -CFLAGS "-DU_TEST" -LDFLAGS "-ldl -lpthread" --top-module "testbench"
 	make -j$(JOBS) -C obj_dir -f $(TOP_NAME).mk $(TOP_NAME)
 
 
 verilator_cosim:
 	-mkdir obj_dir
 	make -j$(JOBS) -C ./cosim
-	verilator -I$(RTL_COMMON_PATH) -I"$(LIB_FILES)" -I$(TB_MEM_MODEL)  -I$(TB_RRV64)  -Wno-fatal  --cc    $(VERILATOR_FILES) ../cosim/main.so -LDFLAGS "-ldl -lpthread" --top-module "testbench" -DCOSIM -CFLAGS "-DVERILATOR_COSIM"
+	verilator -I$(RTL_COMMON_PATH) -I"$(LIB_FILES)" -I$(TB_MEM_MODEL)    -Wno-fatal  --cc    $(VERILATOR_FILES) ../cosim/main.so -LDFLAGS "-ldl -lpthread" --top-module "testbench" -DCOSIM -CFLAGS "-DVERILATOR_COSIM"
 	make -j$(JOBS) -C obj_dir -f $(TOP_NAME).mk $(TOP_NAME)
 	cd obj_dir/ && ./$(TOP_NAME) +trace 
 
 verilator:
 	-mkdir obj_dir
-	verilator --trace --unroll-count 256  -I$(RTL_COMMON_PATH) -I"$(LIB_FILES)" -I$(TB_MEM_MODEL)  -I$(TB_RRV64) -Wno-fatal  --cc    $(VERILATOR_FILES) -CFLAGS "-I$(TB_ROOT)/cache_cal.h"  -LDFLAGS "-ldl -lpthread" --top-module "testbench"
+	verilator --trace --unroll-count 256   -I"$(LIB_FILES)"   -Wno-fatal  --cc    $(VERILATOR_FILES)  -LDFLAGS "-ldl -lpthread" --top-module "testbench"
 	make -j$(JOBS) -C obj_dir -f $(TOP_NAME).mk $(TOP_NAME)
+
+verilator_spike:
+	 -mkdir obj_dir
+		ar rcs $(SPIKE_LIB_PATH)/libspike.a $(SPIKE_LIB_PATH)/spike.o  $(SPIKE_LIB_PATH)/libspike_main.a  \
+    $(SPIKE_LIB_PATH)/libriscv.a  $(SPIKE_LIB_PATH)/libsoftfloat.a  $(SPIKE_LIB_PATH)/libfesvr.a
+	  verilator --unroll-count 256 --trace -DSPIKE_DEBUG -I"$(LIB_FILES)"  -Wno-fatal  --cc  $(VERILATOR_FILES) $(SPIKE_LIB_FILES) -CFLAGS "-I$(SPIKE_INCLUDE_PATH) -DSPIKE_DEBUG" -LDFLAGS "-ldl -lpthread" --top-module "testbench"
+	  make -j$(JOBS) -C obj_dir -f $(TOP_NAME).mk $(TOP_NAME)
+
+
 
 verilator_run:
 	-mkdir logs
 	make -j$(JOBS) -C ./test_program/benchmarks
 	cd obj_dir/ && ./$(TOP_NAME) # +trace 
+
+scp: 
+	make clean
+	scp -r ../../apd/src zfu@10.8.6.1:~/rios/apd_from_lab1/src
+	scp -r ../../apd/tb zfu@10.8.6.1:~/rios/apd_from_lab1/tb
+	
 
 clean:
 	-rm -rf ./*.vpd
@@ -117,4 +138,3 @@ clean:
 	-rm -rf ./logs
 	-make -C ./test_program/benchmarks clean
 	-make -C ./test_program/isa clean
-	-make -C ./cosim clean

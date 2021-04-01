@@ -7,12 +7,139 @@ module ex_stage import apd_pkg::*; #(
    
 
     // from ISSUE
-    input  id_per_issue_t       is2ex_entry_i,
-    input  logic                is2ex_entry_valid_o,
-    output logic                ex_ready_o
+    input  fu_data_t            is_entry_i,
+    input  logic                is_entry_valid_i,
+    output logic                ex_ready_o,
     
-    // to regfile
+    // to COMMIT
+    input  logic                ma_ready_i,
+    
+    // to ISSUE for write back
+    output ex2wb_t              ex2wb_o,
+    
+    // to ISSUE for commit
+    output logic                commit_valid_o,
+    
+    // to control for flush
+    output bp_resolve_t         resolved_branch_o,
+    output logic                resolved_branch_valid_o
 );
 
+    // ---------------
+    // Function units
+    // ---------------
+    logic alu_branch_res; // branch comparison result
+    riscv_pkg::xlen_t alu_result, mult_result; 
+    logic mult_valid;
+    logic mult_ready;
+    logic [riscv_pkg::VLEN-1:0] branch_result_rd; 
+    logic need_wb;
+    
+    // pipeline register
+    fu_data_t  ex_entry_d, ex_entry_q, ex_entry_in_fun;
+    logic ex_entry_valid_d, ex_entry_valid_q, ex_entry_valid_in_fun;
+    assign ex_entry_d       = is_entry_i;
+    assign ex_entry_valid_d = is_entry_valid_i;
+    assign ex_entry_in_fun          = ex_ready_o ? ex_entry_d : ex_entry_q;
+    assign ex_entry_valid_in_fun    = ex_ready_o ? ex_entry_valid_d : ex_entry_valid_q;
+    always_ff @(posedge clk_i or negedge rst_ni) begin : ex_entry_ff
+        if(~rst_ni) begin
+            ex_entry_q          <= '0;
+            ex_entry_valid_q    <= '0;
+        end else if(flush_i) begin
+            ex_entry_q          <= '0;
+            ex_entry_valid_q    <= '0;
+        end else if(is_entry_valid_i && ex_ready_o) begin
+            ex_entry_q          <= ex_entry_d;
+            ex_entry_valid_q    <= ex_entry_valid_d;
+        end else if(ex_ready_o && !is_entry_valid_i) begin
+            ex_entry_q          <= '0;
+            ex_entry_valid_q    <= '0;
+        end
+    end
+    
+    assign ex_ready_o = mult_ready;
+    
+    assign commit_valid_o = !flush_i && ((ex_entry_in_fun.fu inside { MULT }) ? mult_valid : is_entry_valid_i);
 
+    assign ex2wb_o.wb_valid = need_wb && commit_valid_o && ex_entry_in_fun.rd_en;
+    assign ex2wb_o.wb_rd    = ex_entry_in_fun.rd;
+    assign ex2wb_o.wb_rd_en = ex_entry_in_fun.rd_en;
+    assign ex2wb_o.pc       = ex_entry_in_fun.pc;
+    assign ex2wb_o.ex_rd_q      = ex_entry_q.rd;
+    assign ex2wb_o.ex_rd_en_q   = ex_entry_q.rd_en;
+    
+    always_comb begin : wb_mux_comb
+        need_wb = 1'b0;
+        case(ex_entry_in_fun.fu)
+            LOAD:begin
+                 end
+            ALU: begin
+                    ex2wb_o.wb_data  = alu_result;
+                    need_wb = 1'b1;
+                 end
+            MULT: begin
+                    ex2wb_o.wb_data  = mult_result;
+                    need_wb = mult_valid;
+                end
+            CTRL_FLOW: begin
+                    if(!op_is_branch (ex_entry_in_fun.operator)) begin // for jal, jalr // write pc+4/2 into rd
+                        ex2wb_o.wb_data  = branch_result_rd;
+                        need_wb = 1'b1;
+                    end
+                end
+            CSR:;
+            default:;
+        endcase
+    end
+   
+    
+    // --------------------------------------
+    // ALU latency 1 cycle, all combinational
+    // --------------------------------------
+    fu_data_t alu_data;
+    assign alu_data = (is_entry_i.fu_valid.alu_valid || is_entry_i.fu_valid.branch_valid) && is_entry_valid_i ? is_entry_i  : '0;
+    alu alu_u (
+        .clk_i,
+        .rst_ni,
+        .fu_data_i          ( alu_data          ),
+        .result_o           ( alu_result        ),
+        .alu_branch_res_o   ( alu_branch_res    )
+    );
+    
+    // ------------------------------------
+    // MUL DIV dynamic latency, handshake 
+    // ------------------------------------
+    fu_data_t mult_data;
+    assign mult_data  = is_entry_i.fu_valid.mult_valid && is_entry_valid_i ? is_entry_i  : '0;
+    mult mult_instance (
+        .clk_i      ( clk_i             ),
+        .rst_ni     ( rst_ni            ),
+        .flush_i    ( flush_i           ),
+        .fu_data_i  ( mult_data         ),
+        .mult_valid_i( is_entry_i.fu_valid.mult_valid ),
+        .result_o   ( mult_result),
+        .mult_valid_o( mult_valid       ),
+        .mult_ready_o( mult_ready       )
+    );
+    
+    // -----------
+    // Branch Unit, branch, jump
+    // -----------
+    assign resolved_branch_valid_o = is_entry_valid_i;
+    branch_unit branch_unit_u (
+        .clk_i          ( clk_i             ),
+        .rst_ni         ( rst_ni            ),
+        .fu_data_i      ( is_entry_i        ),
+        .pc_i           ( is_entry_i.pc     ),
+        .is_compressed_instr_i( is_entry_i.is_rvc ),
+        .fu_valid_i     ( '1                ), // TODO
+        .branch_valid_i ( is_entry_i.fu_valid.branch_valid),
+        .branch_comp_res_i( alu_branch_res  ),
+        
+        .branch_result_o( branch_result_rd  ),
+        .branch_predict_i(is_entry_i.bp     ),
+        .resolved_branch_o(resolved_branch_o)
+    );
+    
 endmodule
