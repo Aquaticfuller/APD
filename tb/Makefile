@@ -82,7 +82,7 @@ vcs_run_benchmark:
 
 
 vcs_run:
-	./simv +backdoor_load_image=./test_program/isa_2/isa_verilator/rv64um-p-mul.bin #./test_program/benchmarks/dhrystone.bin 
+	./simv +backdoor_load_image=./test_program/isa_2/isa_verilator/rv64um-p-divu.bin #./test_program/benchmarks/dhrystone.bin 
 
 vcs_run_gui:
 	./simv -gui +backdoor_load_image=./test_program/benchmarks/dhrystone.bin
@@ -123,12 +123,12 @@ verilator_spike:
 verilator_run:
 	-mkdir logs
 	make -j$(JOBS) -C ./test_program/benchmarks
-	cd obj_dir/ && ./$(TOP_NAME) # +trace 
+	cd obj_dir/ && ./$(TOP_NAME) ../test_program/isa_2/isa_verilator/rv64um-p-divu  # +trace 
 
 scp: 
 	make clean
-	scp -r ../../apd/src zfu@10.8.6.1:~/rios/apd_from_lab1/src
-	scp -r ../../apd/tb zfu@10.8.6.1:~/rios/apd_from_lab1/tb
+	scp -r ../src zfu@10.8.6.3:~/rios/apd_from_lab1/apd
+	scp -r ../include zfu@10.8.6.3:~/rios/apd_from_lab1/apd
 	
 
 clean:

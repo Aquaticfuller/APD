@@ -57,12 +57,12 @@ passfail run(
                 std::vector<insn_t>  inst_record
 #endif
 );
-passfail loop_run(int loop);
+passfail loop_run(int loop, int argc, char** argv);
 
 #ifdef SPIKE_DEBUG  
 int spikeaaa(int argc, char** argv, int step_num,
         std::vector<state_t> &reg_record, std::vector<insn_t> &inst_record);
-int cosim_spike(std::vector<state_t> &reg_record, std::vector<insn_t>  &inst_record, int step_num_sum);
+int cosim_spike(std::vector<state_t> &reg_record, std::vector<insn_t>  &inst_record, int step_num_sum, int argc, char** argv);
 int cosim_compare(std::vector<state_t> &reg_record, std::vector<insn_t>  &inst_record, Vtop *top, int &step_num);
 #endif
 
@@ -81,17 +81,17 @@ int main(int argc, char** argv)
     for(loop = 0; loop < TEST_NUM; loop++)
     {
         printf("%3d: ", loop);
-        judge[loop] = loop_run(loop); 
+        judge[loop] = loop_run(loop, argc, argv); 
 
         if(judge[loop] == BLANK)
         {
             printf("Unknown error, exiting...\n");
-            break;
+            // break;
         }
         if (judge[loop] == FAILED_FUNC)
         {
             printf("Functional error, exiting...\n");
-            break;
+            // break;
         }
     }
 
@@ -103,8 +103,20 @@ int main(int argc, char** argv)
     }
     printf("\nSummary, failed entries, also in logs/utestlog:\n");
     fprintf(fp, "Summary, failed entries, also in logs/utestlog:\n");
+    printf("\nPassed:\n");
+    fprintf(fp, "\nPassed:\n");
+    for(loop = 0; loop < TEST_NUM; loop++)
+    {
+        if (judge[loop] == PASSED)
+        {
+            printf("%3d:  %s\n", loop, test_files[loop]);
+            fprintf(fp, "%3d:  %s\n", loop, test_files[loop]);
+            ret = 1;
+        }
+    }
+
     printf("\nFailed Timeout:\n");
-    fprintf(fp, "Failed Timeout:\n");
+    fprintf(fp, "\nFailed Timeout:\n");
     for(loop = 0; loop < TEST_NUM; loop++)
     {
         if (judge[loop] == FAILED_TIMEOUT)
@@ -162,14 +174,14 @@ passfail run(
 
     while (!Verilated::gotFinish() && (judge == BLANK)) 
     {
-        if (main_time > 10) 
+        if (local_time > 10) 
         {
             top->rstn = 1;    // Deassert reset
         }
 
         top->clk = !top->clk;  // Toggle clock
 #ifdef U_TEST
-        judge = judge_pass(top->if_pc);
+        judge = judge_pass(top->debug_o_wb_pc);
         if(judge == BLANK) // continue
         {
         }
@@ -217,15 +229,16 @@ passfail run(
 
 passfail judge_pass(unsigned long pc)
 {
-    if(pc == 0x80000058)
+    // printf("0x%x\n", pc);
+    if(pc >= 0x80000058 && pc < 0x80000064)
         return PASSED; //pass
-    else if (pc == 0x80000044)
+    else if (pc >= 0x80000040 && pc < 0x80000054)
         return FAILED_FUNC; //fail
     else
         return BLANK;
 }
 
-passfail loop_run(int loop)
+passfail loop_run(int loop, int argc, char** argv)
 {
     top = new Vtop;             // Create instance
     long local_time = 0;
@@ -272,14 +285,15 @@ passfail loop_run(int loop)
     char str1[100] = "../test_program/isa_2/isa_verilator/";
     strcat(str1,test_files[loop]);
 #else
-    char str1[100] ="../test_program/isa_2/isa_verilator/rv64um-p-mul.bin";  // "../test_program/benchmarks/dhrystone.bin";
-    //strcpy(str1,test_files[loop]);
+    char str1[100];// = argv[1]; //"../test_program/isa_2/isa_verilator/rv64um-p-mul.bin";  // "../test_program/benchmarks/dhrystone.bin";
+    strcpy(str1, argv[1]);
+    strcat(str1, ".bin");
 #endif
     printf("%s\n",str1);
     top->image_f = str1;
 
 #ifdef SPIKE_DEBUG
-    cosim_spike(reg_record, inst_record, step_num_sum);
+    cosim_spike(reg_record, inst_record, step_num_sum, argc, argv);
 #endif
 
     judge = run(top, tfp, local_time
@@ -303,7 +317,7 @@ passfail loop_run(int loop)
 }
 
 #ifdef SPIKE_DEBUG  
-int cosim_spike(std::vector<state_t> &reg_record, std::vector<insn_t>  &inst_record, int step_num_sum)
+int cosim_spike(std::vector<state_t> &reg_record, std::vector<insn_t>  &inst_record, int step_num_sum, int argc, char** argv)
 {
     int ret = 0;
     char** command = new char*[4];
@@ -311,7 +325,9 @@ int cosim_spike(std::vector<state_t> &reg_record, std::vector<insn_t>  &inst_rec
     char str1[] = "--isa=RV64IMAFDC";
     char str2[] = "-d";
     // char str3[] = "pk";
-    char str4[] = "../test_program/isa_2/isa_verilator/rv64um-p-mul"; // "../test_program/benchmarks/dhrystone.riscv";
+    // char str4[] = "../test_program/isa_2/isa_verilator/rv64um-p-mul"; // "../test_program/benchmarks/dhrystone.riscv";
+    char str4[100];
+    strcpy(str4, argv[1]);
 
     command[0] = str0;
     command[1] = str1;

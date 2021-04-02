@@ -143,7 +143,7 @@ module div import apd_pkg::*; #(
         in_rdy_o    = 1'b1;
 
         if (in_vld_i) begin
-          in_rdy_o  = 1'b0;// there is a cycle delay until the valid signal is asserted by the id stage
+//          in_rdy_o  = 1'b0;// there is a cycle delay until the valid signal is asserted by the id stage
           a_reg_en  = 1'b1;
           b_reg_en  = 1'b1;
           load_en   = 1'b1;
@@ -161,7 +161,7 @@ module div import apd_pkg::*; #(
           out_vld_o = 1'b1;
           state_d   = FINISH;
           if(out_rdy_i) begin
-            // in_rdy_o = 1'b1;// there is a cycle delay until the valid signal is asserted by the id stage
+//             in_rdy_o = 1'b1;// there is a cycle delay until the valid signal is asserted by the id stage
             state_d  = IDLE;
           end
         end else if (cnt_zero) begin
@@ -170,9 +170,9 @@ module div import apd_pkg::*; #(
       end
       FINISH: begin
         out_vld_o = 1'b1;
-
+        in_rdy_o = 1'b0;
         if (out_rdy_i) begin
-          // in_rdy_o = 1'b1;// there is a cycle delay until the valid signal is asserted by the id stage
+//           in_rdy_o = 1'b1;// there is a cycle delay until the valid signal is asserted by the id stage
           state_d  = IDLE;
         end
       end

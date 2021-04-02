@@ -83,7 +83,7 @@ module ex_stage import apd_pkg::*; #(
                     need_wb = mult_valid;
                 end
             CTRL_FLOW: begin
-                    if(!op_is_branch (ex_entry_in_fun.operator)) begin // for jal, jalr // write pc+4/2 into rd
+                    if(ex_entry_in_fun.rd_en) begin // for jal, jalr // write pc+4/2 into rd
                         ex2wb_o.wb_data  = branch_result_rd;
                         need_wb = 1'b1;
                     end

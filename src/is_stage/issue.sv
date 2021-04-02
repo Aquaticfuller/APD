@@ -34,7 +34,7 @@ module issue import apd_pkg::*; #(
     
     assign the_inst_at_is_rs1_en =  !operand_a_pc_en && !operand_a_zimm_en;
     assign the_inst_at_is_rs2_en =  !operand_b_imm_en;
-    assign the_inst_at_is_rd_en  =  !(pick_entry_i.sbe.fu == CTRL_FLOW) 
+    assign the_inst_at_is_rd_en  =  !op_is_branch (pick_entry_i.sbe.op)
                                  && !(pick_entry_i.sbe.fu == STORE);
     
     fu_data_t is2ex_d;
