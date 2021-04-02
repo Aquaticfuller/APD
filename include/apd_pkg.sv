@@ -13,6 +13,8 @@ package apd_pkg;
       int               ICacheWidth;
       int               ICacheLineNum;
       int               ICacheWayNum;
+      // D$
+      int               DCacheWidth;
     } apd_cfg_t;
 
     localparam apd_cfg_t ApdDefaultConfig = '{
@@ -23,7 +25,9 @@ package apd_pkg;
       // I$
       ICacheWidth: 64,
       ICacheLineNum: 1024,
-      ICacheWayNum: 1
+      ICacheWayNum: 1,
+      // D$
+      DCacheWidth: 64
     };
     
     localparam ISSUE_NUM = 2;
@@ -34,6 +38,11 @@ package apd_pkg;
     localparam ICACHE_LINE_WIDTH    = ApdDefaultConfig.ICacheWidth;
     localparam BYTE_PER_LINE        = ICACHE_LINE_WIDTH / 8;
     localparam LOG_BYTE_PER_LINE    = $clog2(BYTE_PER_LINE);
+
+    // -------------------
+    // I$ parameter
+    // -------------------
+    localparam DCACHE_LINE_WIDTH    = ApdDefaultConfig.DCacheWidth;
 
     // -------------------
     // Fetch stage
@@ -99,6 +108,24 @@ package apd_pkg;
     } icache_req_ic2f_t;
 
     // -------------------
+    // Dcache to lsu
+    // -------------------
+    typedef struct packed {
+        logic                       rw_req;                 // 0 read, 1 write
+        logic                       valid;
+        logic [riscv_pkg::VLEN-1:0] vaddr;
+        logic [riscv_pkg::XLEN-1:0] data;                   // data to store    
+        logic [riscv_pkg::XLEN/8-1:0] byte_mask;            // byte mask for data to store                
+    } dcache_req_lsu2dc_t;
+
+    typedef struct packed {
+        logic                       ready;                  // dcache is ready
+        logic                       valid;                  // the loaded data is valid
+        logic [DCACHE_LINE_WIDTH-1:0] data;                   
+        logic [riscv_pkg::VLEN-1:0] vaddr;                  // virtual address out
+    } dcache_req_dc2lsu_t;
+
+    // -------------------
     // Frontend to ID
     // -------------------
     typedef struct packed {
@@ -111,8 +138,7 @@ package apd_pkg;
     typedef struct packed {
         inst_per_issue_t [ISSUE_NUM-1:0] issue_inst;
     } inst_f2d_t;
-
-
+    
 
     // ---------------------
     // ID to ISSUE
@@ -277,6 +303,14 @@ package apd_pkg;
             default                   : return 1'b0; // all other ops
         endcase
     endfunction
+    
+    // load store unit
+    typedef enum logic[1:0] {
+      L8  = 2'b00,
+      L16 = 2'b01,
+      L32 = 2'b10,
+      L64 = 2'b11
+    } ls_length_t;
     
     // ------------
     // EX2COMMIT

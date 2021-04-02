@@ -9,7 +9,7 @@ package riscv_pkg;
     // Warning: When using STD_CACHE, configuration must be PLEN=56 and VLEN=64
     // Warning: VLEN must be superior or equal to PLEN
     localparam VLEN       = 39;    // virtual address length
-    localparam PLEN       = 56;    // physical address length
+    localparam PLEN       = 39;    // physical address length
 
     localparam IS_XLEN64  = (XLEN == 32) ? 1'b0 : 1'b1;
     localparam ModeW      = (XLEN == 32) ? 1 : 4;
