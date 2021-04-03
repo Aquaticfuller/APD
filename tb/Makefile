@@ -6,6 +6,7 @@ RTL_FRANTEND_PATH   = $(RTL_ROOT)/frontend
 RTL_IDSTAGE_PATH    = $(RTL_ROOT)/id_stage
 RTL_ISSTAGE_PATH    = $(RTL_ROOT)/is_stage
 RTL_EXSTAGE_PATH    = $(RTL_ROOT)/ex_stage
+RTL_LSU_PATH    	= $(RTL_ROOT)/load_store_unit
 RTL_LIB_PATH        = ../include
 
 # verilator spike cosim
@@ -31,6 +32,7 @@ RTL_FILES         = $(wildcard $(RTL_COMMONCELL_PATH)/*.sv) \
                     $(wildcard $(RTL_IDSTAGE_PATH)/*.sv) \
                     $(wildcard $(RTL_ISSTAGE_PATH)/*.sv) \
                     $(wildcard $(RTL_EXSTAGE_PATH)/*.sv) \
+					$(wildcard $(RTL_LSU_PATH)/*.sv) \
 					$(wildcard $(RTL_ROOT)/*.sv)
 
 VERILATOR_FILES =   testbench.sv $(LIB_FILES)  \
@@ -82,7 +84,7 @@ vcs_run_benchmark:
 
 
 vcs_run:
-	./simv +backdoor_load_image=./test_program/isa_2/isa_verilator/rv64um-p-divu.bin #./test_program/benchmarks/dhrystone.bin 
+	./simv +backdoor_load_image=./test_program/isa_2/isa_verilator/rv64ui-p-lbu.bin #./test_program/benchmarks/dhrystone.bin 
 
 vcs_run_gui:
 	./simv -gui +backdoor_load_image=./test_program/benchmarks/dhrystone.bin
@@ -123,7 +125,7 @@ verilator_spike:
 verilator_run:
 	-mkdir logs
 	make -j$(JOBS) -C ./test_program/benchmarks
-	cd obj_dir/ && ./$(TOP_NAME) ../test_program/isa_2/isa_verilator/rv64um-p-divu  # +trace 
+	cd obj_dir/ && ./$(TOP_NAME) ../test_program/isa_2/isa_verilator/rv64ui-p-lbu  # +trace 
 
 scp: 
 	make clean

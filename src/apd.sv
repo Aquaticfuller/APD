@@ -30,6 +30,7 @@ import apd_pkg::*;
     logic               resolved_branch_valid;
     logic [riscv_pkg::VLEN-1:0] flush_pc;
     dcache_req_dc2lsu_t dc2lsu;
+    dcache_req_lsu2dc_t lsu2dc;
 
     // ---------------------
     // Front End
@@ -69,14 +70,14 @@ import apd_pkg::*;
         .flush_i        ( '0          ),       // TODO
         .fr2ic_i        ( fr2ic          ),        // TODO
         .ic2fr_o        ( ic2fr          ),
-        .lsu2dc_i       ('0), //TODO
+        .lsu2dc_i       ( lsu2dc         ), //TODO
         .dc2lsu_o       ( dc2lsu         ) //TODO
     );
     
     // --------------------
     // Instruction Decoder
     // --------------------
-    id_stage id_stage_instance (
+    id_stage id_stage_u (
         .clk_i              ( clk_i             ),
         .rst_ni             ( rst_ni            ),
         .flush_i            ( flush             ),
@@ -161,7 +162,11 @@ import apd_pkg::*;
         
         // to control for flush
         .resolved_branch_o  ( resolved_branch       ),
-        .resolved_branch_valid_o ( resolved_branch_valid )
+        .resolved_branch_valid_o ( resolved_branch_valid ),
+        
+        // to/from memory
+        .lsu2dc_o           ( lsu2dc                ),
+        .dc2lsu_i           ( dc2lsu                ) // its vaddr not used yet
     );
     
     // -------------
@@ -171,7 +176,7 @@ import apd_pkg::*;
     // ----------
     // Control
     // ----------
-    control control_instance (
+    control control_u (
         .clk_i  ( clk_i         ),
         .rst_ni ( rst_ni        ),
         .resolved_branch_i( resolved_branch   ),

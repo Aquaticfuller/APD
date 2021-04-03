@@ -22,8 +22,14 @@ import apd_pkg::*;
 );
 
     logic[ROM_LINE_WIDTH-1:0] rom_q[bit[36-1:0]];
+    logic[ROM_LINE_WIDTH-1:0] rom_output;
+    logic[36-1:0]             rom_read_index;
     logic                     rom_valid_q;
     logic                     rom_ready_q;
+    
+    logic                     lsu_read_en; // frontend and lsu can only one read per time
+    logic                     lsu_write_en;
+    logic                     fr_read_en; 
 
 
     // -----------
@@ -32,7 +38,7 @@ import apd_pkg::*;
 
     always_ff @(posedge clk_i or negedge rst_ni) begin
         for(int i = 0; i < 8; i++)
-            if (lsu2dc_i.byte_mask[i])
+            if (lsu2dc_i.byte_mask[i] & lsu_write_en)
                 rom_q[lsu2dc_i.vaddr >> apd_pkg::LOG_BYTE_PER_LINE][i*8 +: 8]  = lsu2dc_i.data[i*8 +: 8];
     end
     
@@ -49,19 +55,31 @@ import apd_pkg::*;
         end
     end
     
-    // ic2frontend
-    always_comb begin : irom_output
-        ic2fr_o.data  = rom_q[(fr2ic_i.vaddr >> apd_pkg::LOG_BYTE_PER_LINE)];
+    assign lsu_read_en    = lsu2dc_i.valid && !lsu2dc_i.rw_req;
+    assign lsu_write_en   = lsu2dc_i.valid && lsu2dc_i.rw_req;
+    assign fr_read_en     = fr2ic_i.req;
+    assign rom_read_index = lsu_read_en ? lsu2dc_i.vaddr : (fr_read_en ? fr2ic_i.vaddr : '0);
+//    always @(*) begin
+//        $display("rom_read_index = %h", rom_read_index);
+//        $display("lsu_read_en = %h", lsu_read_en);
+//        $display("lsu2dc_i.vaddr = %h; fr2ic_i.vaddr = %h", lsu2dc_i.vaddr, fr2ic_i.vaddr);
+//    end
+    
+    logic[ROM_LINE_WIDTH-1:0] a;
+    always_comb begin : read_rom_comb
+       a = rom_q[('h80003000 >> apd_pkg::LOG_BYTE_PER_LINE)];
+       rom_output =  rom_q[(rom_read_index >> apd_pkg::LOG_BYTE_PER_LINE)];
     end
-    assign ic2fr_o.valid = rom_valid_q && fr2ic_i.req;
+    
+    // ic2frontend
+    assign ic2fr_o.data  = rom_output;
+    assign ic2fr_o.valid = rom_valid_q && fr2ic_i.req && !lsu_read_en;
     assign ic2fr_o.ready = rom_ready_q; // wordaround, TODO
     assign ic2fr_o.vaddr = {fr2ic_i.vaddr[riscv_pkg::VLEN-1:apd_pkg::LOG_BYTE_PER_LINE], {apd_pkg::LOG_BYTE_PER_LINE{1'b0}}}; 
     
     // dc2lsu
-    always_comb begin : drom_output
-        dc2lsu_o.data  = rom_q[(lsu2dc_i.vaddr >> apd_pkg::LOG_BYTE_PER_LINE)];
-    end
-    assign dc2lsu_o.valid = rom_valid_q && lsu2dc_i.valid && !lsu2dc_i.rw_req; // it is a valid load
+    assign dc2lsu_o.data = rom_output;
+    assign dc2lsu_o.valid = rom_valid_q && lsu_read_en; // it is a valid load
     assign dc2lsu_o.ready = rom_ready_q; // TODO
     assign dc2lsu_o.vaddr = {lsu2dc_i.vaddr[riscv_pkg::VLEN-1:apd_pkg::LOG_BYTE_PER_LINE], {apd_pkg::LOG_BYTE_PER_LINE{1'b0}}}; 
     

@@ -1,4 +1,4 @@
-module lsu 
+module load_store_unit 
 import riscv_pkg::*;
 import apd_pkg::*; 
 #(
@@ -12,8 +12,8 @@ import apd_pkg::*;
         input  logic                   rst_ni,
         
         // to / from ex
-        input  logic                   MemR_i,   //mem read enable
-        input  logic                   MemW_i,   //mem write enable
+        input  logic                   rw_en_i,   // 0 read, 1 write
+        input  logic                   rw_valid_i,    // mem write enable
         input  ls_length_t             req_length_i,   // L8, L16, L32, L64
         input  logic                   load_signed_i,   //0: unsigned ext,1: sext
         input  logic [VADDRWIDTH-1:0]  dm_addr_i,   // data mem w/r address
@@ -21,11 +21,10 @@ import apd_pkg::*;
         
         output logic [DATAWIDTH-1:0]   result_o,  //data to regfile 
         output logic                   load_finish_o,
-        output logic                   store_finish_o,
         output logic                   lsu_ready_o,
         
 
-        // to/ from mem
+        // to / from mem
         output dcache_req_lsu2dc_t     lsu2dc_o,
         input  dcache_req_dc2lsu_t     dc2lsu_i // its vaddr not used yet
 );
@@ -35,7 +34,6 @@ import apd_pkg::*;
     
     
     // to control simplified
-    assign store_finish_o = dc2lsu_i.ready;
     assign load_finish_o  = dc2lsu_i.valid;
     assign lsu_ready_o    = dc2lsu_i.ready; 
     /////////////
@@ -47,12 +45,17 @@ import apd_pkg::*;
     logic [DATAWIDTH-1:0]   store_data;
     logic [DATAWIDTH/8-1:0] byte_enable;
     
-    assign lsu2dc_o.rw_req = MemW_i;
-    assign lsu2dc_o.valid = MemW_i || MemR_i;
-    assign lsu2dc_o.vaddr = { dm_addr_i[VADDRWIDTH-1:LOG2REGOFFSET], {LOG2REGOFFSET{1'b0}} };
-    assign lsu2dc_o.data  = store_data;
-    assign lsu2dc_o.byte_mask = byte_enable;
+    assign lsu2dc_o.rw_req = rw_en_i & rst_ni;
+    assign lsu2dc_o.valid  = rw_valid_i & rst_ni;
+    assign lsu2dc_o.vaddr  = { dm_addr_i[VADDRWIDTH-1:LOG2REGOFFSET], {LOG2REGOFFSET{1'b0}} } & {$bits(lsu2dc_o.vaddr){rst_ni}};
+    assign lsu2dc_o.data   = store_data & {$bits(lsu2dc_o.data){rst_ni}};
+    assign lsu2dc_o.byte_mask = byte_enable & {$bits(lsu2dc_o.byte_mask){rst_ni}};
 
+//    assign lsu2dc_o.rw_req = '0;
+//    assign lsu2dc_o.valid  = '0;
+//    assign lsu2dc_o.vaddr  = '0;
+//    assign lsu2dc_o.data   = '0;
+//    assign lsu2dc_o.byte_mask = '0;
     
     //store
     always_comb begin: store_result

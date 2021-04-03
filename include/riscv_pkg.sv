@@ -16,6 +16,7 @@ package riscv_pkg;
     localparam ASIDW      = (XLEN == 32) ? 9 : 16;
     localparam PPNW       = (XLEN == 32) ? 22 : 44;
     localparam VPN2       = (riscv_pkg::VLEN-31 < 8) ? riscv_pkg::VLEN-31 : 8;
+    localparam SV         = 39;
 
     typedef logic [XLEN-1:0] xlen_t;
 

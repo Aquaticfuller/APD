@@ -1,5 +1,8 @@
 
-module ex_stage import apd_pkg::*; #(
+module ex_stage 
+import riscv_pkg::*;
+import apd_pkg::*; 
+#(
 )(
     input  logic                    clk_i,
     input  logic                    rst_ni,
@@ -22,16 +25,22 @@ module ex_stage import apd_pkg::*; #(
     
     // to control for flush
     output bp_resolve_t         resolved_branch_o,
-    output logic                resolved_branch_valid_o
+    output logic                resolved_branch_valid_o,
+    
+    // to/from memory
+    output dcache_req_lsu2dc_t     lsu2dc_o,
+    input  dcache_req_dc2lsu_t     dc2lsu_i // its vaddr not used yet
 );
 
     // ---------------
     // Function units
     // ---------------
     logic alu_branch_res; // branch comparison result
-    riscv_pkg::xlen_t alu_result, mult_result; 
+    riscv_pkg::xlen_t alu_result, mult_result, lsu_result; 
     logic mult_valid;
     logic mult_ready;
+    logic lsu_valid; // load valid
+    logic lsu_ready;
     logic [riscv_pkg::VLEN-1:0] branch_result_rd; 
     logic need_wb;
     
@@ -58,7 +67,7 @@ module ex_stage import apd_pkg::*; #(
         end
     end
     
-    assign ex_ready_o = mult_ready;
+    assign ex_ready_o = mult_ready && lsu_ready;
     
     assign commit_valid_o = !flush_i && ((ex_entry_in_fun.fu inside { MULT }) ? mult_valid : is_entry_valid_i);
 
@@ -73,6 +82,8 @@ module ex_stage import apd_pkg::*; #(
         need_wb = 1'b0;
         case(ex_entry_in_fun.fu)
             LOAD:begin
+                    ex2wb_o.wb_data  = lsu_result;
+                    need_wb = lsu_valid;
                  end
             ALU: begin
                     ex2wb_o.wb_data  = alu_result;
@@ -112,7 +123,7 @@ module ex_stage import apd_pkg::*; #(
     // ------------------------------------
     fu_data_t mult_data;
     assign mult_data  = is_entry_i.fu_valid.mult_valid && is_entry_valid_i ? is_entry_i  : '0;
-    mult mult_instance (
+    mult mult_u (
         .clk_i      ( clk_i             ),
         .rst_ni     ( rst_ni            ),
         .flush_i    ( flush_i           ),
@@ -142,4 +153,67 @@ module ex_stage import apd_pkg::*; #(
         .resolved_branch_o(resolved_branch_o)
     );
     
+    // ----------------
+    // Load Store Unit
+    // ----------------
+    fu_data_t lsu_data;
+    assign lsu_data  = is_entry_i.fu_valid.lsu_valid && is_entry_valid_i ? is_entry_i  : '0;
+    
+    // 1. address generation unit
+    logic [riscv_pkg::VLEN-1:0]   lsu_vaddr;
+    logic                         lsu_overflow;
+    agu agu_u (
+        .operand_a      ( lsu_data.operand_a    ),
+        .imm            ( lsu_data.imm          ),
+        .vaddr_o        ( lsu_vaddr             ),
+        .overflow_o     ( lsu_overflow          )
+    );
+    
+
+    // 2. load store unit
+    logic       lsu_rw_en;
+    logic       lsu_valid_en;
+    ls_length_t lsu_req_length;
+    logic       lsu_load_signed_en;
+    
+    
+    assign lsu_rw_en    = (lsu_data.fu == STORE);
+    assign lsu_valid_en = lsu_data.fu_valid.lsu_valid;
+    always_comb begin: lsu_input_comb
+       unique case(lsu_data.operator)
+            LD, SD:         
+                lsu_req_length = L64;
+            LW, LWU, SW:
+                lsu_req_length = L32;
+            LH, LHU, SH:
+                lsu_req_length = L16;
+            default : //LB, SB, LBU:
+                lsu_req_length = L8;
+       endcase 
+    end
+    assign lsu_load_signed_en = ~(lsu_data.operator inside {LWU, LHU, LBU});
+    
+
+    load_store_unit #(
+        .DATAWIDTH  ( riscv_pkg::XLEN                       ),
+        .LINEWIDTH  ( apd_pkg::ApdDefaultConfig.DCacheWidth ),
+        .VADDRWIDTH ( riscv_pkg::VLEN                       ),
+        .PADDRWIDTH ( riscv_pkg::PLEN                       )
+    ) load_store_unit_instance (
+        .clk_i              ( clk_i                 ),
+        .rst_ni             ( rst_ni                ),
+        // to / from ex
+        .rw_en_i            ( lsu_rw_en             ),
+        .rw_valid_i         ( lsu_valid_en          ),
+        .req_length_i       ( lsu_req_length        ), // L8, L16, L32, L64
+        .load_signed_i      ( lsu_load_signed_en    ),
+        .dm_addr_i          ( lsu_vaddr             ),
+        .data_i             ( lsu_data.operand_b    ),
+        .result_o           ( lsu_result            ),
+        .load_finish_o      ( lsu_valid             ),
+        .lsu_ready_o        ( lsu_ready             ),
+        // to / from mem
+        .lsu2dc_o           ( lsu2dc_o              ),
+        .dc2lsu_i           ( dc2lsu_i              )
+    );
 endmodule
