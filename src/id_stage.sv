@@ -66,20 +66,20 @@ module id_stage import apd_pkg::*; #(
     inst_id2is_t    issue_entry_d, issue_entry_q;
     logic           update_en; // enable if this cycle has at least 1 valid inst, and this stage registers have space to store it
     
-    assign update_en                = inst_entry_f2d_i.issue_inst[0].valid && (!issue_entry_q.issue_inst[0].valid || issue_entry_id2issue_ready_i);
+    assign update_en                = inst_entry_f2d_i.issue_inst[0].valid && issue_entry_id2issue_ready_i;
     assign inst_entry_d2f_ready_o   = update_en && !flush_i;
     
     for(i = 0; i < apd_pkg::ISSUE_NUM; i++) begin
         assign issue_entry_d.issue_inst[i].sbe                      = update_en ? inst_decoded[i] : issue_entry_q.issue_inst[i].sbe;
         assign issue_entry_d.issue_inst[i].is_ctrl_flow             = update_en ? is_control_flow_inst[i] : issue_entry_q.issue_inst[i].is_ctrl_flow;
-        assign issue_entry_d.issue_inst[i].valid                    = ~flush_i && inst_entry_f2d_i.issue_inst[i].valid && (update_en | (~issue_entry_id2issue_ready_i && issue_entry_q.issue_inst[i].valid));
+        assign issue_entry_d.issue_inst[i].valid                    = !flush_i && (update_en ? inst_entry_f2d_i.issue_inst[i].valid : issue_entry_q.issue_inst[i].valid);
     end
     
     always_ff @(posedge clk_i or negedge rst_ni) begin : issue_entry_q_update
        if(!rst_ni) begin
-            issue_entry_q <= '0;
+           issue_entry_q                <= '0;
        end else begin
-            issue_entry_q <= issue_entry_d;
+            issue_entry_q               <= issue_entry_d;
        end
    end
    

@@ -74,7 +74,7 @@ import apd_pkg::*;
     // ic2frontend
     assign ic2fr_o.data  = rom_output;
     assign ic2fr_o.valid = rom_valid_q && fr2ic_i.req && !lsu_read_en;
-    assign ic2fr_o.ready = rom_ready_q; // wordaround, TODO
+    assign ic2fr_o.ready = rom_ready_q && !lsu_read_en; // wordaround, TODO
     assign ic2fr_o.vaddr = {fr2ic_i.vaddr[riscv_pkg::VLEN-1:apd_pkg::LOG_BYTE_PER_LINE], {apd_pkg::LOG_BYTE_PER_LINE{1'b0}}}; 
     
     // dc2lsu

@@ -82,7 +82,7 @@ module inst_buffer import apd_pkg::*;
     assign inst_ib2d_o.issue_inst[0].addr   = dff_inst_buf[rff_rd_ptr].addr;
     assign inst_ib2d_o.issue_inst[1].addr   = is_entry_rvc[0] ? dff_inst_buf[rff_rd_ptr_plus_1].addr
                                                               : dff_inst_buf[rff_rd_ptr_plus_2].addr;
-    assign inst_ib2d_o.issue_inst[0].valid  = (rff_free_cnt <= DEPTH-2) | ((rff_free_cnt == DEPTH-1) & ~is_top_rvc);
+    assign inst_ib2d_o.issue_inst[0].valid  = (rff_free_cnt <= DEPTH-2) | ((rff_free_cnt == DEPTH-1) & is_top_rvc);
     assign inst_ib2d_o.issue_inst[1].valid  = is_top_rvc & ((rff_free_cnt <= DEPTH-3) | (is_entry_rvc[1] & (rff_free_cnt == DEPTH-2)))
                                             | ~is_top_rvc &((rff_free_cnt <= DEPTH-4) | (is_entry_rvc[2] & (rff_free_cnt == DEPTH-3)));
     assign inst_ib2d_o.issue_inst[0].is_rvc = is_top_rvc;
