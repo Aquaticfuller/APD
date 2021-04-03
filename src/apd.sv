@@ -29,6 +29,7 @@ import apd_pkg::*;
     apd_pkg::bp_resolve_t resolved_branch;
     logic               resolved_branch_valid;
     logic [riscv_pkg::VLEN-1:0] flush_pc;
+    dcache_req_dc2lsu_t dc2lsu;
 
     // ---------------------
     // Front End
@@ -59,18 +60,17 @@ import apd_pkg::*;
     // ---------------------
     // Instruction Cache
     // ---------------------
-    icache_ideal #(
-        .ICACHE_LINE_WIDTH  ( ApdDefaultConfig.ICacheWidth      ),
-        .ICACHE_ROW_NUM     ( 4096 ),
-        .ICACHE_WAY_NUM     ( ApdDefaultConfig.ICacheWayNum     )
-    ) icache_ideal_u (
-        .clk_i          ( clk_i         ),
-        .rst_ni         ( rst_ni        ),
-        .flush_i ('0),       // TODO
-        .dreq_i         ( fr2ic          ),        // TODO
-        .dreq_o         ( ic2fr          ),
-        .icache_line_i   ('0), //TODO
-        .wr_en_i        ( '0            ) //TODO
+    rom_ideal #(
+        .ROM_LINE_WIDTH  ( ApdDefaultConfig.ICacheWidth      ),
+        .ROM_ROW_NUM     ( 4096 )
+    ) rom_ideal_u (
+        .clk_i          ( clk_i          ),
+        .rst_ni         ( rst_ni         ),
+        .flush_i        ( '0          ),       // TODO
+        .fr2ic_i        ( fr2ic          ),        // TODO
+        .ic2fr_o        ( ic2fr          ),
+        .lsu2dc_i       ('0), //TODO
+        .dc2lsu_o       ( dc2lsu         ) //TODO
     );
     
     // --------------------

@@ -35,9 +35,9 @@ import apd_pkg::*;
     
     
     // to control simplified
-    assign store_finish_o = dc2lsu_i.read;
+    assign store_finish_o = dc2lsu_i.ready;
     assign load_finish_o  = dc2lsu_i.valid;
-    assign lsu_ready_o    = dc2lsu_i.read; 
+    assign lsu_ready_o    = dc2lsu_i.ready; 
     /////////////
     
     

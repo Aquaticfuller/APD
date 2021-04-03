@@ -33,7 +33,7 @@ import apd_pkg::*;
     always_ff @(posedge clk_i or negedge rst_ni) begin
         for(int i = 0; i < 8; i++)
             if (lsu2dc_i.byte_mask[i])
-                rom_q[lsu2dc_i.vaddr >> apd_pkg::LOG_BYTE_PER_LINE][i*8 +: 8]   <= store_data_i[i*8 +: 8];
+                rom_q[lsu2dc_i.vaddr >> apd_pkg::LOG_BYTE_PER_LINE][i*8 +: 8]  = lsu2dc_i.data[i*8 +: 8];
     end
     
     // -----------
@@ -50,7 +50,7 @@ import apd_pkg::*;
     end
     
     // ic2frontend
-    always_comb begin : rom_output
+    always_comb begin : irom_output
         ic2fr_o.data  = rom_q[(fr2ic_i.vaddr >> apd_pkg::LOG_BYTE_PER_LINE)];
     end
     assign ic2fr_o.valid = rom_valid_q && fr2ic_i.req;
@@ -58,10 +58,10 @@ import apd_pkg::*;
     assign ic2fr_o.vaddr = {fr2ic_i.vaddr[riscv_pkg::VLEN-1:apd_pkg::LOG_BYTE_PER_LINE], {apd_pkg::LOG_BYTE_PER_LINE{1'b0}}}; 
     
     // dc2lsu
-    always_comb begin : rom_output
+    always_comb begin : drom_output
         dc2lsu_o.data  = rom_q[(lsu2dc_i.vaddr >> apd_pkg::LOG_BYTE_PER_LINE)];
     end
-    assign dc2lsu_o.valid = rom_valid_q && lsu2dc_i.valid && !lsu2dc_i.req; // it is a valid load
+    assign dc2lsu_o.valid = rom_valid_q && lsu2dc_i.valid && !lsu2dc_i.rw_req; // it is a valid load
     assign dc2lsu_o.ready = rom_ready_q; // TODO
     assign dc2lsu_o.vaddr = {lsu2dc_i.vaddr[riscv_pkg::VLEN-1:apd_pkg::LOG_BYTE_PER_LINE], {apd_pkg::LOG_BYTE_PER_LINE{1'b0}}}; 
     

@@ -93,9 +93,9 @@ parameter BIT_PER_LINE = $clog2(ICACHE_LINE_WIDTH / 8);
           data[7:0]   = bdata[31:24];
         end
         if(oneline == 0)
-            dut.icache_ideal_u.icache_q[image_addr >> BIT_PER_LINE][31:0]  = data[31:0];
+            dut.rom_ideal_u.rom_q[image_addr >> BIT_PER_LINE][31:0]  = data[31:0];
         else
-            dut.icache_ideal_u.icache_q[image_addr >> BIT_PER_LINE][63:32] = data[31:0];
+            dut.rom_ideal_u.rom_q[image_addr >> BIT_PER_LINE][63:32] = data[31:0];
         //$display("Address: 0x%h, Data: 0x%h", image_addr, data);
         image_addr += 4;
 
@@ -104,7 +104,7 @@ parameter BIT_PER_LINE = $clog2(ICACHE_LINE_WIDTH / 8);
       end
       while (image_addr < 'h8002ffff)
       begin
-        dut.icache_ideal_u.icache_q[image_addr >> BIT_PER_LINE] = 32'd0;
+        dut.rom_ideal_u.rom_q[image_addr >> BIT_PER_LINE] = 32'd0;
         image_addr += 4;
       end
       $display("%t Done Loading Image from backdoor. addr range: %h", $time, image_addr);
