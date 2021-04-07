@@ -32,16 +32,16 @@ import apd_pkg::*;
     logic                     fr_read_en; 
 
 
-    // -----------
-    // Update ROM
-    // -----------
-
-    always_ff @(posedge clk_i or negedge rst_ni) begin
-        for(int i = 0; i < 8; i++)
-            if (lsu2dc_i.byte_mask[i] & lsu_write_en)
-                rom_q[lsu2dc_i.vaddr >> apd_pkg::LOG_BYTE_PER_LINE][i*8 +: 8]  = lsu2dc_i.data[i*8 +: 8];
-    end
-    
+//    // -----------
+//    // Update ROM
+//    // -----------
+//
+//    always_ff @(posedge clk_i or negedge rst_ni) begin
+//        for(int i = 0; i < 8; i++)
+//            if (lsu2dc_i.byte_mask[i] & lsu_write_en)
+//                rom_q[lsu2dc_i.vaddr >> apd_pkg::LOG_BYTE_PER_LINE][i*8 +: 8]  = lsu2dc_i.data[i*8 +: 8];
+//    end
+//    
     // -----------
     // Read ROM
     // -----------
@@ -65,9 +65,7 @@ import apd_pkg::*;
 //        $display("lsu2dc_i.vaddr = %h; fr2ic_i.vaddr = %h", lsu2dc_i.vaddr, fr2ic_i.vaddr);
 //    end
     
-    logic[ROM_LINE_WIDTH-1:0] a;
     always_comb begin : read_rom_comb
-       a = rom_q[('h80003000 >> apd_pkg::LOG_BYTE_PER_LINE)];
        rom_output =  rom_q[(rom_read_index >> apd_pkg::LOG_BYTE_PER_LINE)];
     end
     
@@ -82,5 +80,70 @@ import apd_pkg::*;
     assign dc2lsu_o.valid = rom_valid_q && lsu_read_en; // it is a valid load
     assign dc2lsu_o.ready = rom_ready_q; // TODO
     assign dc2lsu_o.vaddr = {lsu2dc_i.vaddr[riscv_pkg::VLEN-1:apd_pkg::LOG_BYTE_PER_LINE], {apd_pkg::LOG_BYTE_PER_LINE{1'b0}}}; 
+    
+    
+    // -------
+    // handle tohost call
+    // -------
+    logic[31:0] struct_addr;
+    logic[31:0] addr;
+    logic[31:0] len;
+    logic[31:0] cnt;
+    logic stop_printf;
+    int i;
+    
+    logic a1, a2;
+    assign a1 = (lsu2dc_i.vaddr == 'h80001000);
+    assign a2 = (lsu2dc_i.data[7:0] != 8'h00);
+    always @(posedge clk_i) begin
+        if (lsu2dc_i.vaddr == 'h80001000) begin //&& lsu2dc_i.data[7:0] != 8'h00) begin
+            $display("here: %x", lsu2dc_i.data[63:0]);
+            
+            struct_addr = lsu2dc_i.data[31:0];
+            
+            // exit
+            if (lsu2dc_i.data[0:0] == 1'b1) begin
+                 $display("receive exit code: %x", lsu2dc_i.data[63:0]);
+                 $finish;
+            end
+            // print
+            else begin
+                if(rom_q[struct_addr >> apd_pkg::LOG_BYTE_PER_LINE] == 32'd64) begin
+                    addr        = rom_q[(struct_addr+32'd16) >> apd_pkg::LOG_BYTE_PER_LINE];
+                    len         = rom_q[(struct_addr+32'd24) >> apd_pkg::LOG_BYTE_PER_LINE];
+                    i           = 0;
+                    cnt         = 0;
+                    stop_printf = 1'b0;
+                    while(stop_printf == 1'b0) begin
+                        if (cnt >= len) begin
+                            stop_printf = 1'b1;
+                        end else begin
+                            $write("%c", rom_q[(addr >> 3) + i][8*cnt[2:0]+:8]);
+//                            case (cnt[2:0])
+//                            3'b00:
+//                                $write("%c", rom_q[(addr >> 3) + i][7:0]);
+//                            3'b01:
+//                                $write("%c", rom_q[(addr >> 3) + i][15:8]);
+//                            3'b10:
+//                                $write("%c", rom_q[(addr >> 3) + i][23:16]);
+//                            default: //2'b11:
+//                                $write("%c", rom_q[(addr >> 3) + i][31:24]);
+//                            endcase
+                            
+                            cnt = cnt + 1;
+                            if (cnt[2:0] == 3'b00) begin
+                                i = i + 1;
+                            end
+                        end
+                    end
+                    rom_q[32'h80001040 >> apd_pkg::LOG_BYTE_PER_LINE] = 32'b1; 
+                end
+            end
+        end else begin
+            for(int i = 0; i < 8; i++)
+                if (lsu2dc_i.byte_mask[i] & lsu_write_en)
+                    rom_q[lsu2dc_i.vaddr >> apd_pkg::LOG_BYTE_PER_LINE][i*8 +: 8]  = lsu2dc_i.data[i*8 +: 8];
+        end
+    end
     
 endmodule
