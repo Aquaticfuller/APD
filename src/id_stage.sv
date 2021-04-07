@@ -65,6 +65,7 @@ module id_stage import apd_pkg::*; #(
     // ---------------
     inst_id2is_t    issue_entry_d, issue_entry_q;
     logic           update_en; // enable if this cycle has at least 1 valid inst, and this stage registers have space to store it
+    logic           push_done_d, push_done_q;
     
     assign update_en                = inst_entry_f2d_i.issue_inst[0].valid && issue_entry_id2issue_ready_i;
     assign inst_entry_d2f_ready_o   = update_en && !flush_i;
@@ -77,9 +78,19 @@ module id_stage import apd_pkg::*; #(
     
     always_ff @(posedge clk_i or negedge rst_ni) begin : issue_entry_q_update
        if(!rst_ni) begin
-           issue_entry_q                <= '0;
+            issue_entry_q                <= '0;
        end else begin
             issue_entry_q               <= issue_entry_d;
+       end
+   end
+   
+   assign push_done_d = !update_en && ( push_done_q || (issue_entry_id2issue_ready_i && id2is_valid_o));
+   
+   always_ff @(posedge clk_i or negedge rst_ni) begin : push_done_q_update
+       if(!rst_ni) begin
+            push_done_q               <= '0;
+       end else begin
+            push_done_q               <= push_done_d;
        end
    end
    
@@ -94,6 +105,6 @@ module id_stage import apd_pkg::*; #(
    assign issue_entry_id2issue_o    = issue_entry_q;
    
    // TODO, use the ready signal to ensure that the dual instructions can be put into both fifo at the same time
-   assign id2is_valid_o             = issue_entry_q.issue_inst[0].valid && issue_entry_id2issue_ready_i;
+   assign id2is_valid_o             = issue_entry_q.issue_inst[0].valid && issue_entry_id2issue_ready_i && !push_done_q;
    
 endmodule
