@@ -97,7 +97,7 @@ import apd_pkg::*;
     assign a2 = (lsu2dc_i.data[7:0] != 8'h00);
     always @(posedge clk_i) begin
         if (lsu2dc_i.vaddr == 'h80001000) begin //&& lsu2dc_i.data[7:0] != 8'h00) begin
-            $display("here: %x", lsu2dc_i.data[63:0]);
+            // $display("here: %x", lsu2dc_i.data[63:0]);
             
             struct_addr = lsu2dc_i.data[31:0];
             

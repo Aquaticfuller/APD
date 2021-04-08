@@ -36,7 +36,7 @@ import apd_pkg::*;
     // Function units
     // ---------------
     logic alu_branch_res; // branch comparison result
-    riscv_pkg::xlen_t alu_result, mult_result, lsu_result; 
+    riscv_pkg::xlen_t alu_result, mult_result, lsu_result, csr_result; 
     logic mult_valid;
     logic mult_ready;
     logic lsu_valid; // load valid
@@ -99,7 +99,10 @@ import apd_pkg::*;
                         need_wb = 1'b1;
                     end
                 end
-            CSR:;
+            CSR: begin
+               ex2wb_o.wb_data  = csr_result;
+               need_wb = 1'b1;
+            end
             default:;
         endcase
     end
@@ -216,4 +219,40 @@ import apd_pkg::*;
         .lsu2dc_o           ( lsu2dc_o              ),
         .dc2lsu_i           ( dc2lsu_i              )
     );
+    
+    // --------
+    // CSR 
+    // --------
+    fu_data_t csr_data;
+    assign csr_data  = is_entry_i.fu_valid.csr_valid && is_entry_valid_i ? is_entry_i  : '0;
+    
+    logic [63:0] mcycle;
+    always_ff @(posedge clk_i or negedge rst_ni) begin
+       if(!rst_ni) begin
+            mcycle <= '0;
+       end else begin
+            mcycle <= mcycle + 1;
+       end
+   end
+   
+   always_comb begin: read_mcycle_comb
+       csr_result = '0;
+       if( csr_data.fu == CSR 
+           && csr_data.operator == CSR_READ
+           && csr_data.operand_b[11:0] == CSR_MCYCLE
+       ) begin
+           csr_result = mcycle;
+       end
+   end
+//    csr_buffer csr_buffer_u (
+//        .clk_i              ( clk_i                 ),
+//        .rst_ni             ( rst_ni                ),
+//        .flush_i            ( flush_i               ),
+//        .fu_data_i(fu_data_i),
+//        .csr_ready_o(csr_ready_o),
+//        .csr_valid_i(csr_valid_i),
+//        .csr_result_o(csr_result_o),
+//        .csr_commit_i(csr_commit_i),
+//        .csr_addr_o(csr_addr_o)
+//    );
 endmodule
