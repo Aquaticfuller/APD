@@ -17,3 +17,4 @@ sim_test_report.txt
 obj_dir/
 DVEfiles/
 *.nfs*
+*_bak

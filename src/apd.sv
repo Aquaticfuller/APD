@@ -166,7 +166,11 @@ import apd_pkg::*;
         
         // to/from memory
         .lsu2dc_o           ( lsu2dc                ),
-        .dc2lsu_i           ( dc2lsu                ) // its vaddr not used yet
+        .dc2lsu_i           ( dc2lsu                ), // its vaddr not used yet
+        
+        // for CSR
+        .boot_addr_i        ( boot_addr_i           ),
+        .hart_id_i          ( hart_id_i             )
     );
     
     // -------------

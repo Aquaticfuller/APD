@@ -4,6 +4,15 @@ package riscv_pkg;
     // ----------------------
     // Data and Address length
     // ----------------------
+    typedef enum logic [3:0] {
+       ModeOff  = 0,
+       ModeSv32 = 1,
+       ModeSv39 = 8,
+       ModeSv48 = 9,
+       ModeSv57 = 10,
+       ModeSv64 = 11
+    } vm_mode_t;
+    
     localparam XLEN = 64;
 
     // Warning: When using STD_CACHE, configuration must be PLEN=56 and VLEN=64
@@ -16,6 +25,7 @@ package riscv_pkg;
     localparam ASIDW      = (XLEN == 32) ? 9 : 16;
     localparam PPNW       = (XLEN == 32) ? 22 : 44;
     localparam VPN2       = (riscv_pkg::VLEN-31 < 8) ? riscv_pkg::VLEN-31 : 8;
+    localparam vm_mode_t MODE_SV = (XLEN == 32) ? ModeSv32 : ModeSv39;
     localparam SV         = 39;
 
     typedef logic [XLEN-1:0] xlen_t;
@@ -298,11 +308,6 @@ package riscv_pkg;
     // CSRs
     // -----
     typedef enum logic [11:0] {
-        // Floating-Point CSRs
-        CSR_FFLAGS         = 12'h001,
-        CSR_FRM            = 12'h002,
-        CSR_FCSR           = 12'h003,
-        CSR_FTRAN          = 12'h800,
         // Supervisor Mode CSRs
         CSR_SSTATUS        = 12'h100,
         CSR_SIE            = 12'h104,

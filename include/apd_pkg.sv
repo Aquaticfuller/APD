@@ -32,6 +32,46 @@ package apd_pkg;
     
     localparam ISSUE_NUM = 2;
     localparam BACK_END_ISSUE_NUM = 1;
+    
+    localparam riscv_pkg::xlen_t APD_MARCHID = {{riscv_pkg::XLEN-32{1'b0}}, 32'd3};
+
+    localparam riscv_pkg::xlen_t ISA_CODE = (0  <<  0)  // A - Atomic Instructions extension
+                                     | (1   <<  2)  // C - Compressed extension
+                                     | (0   <<  3)  // D - Double precsision floating-point extension
+                                     | (0   <<  5)  // F - Single precsision floating-point extension
+                                     | (1   <<  8)  // I - RV32I/64I/128I base ISA
+                                     | (1   << 12)  // M - Integer Multiply/Divide extension
+                                     | (0   << 13)  // N - User level interrupts supported
+                                     | (1   << 18)  // S - Supervisor mode implemented
+                                     | (1   << 20)  // U - User mode implemented
+                                     | (0   << 23)  // X - Non-standard extensions present
+                                     | ((riscv_pkg::XLEN == 64 ? 2 : 1) << riscv_pkg::XLEN-2);  // MXL
+                                     
+    localparam bit ENABLE_CYCLE_COUNT = 1'b1;
+    localparam bit ENABLE_WFI = 1'b0;
+    localparam bit ZERO_TVAL = 1'b0;
+    
+    // read mask for SSTATUS over MMSTATUS
+    localparam logic [63:0] SMODE_STATUS_READ_MASK = riscv_pkg::SSTATUS_UIE
+                                                   | riscv_pkg::SSTATUS_SIE
+                                                   | riscv_pkg::SSTATUS_SPIE
+                                                   | riscv_pkg::SSTATUS_SPP
+                                                   | riscv_pkg::SSTATUS_FS
+                                                   | riscv_pkg::SSTATUS_XS
+                                                   | riscv_pkg::SSTATUS_SUM
+                                                   | riscv_pkg::SSTATUS_MXR
+                                                   | riscv_pkg::SSTATUS_UPIE
+                                                   | riscv_pkg::SSTATUS_SPIE
+                                                   | riscv_pkg::SSTATUS_UXL
+                                                   | riscv_pkg::SSTATUS_SD;
+
+    localparam logic [63:0] SMODE_STATUS_WRITE_MASK = riscv_pkg::SSTATUS_SIE
+                                                    | riscv_pkg::SSTATUS_SPIE
+                                                    | riscv_pkg::SSTATUS_SPP
+                                                    | riscv_pkg::SSTATUS_FS
+                                                    | riscv_pkg::SSTATUS_SUM
+                                                    | riscv_pkg::SSTATUS_MXR;
+    
     // -------------------
     // I$ parameter
     // -------------------

@@ -29,7 +29,11 @@ import apd_pkg::*;
     
     // to/from memory
     output dcache_req_lsu2dc_t     lsu2dc_o,
-    input  dcache_req_dc2lsu_t     dc2lsu_i // its vaddr not used yet
+    input  dcache_req_dc2lsu_t     dc2lsu_i, // its vaddr not used yet
+    
+    // for CSR
+    input  logic[riscv_pkg::VLEN-1:0] boot_addr_i, // Address from which to start booting, mtvec is set to the same address
+    input  logic[riscv_pkg::XLEN-1:0] hart_id_i   // Hart id in a multicore environment (reflected in a CSR)
 );
 
     // ---------------
@@ -226,24 +230,110 @@ import apd_pkg::*;
     fu_data_t csr_data;
     assign csr_data  = is_entry_i.fu_valid.csr_valid && is_entry_valid_i ? is_entry_i  : '0;
     
-    logic [63:0] mcycle;
-    always_ff @(posedge clk_i or negedge rst_ni) begin
-       if(!rst_ni) begin
-            mcycle <= '0;
-       end else begin
-            mcycle <= mcycle + 1;
-       end
-   end
+//    logic [63:0] mcycle;
+//    always_ff @(posedge clk_i or negedge rst_ni) begin
+//       if(!rst_ni) begin
+//            mcycle <= '0;
+//       end else begin
+//            mcycle <= mcycle + 1;
+//       end
+//   end
+//   
+//   always_comb begin: read_mcycle_comb
+//       csr_result = '0;
+//       if( csr_data.fu == CSR 
+//           && csr_data.operator == CSR_READ
+//           && csr_data.operand_b[11:0] == CSR_MCYCLE
+//       ) begin
+//           csr_result = mcycle;
+//       end
+//   end
    
-   always_comb begin: read_mcycle_comb
-       csr_result = '0;
-       if( csr_data.fu == CSR 
-           && csr_data.operator == CSR_READ
-           && csr_data.operand_b[11:0] == CSR_MCYCLE
-       ) begin
-           csr_result = mcycle;
-       end
-   end
+   
+    logic                  flush_o;
+    logic                  halt_csr_o; // halt requested
+    
+    exception_t            csr_exception_o; // attempts to access a CSR without appropriate privilege
+    // level or to write  a read-only register also
+    // raises illegal instruction exceptions.
+    // Interrupts/Exceptions
+    logic  [riscv_pkg::VLEN-1:0] epc_o; // the exception PC to PC Gen; the correct CSR (mepc; sepc) is set accordingly
+    logic                  eret_o; // Return from exception; set the PC of epc_o
+    logic  [riscv_pkg::VLEN-1:0] trap_vector_base_o; // base of exception vector; correct CSR is (mtvec; stvec)
+    riscv_pkg::priv_lvl_t      priv_lvl_o; // Current privilege level the CPU is in
+    // Decoder
+    irq_ctrl_t             irq_ctrl_o; // interrupt management to id stage
+    // MMU
+    logic                  en_translation_o; // enable VA translation
+    logic                  en_ld_st_translation_o; // enable VA translation for load and stores
+    riscv_pkg::priv_lvl_t      ld_st_priv_lvl_o; // Privilege level at which load and stores should happen
+    logic                  sum_o;
+    logic                  mxr_o;
+    logic[riscv_pkg::PPNW-1:0] satp_ppn_o;
+    logic [16-1:0] asid_o;
+    // Virtualization Support
+    logic                  tvm_o; // trap virtual memory
+    logic                  tw_o; // timeout wait
+    logic                  tsr_o; // trap sret
+    // Caches
+    logic                  icache_en_o; // L1 ICache Enable
+    logic                  dcache_en_o; // L1 DCache Enable
+    // Performance Counter
+    logic  [4:0]           perf_addr_o; // read/write address to performance counter module (up to 29 aux counters possible in riscv encoding.h)
+    logic[riscv_pkg::XLEN-1:0] perf_data_o; // write data to performance counter module
+    logic                  perf_we_o;
+    // PMPs
+    riscv_pkg::pmpcfg_t [15:0] pmpcfg_o; // PMP configuration containing pmpcfg for max 16 PMPs
+    logic [15:0][riscv_pkg::PLEN-3:0] pmpaddr_o; // PMP addresses
+   
+   
+   
+   csr_regfile #(
+       .AsidWidth       ( riscv_pkg::ASIDW ),
+       .NrCommitPorts   ( 2  ),
+       .NrPMPEntries    ( 8  )
+   ) csr_regfile_u (
+       .clk_i           ( clk_i             ),
+       .rst_ni          ( rst_ni            ),
+       .time_irq_i      ( '0                ), 
+       .flush_o         ( flush_o           ), // TODO
+       .halt_csr_o      ( halt_csr_o        ), // TODO, wfi
+       .commit_ack_i    ( commit_valid_o    ),
+       .boot_addr_i     ( boot_addr_i       ),
+       .hart_id_i       ( hart_id_i         ),
+       .ex_i            ( '0                ), // TODO exception
+       .csr_op_i        ( csr_data.operator ),
+       .csr_addr_i      ( csr_data.operand_b[11:0]),
+       .csr_wdata_i     ( csr_data.operand_a),
+       .csr_rdata_o     ( csr_result        ),
+       .pc_i            ( csr_data.pc       ),
+       .csr_exception_o ( csr_exception_o   ),
+       .epc_o           ( epc_o             ),
+       .eret_o          ( eret_o            ),
+       .trap_vector_base_o(trap_vector_base_o),
+       .priv_lvl_o      ( priv_lvl_o        ),
+       .irq_ctrl_o      ( irq_ctrl_o        ),
+       .en_translation_o( en_translation_o  ),
+       .en_ld_st_translation_o(en_ld_st_translation_o),
+       .ld_st_priv_lvl_o( ld_st_priv_lvl_o  ),
+       .sum_o           ( sum_o             ),
+       .mxr_o           ( mxr_o             ),
+       .satp_ppn_o      ( satp_ppn_o        ),
+       .asid_o          ( asid_o            ),
+       .irq_i           ( '0                ), 
+       .ipi_i           ( '0                ),
+       .tvm_o           ( tvm_o             ),
+       .tw_o            ( tw_o              ),
+       .tsr_o           ( tsr_o             ),
+       .icache_en_o     ( icache_en_o       ),
+       .dcache_en_o     ( dcache_en_o       ),
+       .perf_addr_o     ( perf_addr_o       ),
+       .perf_data_o     ( perf_data_o       ),
+       .perf_data_i     ( '0                ), // TODO, performance counter input
+       .perf_we_o       ( perf_we_o         ),
+       .pmpcfg_o        ( pmpcfg_o          ),
+       .pmpaddr_o       ( pmpaddr_o         )
+   );
 //    csr_buffer csr_buffer_u (
 //        .clk_i              ( clk_i                 ),
 //        .rst_ni             ( rst_ni                ),

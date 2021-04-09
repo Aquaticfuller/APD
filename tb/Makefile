@@ -9,6 +9,8 @@ RTL_EXSTAGE_PATH    = $(RTL_ROOT)/ex_stage
 RTL_LSU_PATH    	= $(RTL_ROOT)/load_store_unit
 RTL_LIB_PATH        = ../include
 
+BIN_PATH = test_program/isa_2/isa_verilator/rv64mi-p-mcsr
+
 # verilator spike cosim
 SPIKE_LIB_PATH = ../mine_spike/riscv-isa-sim/build
 SPIKE_INCLUDE_PATH = ../../mine_spike/include
@@ -84,7 +86,7 @@ vcs_run_benchmark:
 
 
 vcs_run:
-	./simv +backdoor_load_image=./test_program/benchmarks/dhrystone.bin #./test_program/isa_2/isa_verilator/rv64uc-p-rvc.bin
+	./simv +backdoor_load_image=./$(BIN_PATH).bin #./test_program/isa_2/isa_verilator/rv64uc-p-rvc.bin
 
 vcs_run_gui:
 	./simv -gui +backdoor_load_image=./test_program/benchmarks/dhrystone.bin
@@ -130,12 +132,23 @@ verilator_spike:
 verilator_run:
 	-mkdir logs
 	make -j$(JOBS) -C ./test_program/benchmarks
-	cd obj_dir/ && ./$(TOP_NAME) ../test_program/benchmarks/dhrystone  #../test_program/isa_2/isa_verilator/rv64uc-p-rvc  # +trace 
+	cd obj_dir/ && ./$(TOP_NAME) ../$(BIN_PATH)   #../test_program/isa_2/isa_verilator/rv64uc-p-rvc  # +trace 
+
+
+
+verilator_run_dhrystone:
+	-mkdir logs
+	make -j$(JOBS) -C ./test_program/benchmarks
+	cd obj_dir/ && ./$(TOP_NAME) ../test_program/benchmarks/dhrystone  # +trace 
+
 
 verilator_run_coremark:
 	-mkdir logs
 	-make -j$(JOBS) -C ./test_program/coremark PORT_DIR=simple
 	cd obj_dir/ && ./$(TOP_NAME) ../test_program/coremark/coremark
+
+vcs_run_dhrystone:
+	./simv +backdoor_load_image=./test_program/benchmarks/dhrystone.bin 
 
 vcs_run_coremark:
 	-mkdir logs
