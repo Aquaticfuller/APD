@@ -94,6 +94,11 @@ vcs_cosim:
 	vcs -sverilog testbench.sv $(LIB_FILES) $(SIM_FILES) $(RTL_FILES) ./cosim/main.so +incdir+../rtl/common +incdir+/opt/cad/synopsys/installs/syn/Q-2019.12-SP5-1/dw/sim_ver -full64 -debug_access+all +define+COSIM
 	./simv +backdoor_load_image=./test_program/benchmarks/_dhrystone.bin +define+COSIM
 
+vcs_rust:
+	vcs -sverilog testbench.sv $(LIB_FILES) $(SIM_FILES) $(RTL_FILES) +incdir+../rtl/common +incdir+/opt/cad/synopsys/installs/syn/Q-2019.12-SP5-1/dw/sim_ver -full64 -debug_access+all
+	RUST_BACKTRACE=1 ./simv +backdoor_load_image=./test_program/benchmarks/dhrystone.bin   -sv_root  /home/cwang/work/riscv-rust/target/release -sv_lib liblab1 
+
+
 verilator_run_test:
 	make -j$(JOBS) -C ./test_program/isa_2/isa_verilator XLEN=64
 	-mkdir obj_dir
