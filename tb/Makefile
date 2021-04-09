@@ -132,6 +132,16 @@ verilator_run:
 	make -j$(JOBS) -C ./test_program/benchmarks
 	cd obj_dir/ && ./$(TOP_NAME) ../test_program/benchmarks/dhrystone  #../test_program/isa_2/isa_verilator/rv64uc-p-rvc  # +trace 
 
+verilator_run_coremark:
+	-mkdir logs
+	-make -j$(JOBS) -C ./test_program/coremark PORT_DIR=simple
+	cd obj_dir/ && ./$(TOP_NAME) ../test_program/coremark/coremark
+
+vcs_run_coremark:
+	-mkdir logs
+	-make -j$(JOBS) -C ./test_program/coremark PORT_DIR=simple
+	./simv +backdoor_load_image=./test_program/coremark/coremark.bin
+
 scp: 
 	make clean
 	scp -r ../src zfu@10.8.6.3:~/rios/apd_from_lab1/apd

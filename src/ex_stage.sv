@@ -140,7 +140,7 @@ import apd_pkg::*;
     // -----------
     // Branch Unit, branch, jump
     // -----------
-    assign resolved_branch_valid_o = is_entry_valid_i;
+    assign resolved_branch_valid_o = is_entry_valid_i && ex_ready_o;;
     branch_unit branch_unit_u (
         .clk_i          ( clk_i             ),
         .rst_ni         ( rst_ni            ),
