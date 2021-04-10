@@ -96,7 +96,7 @@ import apd_pkg::*;
     assign a1 = (lsu2dc_i.vaddr == 'h80001000);
     assign a2 = ((|lsu2dc_i.data[7:0]) == 1'b1);
     always @(posedge clk_i) begin
-        if (lsu2dc_i.vaddr == 'h80001000 && ((|lsu2dc_i.data[7:0]) == 1'b1)) begin 
+        if (lsu2dc_i.vaddr == 'h80001000) begin // && ((|lsu2dc_i.data[7:0]) == 1'b1)) begin 
             // $display("wb_pc: %h", top_u.dut.is_stage_u.issue_u.wb_pc);
             // $display("mcycle: %h", top_u.dut.ex_stage_u.mcycle);
             
