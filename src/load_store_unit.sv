@@ -78,7 +78,7 @@ import apd_pkg::*;
                 endcase 
                 // TODO misaligned, exception 101, 110, 111
             end
-            L64: begin 
+            default: begin // L64
                 store_data =   data_i;//TODO misaligned, exception, 001, 010, 011, 100, 101, 110, 111
             end
         endcase
@@ -103,7 +103,7 @@ import apd_pkg::*;
                     3'b100: result_o = { {(DATAWIDTH-8){load_signed_i&dc2lsu_i.data[7+32]} }, dc2lsu_i.data[7+32:0+32]  };
                     3'b101: result_o = { {(DATAWIDTH-8){load_signed_i&dc2lsu_i.data[15+32]}}, dc2lsu_i.data[15+32:8+32] };
                     3'b110: result_o = { {(DATAWIDTH-8){load_signed_i&dc2lsu_i.data[23+32]}}, dc2lsu_i.data[23+32:16+32]};
-                    3'b111: result_o = { {(DATAWIDTH-8){load_signed_i&dc2lsu_i.data[31+32]}}, dc2lsu_i.data[31+32:24+32]};
+                    default: result_o = { {(DATAWIDTH-8){load_signed_i&dc2lsu_i.data[31+32]}}, dc2lsu_i.data[31+32:24+32]};
                 endcase
             L16: unique case(dm_addr_i[LOG2DCLOFFSET-1:0]) //lh, L16
                     3'b000: result_o = { {(DATAWIDTH-16){load_signed_i&dc2lsu_i.data[2*8-1]}}, dc2lsu_i.data[2*8-1-:16] };
@@ -113,7 +113,7 @@ import apd_pkg::*;
                     3'b100: result_o = { {(DATAWIDTH-16){load_signed_i&dc2lsu_i.data[6*8-1]}}, dc2lsu_i.data[6*8-1-:16] };
                     3'b101: result_o = { {(DATAWIDTH-16){load_signed_i&dc2lsu_i.data[7*8-1]}}, dc2lsu_i.data[7*8-1-:16] };
                     3'b110: result_o = { {(DATAWIDTH-16){load_signed_i&dc2lsu_i.data[8*8-1]}}, dc2lsu_i.data[8*8-1-:16]};
-                    3'b111:; //TODO load half exception
+                    default:; //TODO load half exception
                 endcase
             L32: unique case(dm_addr_i[LOG2DCLOFFSET-1:0]) //lw, L32
                     3'b000: result_o = { {(DATAWIDTH-32){load_signed_i&dc2lsu_i.data[4*8-1]}}, dc2lsu_i.data[4*8-1-:32] };
@@ -123,7 +123,7 @@ import apd_pkg::*;
                     3'b100: result_o = { {(DATAWIDTH-32){load_signed_i&dc2lsu_i.data[8*8-1]}}, dc2lsu_i.data[8*8-1-:32] };
                     default:; //TODO load word exception
                 endcase
-            L64: unique case(dm_addr_i[LOG2DCLOFFSET-1:0]) //lw, L32
+            default: unique case(dm_addr_i[LOG2DCLOFFSET-1:0]) //ld, L64
                     3'b000: result_o = { {(DATAWIDTH-64){load_signed_i&dc2lsu_i.data[8*8-1]}}, dc2lsu_i.data[8*8-1-:64] };
                     default:; //TODO load word exception
                 endcase
@@ -143,7 +143,7 @@ import apd_pkg::*;
                     3'b100: byte_enable = 8'b00010000;
                     3'b101: byte_enable = 8'b00100000;
                     3'b110: byte_enable = 8'b01000000;
-                    3'b111: byte_enable = 8'b10000000;
+                    default: byte_enable = 8'b10000000;
                 endcase
             L16:begin //sh, L16
                 unique case(dm_addr_i[LOG2REGOFFSET-1:0]) 
@@ -167,7 +167,7 @@ import apd_pkg::*;
                     default: ;//TODO load word exception
                 endcase
             end
-            L64:begin 
+            default:begin // L64
                 unique case(dm_addr_i[LOG2REGOFFSET-1:0]) //sd, L64
                     3'b000: byte_enable = 8'b11111111;
                     default: ; //TODO load double word exception

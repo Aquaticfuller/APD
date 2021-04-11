@@ -9,7 +9,7 @@ RTL_EXSTAGE_PATH    = $(RTL_ROOT)/ex_stage
 RTL_LSU_PATH    	= $(RTL_ROOT)/load_store_unit
 RTL_LIB_PATH        = ../include
 
-BIN_PATH = test_program/isa_2/isa_verilator/rv64mi-p-mcsr #test_program/benchmarks/dhrystone
+BIN_PATH = test_program/benchmarks/dhrystone #test_program/isa_2/isa_verilator/rv64mi-p-mcsr #test_program/benchmarks/dhrystone
 
 # verilator spike cosim
 SPIKE_LIB_PATH = ../mine_spike/riscv-isa-sim/build
@@ -160,6 +160,18 @@ scp:
 	scp -r ../src zfu@10.8.6.3:~/rios/apd_from_lab1/apd
 	scp -r ../include zfu@10.8.6.3:~/rios/apd_from_lab1/apd
 	
+verilator_run_lab:
+	-mkdir obj_dir
+	verilator --trace --unroll-count 256  -DLAB_TEST -I"$(LIB_FILES)"   -Wno-fatal  --cc    $(VERILATOR_FILES) -CFLAGS "-DLAB_TEST" -LDFLAGS "-ldl -lpthread" --top-module "testbench"
+	make -j$(JOBS) -C obj_dir -f $(TOP_NAME).mk $(TOP_NAME)
+	make -C ../64elfs rtl_verilator
+
+vcs_run_lab:
+	-mkdir obj_dir
+	-mkdir logs
+	vcs -sverilog testbench.sv $(LIB_FILES) $(SIM_FILES) $(RTL_FILES) +incdir+../rtl/common +incdir+/opt/cad/synopsys/installs/syn/Q-2019.12-SP5-1/dw/sim_ver -full64 -debug_access+all +define+LAB_TEST
+	make -C ../64elfs rtl_vcs
+	mv ../64elfs/vcdplus.vpd .
 
 clean:
 	-rm -rf ./*.vpd

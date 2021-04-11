@@ -93,18 +93,51 @@ import apd_pkg::*;
     int i;
     
     logic a1, a2;
-    assign a1 = (lsu2dc_i.vaddr == 'h80001000);
-    assign a2 = ((|lsu2dc_i.data[7:0]) == 1'b1);
+
+    assign a1 = (lsu2dc_i.vaddr == TOHOST_ADDR);
+    assign a2 = ((|lsu2dc_i.data[31:0]) == 1'b1);
+
+`ifdef LAB_TEST
+    int fdebug;
+    string     image_f;
+    initial begin
+  `ifdef VCS
+        $value$plusargs("backdoor_load_image=%s", image_f);
+        fdebug = $fopen("../tb/logs/apd_vcs.dump", "ab+");
+  `else
+        fdebug = $fopen("../tb/logs/apd_verilator.dump", "ab+");
+  `endif
+        $fwrite(fdebug, "%s:\n", image_f);
+    end
+
+    always @(*) begin
+        if(top_u.dut.ex_stage_u.csr_regfile_u.cycle_q > 500000) begin
+            $fwrite(fdebug, "Timeout\n\n");
+            $finish;
+        end
+    end
+
+    final begin
+        $fclose(fdebug);
+    end
+`endif
+
     always @(posedge clk_i) begin
-        if (lsu2dc_i.vaddr == 'h80001000) begin // && ((|lsu2dc_i.data[7:0]) == 1'b1)) begin 
+        if (a1 && a2) begin 
             // $display("wb_pc: %h", top_u.dut.is_stage_u.issue_u.wb_pc);
             // $display("mcycle: %h", top_u.dut.ex_stage_u.mcycle);
+            // $display("mcycle: %h", top_u.dut.ex_stage_u.csr_regfile_u.cycle_q);
             
             struct_addr = lsu2dc_i.data[31:0];
             
             // exit
             if (lsu2dc_i.data[0:0] == 1'b1) begin
+`ifndef LAB_TEST
                  $display("receive exit code: %x", lsu2dc_i.data[63:0]);
+`else
+                 $fwrite(fdebug, "%x\n", lsu2dc_i.data[63:0]);
+                 $fwrite(fdebug, "Latency = %d cycles\n\n", top_u.dut.ex_stage_u.csr_regfile_u.cycle_q);
+`endif
                  $finish;
             end
             // print
@@ -120,17 +153,6 @@ import apd_pkg::*;
                             stop_printf = 1'b1;
                         end else begin
                             $write("%c", rom_q[(addr >> 3) + i][8*cnt[2:0]+:8]);
-//                            case (cnt[2:0])
-//                            3'b00:
-//                                $write("%c", rom_q[(addr >> 3) + i][7:0]);
-//                            3'b01:
-//                                $write("%c", rom_q[(addr >> 3) + i][15:8]);
-//                            3'b10:
-//                                $write("%c", rom_q[(addr >> 3) + i][23:16]);
-//                            default: //2'b11:
-//                                $write("%c", rom_q[(addr >> 3) + i][31:24]);
-//                            endcase
-                            
                             cnt = cnt + 1;
                             if (cnt[2:0] == 3'b00) begin
                                 i = i + 1;

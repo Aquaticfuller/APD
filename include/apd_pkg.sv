@@ -4,6 +4,15 @@ package apd_pkg;
     // -------------------
     // Global Configure
     // -------------------
+`ifdef LAB_TEST
+    parameter BOOT_ADDR     = 'h80001000;
+    parameter TOHOST_ADDR   = 'h80000000;
+`else
+    parameter BOOT_ADDR     = 'h80000000;
+    parameter TOHOST_ADDR   = 'h80001000;
+`endif
+
+
     typedef struct packed {
       // BPs
       int               RASDepth;

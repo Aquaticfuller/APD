@@ -49,7 +49,7 @@ logic rstn;
 initial begin
     // $dumpfile("rrv64.vcd");
     // $dumpvars(0, top_u);
-    $vcdpluson();
+    // $vcdpluson();
 end
 
 initial begin
@@ -79,6 +79,9 @@ end
 `ifndef VCS
 initial begin
     top_u.image_f = image_f;
+  `ifdef LAB_TEST
+        top_u.dut.rom_ideal_u.image_f = image_f;
+  `endif
     $display("%t Get image_f %s", $time, image_f);
 end
 
@@ -87,6 +90,8 @@ assign if_pc = top_u.dut.frontend_u.fetch_addr_q;
 //assign rd_en = top_u.dut.rrv64_u.DC.l1_common_rd_en;
 //assign wr_en = top_u.dut.rrv64_u.DC.l1_common_wt_en;
 `endif
+
+
 
 top top_u
 (

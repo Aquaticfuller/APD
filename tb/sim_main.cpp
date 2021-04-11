@@ -80,7 +80,9 @@ int main(int argc, char** argv)
     passfail judge[TEST_NUM] = {BLANK};
     for(loop = 0; loop < TEST_NUM; loop++)
     {
+#ifdef U_TEST
         printf("%3d: ", loop);
+#endif
         judge[loop] = loop_run(loop, argc, argv); 
 
         if(judge[loop] == BLANK)
@@ -97,7 +99,7 @@ int main(int argc, char** argv)
 
 #ifdef U_TEST
     FILE *fp;
-    if((fp = fopen("../logs/utestlog", "wb+")) == NULL)
+    if((fp = fopen("../logs/utestlog.dump", "wb+")) == NULL)
     {
         printf("log file open failed\n");
     }
@@ -287,7 +289,9 @@ passfail loop_run(int loop, int argc, char** argv)
 #else
     char str1[100];// = argv[1]; //"../test_program/isa_2/isa_verilator/rv64um-p-mul.bin";  // "../test_program/benchmarks/dhrystone.bin";
     strcpy(str1, argv[1]);
+  #ifndef LAB_TEST
     strcat(str1, ".bin");
+  #endif
 #endif
     printf("%s\n",str1);
     top->image_f = str1;
