@@ -1,6 +1,6 @@
 #ifndef _TEST_FILES_
 #define _TEST_FILES_
-#define TEST_NUM 122-54
+#define TEST_NUM 122-54+12
 
 char test_files[TEST_NUM][50]={ 
 "rv64ui-p-add.bin",
@@ -16,7 +16,7 @@ char test_files[TEST_NUM][50]={
 "rv64ui-p-blt.bin",
 "rv64ui-p-bltu.bin",
 "rv64ui-p-bne.bin",
-// "rv64ui-p-fence_i.bin",
+"rv64ui-p-fence_i.bin",      // newly added, not passed
 "rv64ui-p-jal.bin",
 "rv64ui-p-jalr.bin",
 "rv64ui-p-lb.bin",
@@ -32,7 +32,7 @@ char test_files[TEST_NUM][50]={
 "rv64ui-p-sb.bin",
 "rv64ui-p-sd.bin",
 "rv64ui-p-sh.bin",
-// "rv64ui-p-simple.bin",
+"rv64ui-p-simple.bin",       // newly added, not passed
 "rv64ui-p-sll.bin",
 "rv64ui-p-slli.bin",
 "rv64ui-p-slliw.bin",
@@ -57,22 +57,22 @@ char test_files[TEST_NUM][50]={
 
 "rv64uc-p-rvc.bin",
 
-// "rv64mi-p-access.bin",
-// "rv64mi-p-breakpoint.bin",
-// "rv64mi-p-csr.bin",
-// "rv64mi-p-illegal.bin",
-"rv64mi-p-ma_addr.bin",
+"rv64mi-p-access.bin",       // newly added, not passed
+"rv64mi-p-breakpoint.bin",   // newly added, not passed
+"rv64mi-p-csr.bin",          // newly added, not passed
+"rv64mi-p-illegal.bin",      // newly added, not passed
+"rv64mi-p-ma_addr.bin",         // not passed
 "rv64mi-p-ma_fetch.bin",
 "rv64mi-p-mcsr.bin",
-// "rv64mi-p-sbreak.bin",
-// "rv64mi-p-scall.bin",
+"rv64mi-p-sbreak.bin",       // newly added, not passed
+"rv64mi-p-scall.bin",        // newly added, not passed
 
 "rv64si-p-csr.bin",
-// "rv64si-p-dirty.bin",
+"rv64si-p-dirty.bin",        // newly added, not passed
 "rv64si-p-ma_fetch.bin",
-// "rv64si-p-sbreak.bin",
-// "rv64si-p-scall.bin",
-// "rv64si-p-wfi.bin",
+"rv64si-p-sbreak.bin",       // newly added, not passed
+"rv64si-p-scall.bin",        // newly added, not passed
+"rv64si-p-wfi.bin",          // newly added, not passed
 
 // "rv64ua-p-amoadd_d.bin",
 // "rv64ua-p-amoadd_w.bin",
