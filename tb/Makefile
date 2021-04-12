@@ -9,7 +9,7 @@ RTL_EXSTAGE_PATH    = $(RTL_ROOT)/ex_stage
 RTL_LSU_PATH    	= $(RTL_ROOT)/load_store_unit
 RTL_LIB_PATH        = ../include
 
-BIN_PATH = test_program/benchmarks/dhrystone #test_program/isa_2/isa_verilator/rv64mi-p-mcsr #test_program/benchmarks/dhrystone
+BIN_PATH = test_program/isa_2/isa_verilator/rv64ui-p-simple #test_program/benchmarks/dhrystone
 
 # verilator spike cosim
 SPIKE_LIB_PATH = ../mine_spike/riscv-isa-sim/build

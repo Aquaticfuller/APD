@@ -324,6 +324,7 @@ package apd_pkg;
         // fu
         fu_t                      fu;
         fu_valid_t               fu_valid;
+        exception_t               ex;            // exception has occurred
         logic [riscv_pkg::VLEN-1:0]   pc;
         fu_op                     operator;
         riscv_pkg::xlen_t             operand_a;

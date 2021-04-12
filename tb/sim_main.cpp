@@ -44,7 +44,7 @@ vluint64_t main_time = 0;       // Current simulation time
 // allow modulus.  This is in units of the timeprecision
 // used in Verilog (or from --timescale-override)
 
-enum passfail { BLANK, PASSED, FAILED_TIMEOUT, FAILED_FUNC};
+enum passfail { BLANK, PASSED, FAILED_TIMEOUT, FAILED_FUNC, NORMAL_EXIT};
 
 passfail judge_pass(unsigned long pc);
 passfail run(   
@@ -85,12 +85,17 @@ int main(int argc, char** argv)
 #endif
         judge[loop] = loop_run(loop, argc, argv); 
 
-        if(judge[loop] == BLANK)
+        if(judge[loop] == NORMAL_EXIT)
+        {
+            printf("Normally exit, exiting...\n");
+            // break;
+        }
+        else if(judge[loop] == BLANK)
         {
             printf("Unknown error, exiting...\n");
             // break;
         }
-        if (judge[loop] == FAILED_FUNC)
+        else if (judge[loop] == FAILED_FUNC)
         {
             printf("Functional error, exiting...\n");
             // break;
@@ -110,6 +115,18 @@ int main(int argc, char** argv)
     for(loop = 0; loop < TEST_NUM; loop++)
     {
         if (judge[loop] == PASSED)
+        {
+            printf("%3d:  %s\n", loop, test_files[loop]);
+            fprintf(fp, "%3d:  %s\n", loop, test_files[loop]);
+            ret = 1;
+        }
+    }
+
+    printf("\nNormally exited, may have problem(s):\n");
+    fprintf(fp, "\nNormally exited, may have problem(s):\n");
+    for(loop = 0; loop < TEST_NUM; loop++)
+    {
+        if (judge[loop] == NORMAL_EXIT)
         {
             printf("%3d:  %s\n", loop, test_files[loop]);
             fprintf(fp, "%3d:  %s\n", loop, test_files[loop]);
@@ -184,6 +201,10 @@ passfail run(
         top->clk = !top->clk;  // Toggle clock
 #ifdef U_TEST
         judge = judge_pass(top->debug_o_wb_pc);
+        if(judge == BLANK && top->exit_verilator) // normal exit
+        {
+            judge = NORMAL_EXIT;
+        }
         if(judge == BLANK) // continue
         {
         }
@@ -195,6 +216,11 @@ passfail run(
         else if(judge == FAILED_FUNC)// failed
         {
             printf("Failed, Functional error   ");
+            break;
+        }
+        else if(judge == NORMAL_EXIT) // normal exit, can be seen as pass
+        {
+            printf("Normally exited   ");
             break;
         }
         if(local_time > 10000)

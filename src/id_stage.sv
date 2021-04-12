@@ -49,8 +49,6 @@ module id_stage import apd_pkg::*; #(
                 .irq_ctrl_i         ( '0                                        ), // CSR TODO
                 .priv_lvl_i         ( riscv_pkg::PRIV_LVL_U                     ), // TODO
                 .debug_mode_i       ( '0                                        ), // TODO
-                .fs_i               ( '0                                        ), // floating point extension status TODO
-                .frm_i              ( '0                                        ), // floating-point dynamic rounding mode TODO
                 .tvm_i              ( '0                                        ), // trap vm TODO
                 .tw_i               ( '0                                        ), // WFI TODO
                 .tsr_i              ( '0                                        ), // TODO

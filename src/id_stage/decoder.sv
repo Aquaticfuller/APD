@@ -13,8 +13,6 @@ module decoder import apd_pkg::*; (
     // From CSR
     input  riscv_pkg::priv_lvl_t   priv_lvl_i,          // current privilege level                              // '0 TODO
     input  logic               debug_mode_i,            // we are in debug mode
-    input  riscv_pkg::xs_t     fs_i,                    // floating point extension status
-    input  logic [2:0]         frm_i,                   // floating-point dynamic rounding mode
     input  logic               tvm_i,                   // trap virtual memory
     input  logic               tw_i,                    // timeout wait
     input  logic               tsr_i,                   // trap sret

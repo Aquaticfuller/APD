@@ -28,6 +28,8 @@ import apd_pkg::*;
     logic               commit_valid;
     apd_pkg::bp_resolve_t resolved_branch;
     logic               resolved_branch_valid;
+    logic                csr_flush; // exception or csr flush when some csrs are writed
+    logic [riscv_pkg::VLEN-1:0] csr_flush_pc;
     logic [riscv_pkg::VLEN-1:0] flush_pc;
     dcache_req_dc2lsu_t dc2lsu;
     dcache_req_lsu2dc_t lsu2dc;
@@ -163,6 +165,8 @@ import apd_pkg::*;
         // to control for flush
         .resolved_branch_o  ( resolved_branch       ),
         .resolved_branch_valid_o ( resolved_branch_valid ),
+        .csr_flush_o        ( csr_flush             ), // exception or csr flush when some csrs are writed
+        .csr_flush_pc_o     ( csr_flush_pc          ),
         
         // to/from memory
         .lsu2dc_o           ( lsu2dc                ),
@@ -185,6 +189,8 @@ import apd_pkg::*;
         .rst_ni ( rst_ni        ),
         .resolved_branch_i( resolved_branch   ),
         .resolved_branch_valid_i ( resolved_branch_valid ),
+        .csr_flush_i        ( csr_flush             ), // exception or csr flush when some csrs are writed
+        .csr_flush_pc_i     ( csr_flush_pc          ),
         .flush_o    ( flush     ),
         .flush_pc_o ( flush_pc  )
     );

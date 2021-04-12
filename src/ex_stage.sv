@@ -26,6 +26,9 @@ import apd_pkg::*;
     // to control for flush
     output bp_resolve_t         resolved_branch_o,
     output logic                resolved_branch_valid_o,
+
+    output logic                csr_flush_o, // exception or csr flush when some csrs are writed
+    output logic [riscv_pkg::VLEN-1:0] csr_flush_pc_o,
     
     // to/from memory
     output dcache_req_lsu2dc_t     lsu2dc_o,
@@ -301,7 +304,7 @@ import apd_pkg::*;
        .commit_ack_i    ( commit_valid_o    ),
        .boot_addr_i     ( boot_addr_i       ),
        .hart_id_i       ( hart_id_i         ),
-       .ex_i            ( '0                ), // TODO exception
+       .ex_i            ( csr_data.ex       ), 
        .csr_op_i        ( csr_data.operator ),
        .csr_addr_i      ( csr_data.operand_b[11:0]),
        .csr_wdata_i     ( csr_data.operand_a),
@@ -334,6 +337,17 @@ import apd_pkg::*;
        .pmpcfg_o        ( pmpcfg_o          ),
        .pmpaddr_o       ( pmpaddr_o         )
    );
+
+// CSR flush
+assign csr_flush_o      = eret_o || (is_entry_i.fu_valid.csr_valid && is_entry_i.ex.valid); // exception or csr flush when some csrs are writed
+assign csr_flush_pc_o   = eret_o ? epc_o : trap_vector_base_o;
+
+always @(*) begin
+    if(csr_flush_o) begin
+        $display("exception, tvec = %x", csr_flush_pc_o);
+    end
+end
+
 //    csr_buffer csr_buffer_u (
 //        .clk_i              ( clk_i                 ),
 //        .rst_ni             ( rst_ni                ),

@@ -93,6 +93,7 @@ import apd_pkg::*;
     int i;
     
     logic a1, a2;
+    logic exit_verilator;
 
     assign a1 = (lsu2dc_i.vaddr == TOHOST_ADDR);
     assign a2 = ((|lsu2dc_i.data[31:0]) == 1'b1);
@@ -123,6 +124,7 @@ import apd_pkg::*;
 `endif
 
     always @(posedge clk_i) begin
+        exit_verilator = 0;
         if (a1 && a2) begin 
             // $display("wb_pc: %h", top_u.dut.is_stage_u.issue_u.wb_pc);
             // $display("mcycle: %h", top_u.dut.ex_stage_u.mcycle);
@@ -134,11 +136,23 @@ import apd_pkg::*;
             if (lsu2dc_i.data[0:0] == 1'b1) begin
 `ifndef LAB_TEST
                  $display("receive exit code: %x", lsu2dc_i.data[63:0]);
+                 $display("pc = %x", top_u.dut.is_stage_u.issue_u.wb_pc);
 `else
                  $fwrite(fdebug, "%x\n", lsu2dc_i.data[63:0]);
                  $fwrite(fdebug, "Latency = %d cycles\n\n", top_u.dut.ex_stage_u.csr_regfile_u.cycle_q);
 `endif
+
+`ifdef VERILATOR
+  `ifdef U_TEST
+                 exit_verilator = 1;
+  `else
+                 exit_verilator = 1;
+                //  $finish;
+  `endif
+`else
                  $finish;
+`endif
+
             end
             // print
             else begin

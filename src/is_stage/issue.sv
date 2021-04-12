@@ -108,6 +108,7 @@ module issue import apd_pkg::*; #(
     assign is2ex_d.bp       = pick_entry_i.sbe.bp;
     assign is2ex_d.rd       = pick_entry_i.sbe.rd;
     assign is2ex_d.rd_en    = the_inst_at_is_rd_en;
+    assign is2ex_d.ex       = pick_entry_i.sbe.ex;
     always_comb begin : operand_select
         // default is regfiles
         is2ex_d.operand_a = operand_a_regfile;
@@ -131,21 +132,30 @@ module issue import apd_pkg::*; #(
     
     always_comb begin : fu_select
         is2ex_d.fu_valid = '0;
-        if (!pick_entry_i.sbe.ex.valid && pick_entry_valid_i && issue_valid_d) begin
-            case (pick_entry_i.sbe.fu)
-                ALU:
-                    is2ex_d.fu_valid.alu_valid    = 1'b1;
-                CTRL_FLOW:
-                    is2ex_d.fu_valid.branch_valid = 1'b1;
-                MULT:
-                    is2ex_d.fu_valid.mult_valid   = 1'b1;
-                LOAD, STORE:
-                    is2ex_d.fu_valid.lsu_valid    = 1'b1;
-                CSR:
-                    is2ex_d.fu_valid.csr_valid    = 1'b1;
-                default:;
-            endcase
+        if (pick_entry_valid_i && issue_valid_d) begin
+            if(!pick_entry_i.sbe.ex.valid) begin
+                case (pick_entry_i.sbe.fu)
+                    ALU:
+                        is2ex_d.fu_valid.alu_valid    = 1'b1;
+                    CTRL_FLOW:
+                        is2ex_d.fu_valid.branch_valid = 1'b1;
+                    MULT:
+                        is2ex_d.fu_valid.mult_valid   = 1'b1;
+                    LOAD, STORE:
+                        is2ex_d.fu_valid.lsu_valid    = 1'b1;
+                    CSR:
+                        is2ex_d.fu_valid.csr_valid    = 1'b1;
+                    default:;
+                endcase
+            end else begin
+                is2ex_d.fu_valid = '{
+                    default   : 0,
+                    csr_valid : 1
+                };
+            end
         end
+
+
     end
     
 

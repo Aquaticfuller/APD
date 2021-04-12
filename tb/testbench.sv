@@ -15,7 +15,8 @@ module testbench
 //
 //    output logic             rd_en,
 //    output logic             wr_en,
-    output logic [39-1:0]    debug_o_wb_pc
+    output logic [39-1:0]    debug_o_wb_pc,
+    output logic             exit_verilator
 `endif
 
 `ifdef SPIKE_DEBUG
@@ -87,6 +88,7 @@ end
 
 assign debug_o_wb_pc  = top_u.dut.is_stage_u.issue_u.wb_pc;
 assign if_pc = top_u.dut.frontend_u.fetch_addr_q;
+assign exit_verilator = top_u.dut.rom_ideal_u.exit_verilator;
 //assign rd_en = top_u.dut.rrv64_u.DC.l1_common_rd_en;
 //assign wr_en = top_u.dut.rrv64_u.DC.l1_common_wt_en;
 `endif
