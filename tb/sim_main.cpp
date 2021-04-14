@@ -468,10 +468,10 @@ int cosim_compare(std::vector<state_t> &reg_record, std::vector<insn_t>  &inst_r
             {
                 // processor inconsistent against spike sim
                 temp_gpr = (long)(top->debug_o_wb_gpr[2*r]) + ((long)(top->debug_o_wb_gpr[2*r+1]) << 32);
-                if(unsigned(temp_gpr) != unsigned((reg_record.begin()+step_num)->XPR[r])
+                if((temp_gpr) != ((reg_record.begin()+step_num)->XPR[r])
                 )
                 {
-                    if( !(r == 11 && unsigned((reg_record.begin()+step_num)->XPR[r]) == 0x1020) )
+                    if( !(r == 11 && ((reg_record.begin()+step_num)->XPR[r]) == 0x1020) )
                     {
                         fprintf(stderr, "inconsistency found, reg:%-4s\nprocessor:0x%016llx\nspike    :0x%016llx\n",
                                 xpr_name[r], temp_gpr, unsigned((reg_record.begin()+step_num)->XPR[r]) );

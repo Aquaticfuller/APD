@@ -16,7 +16,9 @@ import apd_pkg::*;
     
     // to COMMIT
     input  logic                ma_ready_i,
-    
+    // to CSR
+    output fu_data_t            csr_data_o,
+
     // to ISSUE for write back
     output ex2wb_t              ex2wb_o,
     
@@ -26,9 +28,6 @@ import apd_pkg::*;
     // to control for flush
     output bp_resolve_t         resolved_branch_o,
     output logic                resolved_branch_valid_o,
-
-    output logic                csr_flush_o, // exception or csr flush when some csrs are writed
-    output logic [riscv_pkg::VLEN-1:0] csr_flush_pc_o,
     
     // to/from memory
     output dcache_req_lsu2dc_t     lsu2dc_o,
@@ -231,8 +230,8 @@ import apd_pkg::*;
     // CSR 
     // --------
     fu_data_t csr_data;
-    assign csr_data  = is_entry_i.fu_valid.csr_valid && is_entry_valid_i ? is_entry_i  : '0;
-    
+    assign csr_data     = is_entry_i.fu_valid.csr_valid && is_entry_valid_i ? is_entry_i  : '0;
+    assign csr_data_o   = csr_data;
 //    logic [63:0] mcycle;
 //    always_ff @(posedge clk_i or negedge rst_ni) begin
 //       if(!rst_ni) begin
@@ -253,100 +252,9 @@ import apd_pkg::*;
 //   end
    
    
-    logic                  flush_o;
-    logic                  halt_csr_o; // halt requested
-    
-    exception_t            csr_exception_o; // attempts to access a CSR without appropriate privilege
-    // level or to write  a read-only register also
-    // raises illegal instruction exceptions.
-    // Interrupts/Exceptions
-    logic  [riscv_pkg::VLEN-1:0] epc_o; // the exception PC to PC Gen; the correct CSR (mepc; sepc) is set accordingly
-    logic                  eret_o; // Return from exception; set the PC of epc_o
-    logic  [riscv_pkg::VLEN-1:0] trap_vector_base_o; // base of exception vector; correct CSR is (mtvec; stvec)
-    riscv_pkg::priv_lvl_t      priv_lvl_o; // Current privilege level the CPU is in
-    // Decoder
-    irq_ctrl_t             irq_ctrl_o; // interrupt management to id stage
-    // MMU
-    logic                  en_translation_o; // enable VA translation
-    logic                  en_ld_st_translation_o; // enable VA translation for load and stores
-    riscv_pkg::priv_lvl_t      ld_st_priv_lvl_o; // Privilege level at which load and stores should happen
-    logic                  sum_o;
-    logic                  mxr_o;
-    logic[riscv_pkg::PPNW-1:0] satp_ppn_o;
-    logic [16-1:0] asid_o;
-    // Virtualization Support
-    logic                  tvm_o; // trap virtual memory
-    logic                  tw_o; // timeout wait
-    logic                  tsr_o; // trap sret
-    // Caches
-    logic                  icache_en_o; // L1 ICache Enable
-    logic                  dcache_en_o; // L1 DCache Enable
-    // Performance Counter
-    logic  [4:0]           perf_addr_o; // read/write address to performance counter module (up to 29 aux counters possible in riscv encoding.h)
-    logic[riscv_pkg::XLEN-1:0] perf_data_o; // write data to performance counter module
-    logic                  perf_we_o;
-    // PMPs
-    riscv_pkg::pmpcfg_t [15:0] pmpcfg_o; // PMP configuration containing pmpcfg for max 16 PMPs
-    logic [15:0][riscv_pkg::PLEN-3:0] pmpaddr_o; // PMP addresses
-   
-   
-   
-   csr_regfile #(
-       .AsidWidth       ( riscv_pkg::ASIDW ),
-       .NrCommitPorts   ( 2  ),
-       .NrPMPEntries    ( 8  )
-   ) csr_regfile_u (
-       .clk_i           ( clk_i             ),
-       .rst_ni          ( rst_ni            ),
-       .time_irq_i      ( '0                ), 
-       .flush_o         ( flush_o           ), // TODO
-       .halt_csr_o      ( halt_csr_o        ), // TODO, wfi
-       .commit_ack_i    ( commit_valid_o    ),
-       .boot_addr_i     ( boot_addr_i       ),
-       .hart_id_i       ( hart_id_i         ),
-       .ex_i            ( csr_data.ex       ), 
-       .csr_op_i        ( csr_data.operator ),
-       .csr_addr_i      ( csr_data.operand_b[11:0]),
-       .csr_wdata_i     ( csr_data.operand_a),
-       .csr_rdata_o     ( csr_result        ),
-       .pc_i            ( csr_data.pc       ),
-       .csr_exception_o ( csr_exception_o   ),
-       .epc_o           ( epc_o             ),
-       .eret_o          ( eret_o            ),
-       .trap_vector_base_o(trap_vector_base_o),
-       .priv_lvl_o      ( priv_lvl_o        ),
-       .irq_ctrl_o      ( irq_ctrl_o        ),
-       .en_translation_o( en_translation_o  ),
-       .en_ld_st_translation_o(en_ld_st_translation_o),
-       .ld_st_priv_lvl_o( ld_st_priv_lvl_o  ),
-       .sum_o           ( sum_o             ),
-       .mxr_o           ( mxr_o             ),
-       .satp_ppn_o      ( satp_ppn_o        ),
-       .asid_o          ( asid_o            ),
-       .irq_i           ( '0                ), 
-       .ipi_i           ( '0                ),
-       .tvm_o           ( tvm_o             ),
-       .tw_o            ( tw_o              ),
-       .tsr_o           ( tsr_o             ),
-       .icache_en_o     ( icache_en_o       ),
-       .dcache_en_o     ( dcache_en_o       ),
-       .perf_addr_o     ( perf_addr_o       ),
-       .perf_data_o     ( perf_data_o       ),
-       .perf_data_i     ( '0                ), // TODO, performance counter input
-       .perf_we_o       ( perf_we_o         ),
-       .pmpcfg_o        ( pmpcfg_o          ),
-       .pmpaddr_o       ( pmpaddr_o         )
-   );
 
-// CSR flush
-assign csr_flush_o      = eret_o || (is_entry_i.fu_valid.csr_valid && is_entry_i.ex.valid); // exception or csr flush when some csrs are writed
-assign csr_flush_pc_o   = eret_o ? epc_o : trap_vector_base_o;
 
-always @(*) begin
-    if(csr_flush_o) begin
-        $display("exception, tvec = %x", csr_flush_pc_o);
-    end
-end
+
 
 //    csr_buffer csr_buffer_u (
 //        .clk_i              ( clk_i                 ),

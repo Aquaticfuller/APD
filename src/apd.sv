@@ -28,7 +28,8 @@ import apd_pkg::*;
     logic               commit_valid;
     apd_pkg::bp_resolve_t resolved_branch;
     logic               resolved_branch_valid;
-    logic                csr_flush; // exception or csr flush when some csrs are writed
+    fu_data_t           csr_data;
+    logic               csr_flush; // exception or csr flush when some csrs are writed
     logic [riscv_pkg::VLEN-1:0] csr_flush_pc;
     logic [riscv_pkg::VLEN-1:0] flush_pc;
     dcache_req_dc2lsu_t dc2lsu;
@@ -156,6 +157,8 @@ import apd_pkg::*;
         
         // to COMMIT
         .ma_ready_i         ( '1                    ), //TODO
+        // to CSR
+        .csr_data_o         ( csr_data              ),
         
         // to ISSUE for write back
         .ex2wb_o            ( ex2wb                 ),        
@@ -165,8 +168,6 @@ import apd_pkg::*;
         // to control for flush
         .resolved_branch_o  ( resolved_branch       ),
         .resolved_branch_valid_o ( resolved_branch_valid ),
-        .csr_flush_o        ( csr_flush             ), // exception or csr flush when some csrs are writed
-        .csr_flush_pc_o     ( csr_flush_pc          ),
         
         // to/from memory
         .lsu2dc_o           ( lsu2dc                ),
@@ -180,7 +181,105 @@ import apd_pkg::*;
     // -------------
     // COMMIT stage
     // -------------
+
+
+    // ------------
+    // CSR regfile
+    // ------------
+    logic                  flush_csr;
+    logic                  halt_csr; // halt requested
     
+    exception_t            csr_exception_csr; // attempts to access a CSR without appropriate privilege
+    // level or to write  a read-only register also
+    // raises illegal instruction exceptions.
+    // Interrupts/Exceptions
+    logic  [riscv_pkg::VLEN-1:0] epc_csr; // the exception PC to PC Gen; the correct CSR (mepc; sepc) is set accordingly
+    logic                  eret_csr; // Return from exception; set the PC of epc_csr
+    logic  [riscv_pkg::VLEN-1:0] trap_vector_base_csr; // base of exception vector; correct CSR is (mtvec; stvec)
+    riscv_pkg::priv_lvl_t      priv_lvl_csr; // Current privilege level the CPU is in
+    // Decoder
+    irq_ctrl_t             irq_ctrl_csr; // interrupt management to id stage
+    // MMU
+    logic                  en_translation_csr; // enable VA translation
+    logic                  en_ld_st_translation_csr; // enable VA translation for load and stores
+    riscv_pkg::priv_lvl_t      ld_st_priv_lvl_csr; // Privilege level at which load and stores should happen
+    logic                  sum_csr;
+    logic                  mxr_csr;
+    logic[riscv_pkg::PPNW-1:0] satp_ppn_csr;
+    logic [16-1:0] asid_csr;
+    // Virtualization Support
+    logic                  tvm_csr; // trap virtual memory
+    logic                  tw_csr; // timeout wait
+    logic                  tsr_csr; // trap sret
+    // Caches
+    logic                  icache_en_csr; // L1 ICache Enable
+    logic                  dcache_en_csr; // L1 DCache Enable
+    // Performance Counter
+    logic  [4:0]           perf_addr_csr; // read/write address to performance counter module (up to 29 aux counters possible in riscv encoding.h)
+    logic[riscv_pkg::XLEN-1:0] perf_data_csr; // write data to performance counter module
+    logic                  perf_we_csr;
+    // PMPs
+    riscv_pkg::pmpcfg_t [15:0] pmpcfg_csr; // PMP configuration containing pmpcfg for max 16 PMPs
+    logic [15:0][riscv_pkg::PLEN-3:0] pmpaddr_csr; // PMP addresses
+   
+   
+   
+   csr_regfile #(
+       .AsidWidth       ( riscv_pkg::ASIDW ),
+       .NrCommitPorts   ( 2  ),
+       .NrPMPEntries    ( 8  )
+   ) csr_regfile_u (
+       .clk_i           ( clk_i             ),
+       .rst_ni          ( rst_ni            ),
+       .time_irq_i      ( '0                ), 
+       .flush_o         ( flush_csr           ), // TODO
+       .halt_csr_o      ( halt_csr        ), // TODO, wfi
+       .commit_ack_i    ( commit_valid_csr    ),
+       .boot_addr_i     ( boot_addr_i       ),
+       .hart_id_i       ( hart_id_i         ),
+       .ex_i            ( csr_data.ex       ), 
+       .csr_op_i        ( csr_data.operator ),
+       .csr_addr_i      ( csr_data.operand_b[11:0]),
+       .csr_wdata_i     ( csr_data.operand_a),
+       .csr_rdata_o     ( csr_result        ),
+       .pc_i            ( csr_data.pc       ),
+       .csr_exception_o ( csr_exception_csr   ),
+       .epc_o           ( epc_csr             ),
+       .eret_o          ( eret_csr            ),
+       .trap_vector_base_o(trap_vector_base_csr),
+       .priv_lvl_o      ( priv_lvl_csr        ),
+       .irq_ctrl_o      ( irq_ctrl_csr        ),
+       .en_translation_o( en_translation_csr  ),
+       .en_ld_st_translation_o(en_ld_st_translation_csr),
+       .ld_st_priv_lvl_o( ld_st_priv_lvl_csr  ),
+       .sum_o           ( sum_csr             ),
+       .mxr_o           ( mxr_csr             ),
+       .satp_ppn_o      ( satp_ppn_csr        ),
+       .asid_o          ( asid_csr            ),
+       .irq_i           ( '0                ), 
+       .ipi_i           ( '0                ),
+       .tvm_o           ( tvm_csr             ),
+       .tw_o            ( tw_csr              ),
+       .tsr_o           ( tsr_csr             ),
+       .icache_en_o     ( icache_en_csr       ),
+       .dcache_en_o     ( dcache_en_csr       ),
+       .perf_addr_o     ( perf_addr_csr       ),
+       .perf_data_o     ( perf_data_csr       ),
+       .perf_data_i     ( '0                ), // TODO, performance counter input
+       .perf_we_o       ( perf_we_csr         ),
+       .pmpcfg_o        ( pmpcfg_csr          ),
+       .pmpaddr_o       ( pmpaddr_csr         )
+   );
+    
+    // CSR flush
+    assign csr_flush      = eret_csr || (csr_data.fu_valid.csr_valid && csr_data.ex.valid); // exception or csr flush when some csrs are writed
+    assign csr_flush_pc   = eret_csr ? epc_csr : trap_vector_base_csr;
+
+    always @(*) begin
+        if(csr_flush) begin
+            $display("exception, tvec = %x", csr_flush_pc);
+        end
+    end
     // ----------
     // Control
     // ----------

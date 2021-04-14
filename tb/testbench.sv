@@ -50,7 +50,7 @@ logic rstn;
 initial begin
     // $dumpfile("rrv64.vcd");
     // $dumpvars(0, top_u);
-    // $vcdpluson();
+    $vcdpluson();
 end
 
 initial begin
