@@ -11,7 +11,10 @@ module id_stage import apd_pkg::*; #(
     // to ISSUE
     output inst_id2is_t         issue_entry_id2issue_o,
     output logic                id2is_valid_o, // enable when it is a data that want to push into the fifo
-    input  logic                issue_entry_id2issue_ready_i
+    input  logic                issue_entry_id2issue_ready_i,
+
+    // from CSR
+    input   riscv_pkg::priv_lvl_t priv_lvl_i
 );
     logic [apd_pkg::ISSUE_NUM-1:0][31:0]    inst_c2i; // instruction compressed inst to I inst
     logic [apd_pkg::ISSUE_NUM-1:0]          is_illegal_c2i;
@@ -47,7 +50,7 @@ module id_stage import apd_pkg::*; #(
                 .ex_i               ( '0                                        ), // TODO
                 .irq_i              ( '0                                        ), // TODO
                 .irq_ctrl_i         ( '0                                        ), // CSR TODO
-                .priv_lvl_i         ( riscv_pkg::PRIV_LVL_U                     ), // TODO
+                .priv_lvl_i         ( priv_lvl_i                                ), 
                 .debug_mode_i       ( '0                                        ), // TODO
                 .tvm_i              ( '0                                        ), // trap vm TODO
                 .tw_i               ( '0                                        ), // WFI TODO

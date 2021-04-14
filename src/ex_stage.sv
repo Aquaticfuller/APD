@@ -18,6 +18,8 @@ import apd_pkg::*;
     input  logic                ma_ready_i,
     // to CSR
     output fu_data_t            csr_data_o,
+    input  riscv_pkg::xlen_t    csr_result_i,   // data from csr to write in gpr
+    input  exception_t          csr_exception_i,
 
     // to ISSUE for write back
     output ex2wb_t              ex2wb_o,
@@ -107,7 +109,7 @@ import apd_pkg::*;
                 end
             CSR: begin
                ex2wb_o.wb_data  = csr_result;
-               need_wb = 1'b1;
+               need_wb = !csr_exception_i.valid;
             end
             default:;
         endcase
@@ -232,6 +234,7 @@ import apd_pkg::*;
     fu_data_t csr_data;
     assign csr_data     = is_entry_i.fu_valid.csr_valid && is_entry_valid_i ? is_entry_i  : '0;
     assign csr_data_o   = csr_data;
+    assign csr_result   = csr_result_i;
 //    logic [63:0] mcycle;
 //    always_ff @(posedge clk_i or negedge rst_ni) begin
 //       if(!rst_ni) begin

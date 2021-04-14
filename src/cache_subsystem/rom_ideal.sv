@@ -93,7 +93,7 @@ import apd_pkg::*;
     int i;
     
     logic a1, a2;
-    logic exit_verilator;
+    logic [31:0] exit_verilator;
 
     assign a1 = (lsu2dc_i.vaddr == TOHOST_ADDR);
     assign a2 = ((|lsu2dc_i.data[31:0]) == 1'b1);
@@ -124,7 +124,7 @@ import apd_pkg::*;
 `endif
 
     always @(posedge clk_i) begin
-        exit_verilator = 0;
+        exit_verilator = '0;
         if (a1 && a2) begin 
             // $display("wb_pc: %h", top_u.dut.is_stage_u.issue_u.wb_pc);
             // $display("mcycle: %h", top_u.dut.ex_stage_u.mcycle);
@@ -144,9 +144,9 @@ import apd_pkg::*;
 
 `ifdef VERILATOR
   `ifdef U_TEST
-                 exit_verilator = 1;
+                 exit_verilator = lsu2dc_i.data[31:0];
   `else
-                 exit_verilator = 1;
+                 exit_verilator = lsu2dc_i.data[31:0];
                 //  $finish;
   `endif
 `else

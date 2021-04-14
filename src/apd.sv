@@ -29,7 +29,10 @@ import apd_pkg::*;
     apd_pkg::bp_resolve_t resolved_branch;
     logic               resolved_branch_valid;
     fu_data_t           csr_data;
+    riscv_pkg::xlen_t   csr_result;
     logic               csr_flush; // exception or csr flush when some csrs are writed
+    riscv_pkg::priv_lvl_t priv_lvl_csr; // Current privilege level the CPU is in
+    exception_t           csr_exception_csr; // attempts to access a CSR without appropriate privilege
     logic [riscv_pkg::VLEN-1:0] csr_flush_pc;
     logic [riscv_pkg::VLEN-1:0] flush_pc;
     dcache_req_dc2lsu_t dc2lsu;
@@ -90,7 +93,10 @@ import apd_pkg::*;
         // to IS TODO
         .issue_entry_id2issue_o ( id2is_fifo_in           ),
         .id2is_valid_o          ( id2is_valid             ),
-        .issue_entry_id2issue_ready_i(~(|id2is_fifo_full))
+        .issue_entry_id2issue_ready_i(~(|id2is_fifo_full) ),
+
+        // from CSR
+        .priv_lvl_i             ( priv_lvl_csr            )
     );
 
 
@@ -159,6 +165,9 @@ import apd_pkg::*;
         .ma_ready_i         ( '1                    ), //TODO
         // to CSR
         .csr_data_o         ( csr_data              ),
+        .csr_result_i       ( csr_result            ),   // data from csr to write in gpr
+        .csr_exception_i    ( csr_exception_csr     ),
+
         
         // to ISSUE for write back
         .ex2wb_o            ( ex2wb                 ),        
@@ -189,14 +198,12 @@ import apd_pkg::*;
     logic                  flush_csr;
     logic                  halt_csr; // halt requested
     
-    exception_t            csr_exception_csr; // attempts to access a CSR without appropriate privilege
     // level or to write  a read-only register also
     // raises illegal instruction exceptions.
     // Interrupts/Exceptions
     logic  [riscv_pkg::VLEN-1:0] epc_csr; // the exception PC to PC Gen; the correct CSR (mepc; sepc) is set accordingly
     logic                  eret_csr; // Return from exception; set the PC of epc_csr
     logic  [riscv_pkg::VLEN-1:0] trap_vector_base_csr; // base of exception vector; correct CSR is (mtvec; stvec)
-    riscv_pkg::priv_lvl_t      priv_lvl_csr; // Current privilege level the CPU is in
     // Decoder
     irq_ctrl_t             irq_ctrl_csr; // interrupt management to id stage
     // MMU

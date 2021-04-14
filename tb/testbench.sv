@@ -16,7 +16,7 @@ module testbench
 //    output logic             rd_en,
 //    output logic             wr_en,
     output logic [39-1:0]    debug_o_wb_pc,
-    output logic             exit_verilator
+    output logic [31:0]      exit_verilator
 `endif
 
 `ifdef SPIKE_DEBUG

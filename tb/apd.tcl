@@ -1,16 +1,16 @@
 # Begin_DVE_Session_Save_Info
 # DVE full session
-# Saved on Thu Apr 8 21:47:01 2021
+# Saved on Wed Apr 14 20:52:45 2021
 # Designs open: 1
 #   V1: vcdplus.vpd
 # Toplevel windows open: 2
 # 	TopLevel.1
 # 	TopLevel.2
-#   Source.1: testbench.top_u.dut.control_u
-#   Wave.1: 82 signals
+#   Source.1: testbench.top_u.dut.csr_regfile_u
+#   Wave.1: 85 signals
 #   Group count = 13
 #   Group global signal count = 3
-#   Group id signal count = 19
+#   Group id signal count = 15
 #   Group id2is_fifo signal count = 11
 #   Group is_pick signal count = 10
 #   Group is_issue signal count = 8
@@ -19,8 +19,8 @@
 #   Group ex_fu_div signal count = 9
 #   Group ex_fu_alu signal count = 3
 #   Group ex2wb signal count = 1
-#   Group csr signal count = 1
-#   Group control signal count = 2
+#   Group csr signal count = 6
+#   Group control signal count = 4
 #   Group regfile signal count = 5
 # End_DVE_Session_Save_Info
 
@@ -80,7 +80,7 @@ if {![gui_exist_window -window TopLevel.1]} {
 } else { 
     set TopLevel.1 TopLevel.1
 }
-gui_show_window -window ${TopLevel.1} -show_state maximized -rect {{0 37} {2559 1439}}
+gui_show_window -window ${TopLevel.1} -show_state maximized -rect {{2431 37} {4918 1412}}
 
 # ToolBar settings
 gui_set_toolbar_attributes -toolbar {TimeOperations} -dock_state top
@@ -121,28 +121,28 @@ gui_hide_toolbar -toolbar {Testbench}
 # End ToolBar settings
 
 # Docked window settings
-set HSPane.1 [gui_create_window -type HSPane -parent ${TopLevel.1} -dock_state left -dock_on_new_line true -dock_extent 301]
+set HSPane.1 [gui_create_window -type HSPane -parent ${TopLevel.1} -dock_state left -dock_on_new_line true -dock_extent 485]
 catch { set Hier.1 [gui_share_window -id ${HSPane.1} -type Hier] }
-gui_set_window_pref_key -window ${HSPane.1} -key dock_width -value_type integer -value 301
+gui_set_window_pref_key -window ${HSPane.1} -key dock_width -value_type integer -value 485
 gui_set_window_pref_key -window ${HSPane.1} -key dock_height -value_type integer -value -1
 gui_set_window_pref_key -window ${HSPane.1} -key dock_offset -value_type integer -value 0
-gui_update_layout -id ${HSPane.1} {{left 0} {top 0} {width 300} {height 1142} {dock_state left} {dock_on_new_line true} {child_hier_colhier 201} {child_hier_coltype 100} {child_hier_colpd 0} {child_hier_col1 0} {child_hier_col2 1} {child_hier_col3 -1}}
-set DLPane.1 [gui_create_window -type DLPane -parent ${TopLevel.1} -dock_state left -dock_on_new_line true -dock_extent 409]
+gui_update_layout -id ${HSPane.1} {{left 0} {top 0} {width 484} {height 1116} {dock_state left} {dock_on_new_line true} {child_hier_colhier 375} {child_hier_coltype 100} {child_hier_colpd 0} {child_hier_col1 0} {child_hier_col2 1} {child_hier_col3 -1}}
+set DLPane.1 [gui_create_window -type DLPane -parent ${TopLevel.1} -dock_state left -dock_on_new_line true -dock_extent 408]
 catch { set Data.1 [gui_share_window -id ${DLPane.1} -type Data] }
-gui_set_window_pref_key -window ${DLPane.1} -key dock_width -value_type integer -value 409
+gui_set_window_pref_key -window ${DLPane.1} -key dock_width -value_type integer -value 408
 gui_set_window_pref_key -window ${DLPane.1} -key dock_height -value_type integer -value 1143
 gui_set_window_pref_key -window ${DLPane.1} -key dock_offset -value_type integer -value 0
-gui_update_layout -id ${DLPane.1} {{left 0} {top 0} {width 408} {height 1142} {dock_state left} {dock_on_new_line true} {child_data_colvariable 214} {child_data_colvalue 59} {child_data_coltype 129} {child_data_col1 0} {child_data_col2 1} {child_data_col3 2}}
-set Console.1 [gui_create_window -type Console -parent ${TopLevel.1} -dock_state bottom -dock_on_new_line true -dock_extent 177]
+gui_update_layout -id ${DLPane.1} {{left 0} {top 0} {width 407} {height 1116} {dock_state left} {dock_on_new_line true} {child_data_colvariable 214} {child_data_colvalue 59} {child_data_coltype 129} {child_data_col1 0} {child_data_col2 1} {child_data_col3 2}}
+set Console.1 [gui_create_window -type Console -parent ${TopLevel.1} -dock_state bottom -dock_on_new_line true -dock_extent 179]
 gui_set_window_pref_key -window ${Console.1} -key dock_width -value_type integer -value -1
-gui_set_window_pref_key -window ${Console.1} -key dock_height -value_type integer -value 177
+gui_set_window_pref_key -window ${Console.1} -key dock_height -value_type integer -value 179
 gui_set_window_pref_key -window ${Console.1} -key dock_offset -value_type integer -value 0
-gui_update_layout -id ${Console.1} {{left 0} {top 0} {width 295} {height 179} {dock_state bottom} {dock_on_new_line true}}
-set DriverLoad.1 [gui_create_window -type DriverLoad -parent ${TopLevel.1} -dock_state bottom -dock_on_new_line false -dock_extent 180]
+gui_update_layout -id ${Console.1} {{left 0} {top 0} {width 295} {height 178} {dock_state bottom} {dock_on_new_line true}}
+set DriverLoad.1 [gui_create_window -type DriverLoad -parent ${TopLevel.1} -dock_state bottom -dock_on_new_line false -dock_extent 179]
 gui_set_window_pref_key -window ${DriverLoad.1} -key dock_width -value_type integer -value 150
-gui_set_window_pref_key -window ${DriverLoad.1} -key dock_height -value_type integer -value 180
+gui_set_window_pref_key -window ${DriverLoad.1} -key dock_height -value_type integer -value 179
 gui_set_window_pref_key -window ${DriverLoad.1} -key dock_offset -value_type integer -value 0
-gui_update_layout -id ${DriverLoad.1} {{left 0} {top 0} {width 2263} {height 179} {dock_state bottom} {dock_on_new_line false}}
+gui_update_layout -id ${DriverLoad.1} {{left 0} {top 0} {width 2191} {height 178} {dock_state bottom} {dock_on_new_line false}}
 #### Start - Readjusting docked view's offset / size
 set dockAreaList { top left right bottom }
 foreach dockArea $dockAreaList {
@@ -179,7 +179,7 @@ if {![gui_exist_window -window TopLevel.2]} {
 } else { 
     set TopLevel.2 TopLevel.2
 }
-gui_show_window -window ${TopLevel.2} -show_state maximized -rect {{3193 109} {5680 1484}}
+gui_show_window -window ${TopLevel.2} -show_state maximized -rect {{0 37} {2559 1439}}
 
 # ToolBar settings
 gui_set_toolbar_attributes -toolbar {TimeOperations} -dock_state top
@@ -227,7 +227,7 @@ gui_sync_global -id ${TopLevel.2} -option true
 # MDI window settings
 set Wave.1 [gui_create_window -type {Wave}  -parent ${TopLevel.2}]
 gui_show_window -window ${Wave.1} -show_state maximized
-gui_update_layout -id ${Wave.1} {{show_state maximized} {dock_state undocked} {dock_on_new_line false} {child_wave_left 649} {child_wave_right 1833} {child_wave_colname 304} {child_wave_colvalue 341} {child_wave_col1 0} {child_wave_col2 1}}
+gui_update_layout -id ${Wave.1} {{show_state maximized} {dock_state undocked} {dock_on_new_line false} {child_wave_left 668} {child_wave_right 1886} {child_wave_colname 295} {child_wave_colvalue 369} {child_wave_col1 0} {child_wave_col2 1}}
 
 # End MDI window settings
 
@@ -266,90 +266,94 @@ gui_set_time_units 1ps
 # Global: Signal Compare
 
 # Global: Signal Groups
+gui_load_child_values {testbench.top_u.dut.control_u}
+gui_load_child_values {testbench.top_u.dut.ex_stage_u}
 gui_load_child_values {testbench}
 gui_load_child_values {testbench.top_u.dut.is_stage_u.issue_u.regfile_u}
-gui_load_child_values {testbench.top_u.dut.id_stage_u}
 gui_load_child_values {testbench.top_u.dut.is_stage_u.pick_u}
+gui_load_child_values {testbench.top_u.dut.ex_stage_u.mult_u.i_div}
 gui_load_child_values {testbench.top_u.dut.genblk1[0].fifo_u}
 
 
-set _session_group_184 global
-gui_sg_create "$_session_group_184"
-set global "$_session_group_184"
+set _session_group_213 global
+gui_sg_create "$_session_group_213"
+set global "$_session_group_213"
 
-gui_sg_addsignal -group "$_session_group_184" { testbench.clk testbench.rstn testbench.top_u.dut.is_stage_u.pick_u.flush_i }
+gui_sg_addsignal -group "$_session_group_213" { testbench.clk testbench.rstn testbench.top_u.dut.is_stage_u.pick_u.flush_i }
 
-set _session_group_185 id
-gui_sg_create "$_session_group_185"
-set id "$_session_group_185"
+set _session_group_214 id
+gui_sg_create "$_session_group_214"
+set id "$_session_group_214"
 
-gui_sg_addsignal -group "$_session_group_185" { testbench.top_u.dut.id_stage_u.update_en testbench.top_u.dut.id_stage_u.push_done_q testbench.top_u.dut.id_stage_u.inst_entry_f2d_i {testbench.top_u.dut.id_stage_u.inst_entry_f2d_i.issue_inst[0].addr} {testbench.top_u.dut.id_stage_u.inst_entry_f2d_i.issue_inst[1].addr} {testbench.top_u.dut.id_stage_u.inst_entry_f2d_i.issue_inst[0].valid} {testbench.top_u.dut.id_stage_u.inst_entry_f2d_i.issue_inst[1].valid} testbench.top_u.dut.id_stage_u.issue_entry_q {testbench.top_u.dut.id_stage_u.issue_entry_q.issue_inst[0].valid} {testbench.top_u.dut.id_stage_u.issue_entry_q.issue_inst[0].sbe.pc} {testbench.top_u.dut.id_stage_u.issue_entry_q.issue_inst[1].valid} {testbench.top_u.dut.id_stage_u.issue_entry_q.issue_inst[1].sbe.pc} testbench.top_u.dut.id_stage_u.id2is_valid_o testbench.top_u.dut.id_stage_u.issue_entry_id2issue_o {testbench.top_u.dut.id_stage_u.issue_entry_id2issue_o.issue_inst[0].valid} {testbench.top_u.dut.id_stage_u.issue_entry_id2issue_o.issue_inst[0].sbe.pc} {testbench.top_u.dut.id_stage_u.issue_entry_id2issue_o.issue_inst[1].valid} {testbench.top_u.dut.id_stage_u.issue_entry_id2issue_o.issue_inst[1].sbe.pc} testbench.top_u.dut.id_stage_u.issue_entry_id2issue_ready_i }
+gui_sg_addsignal -group "$_session_group_214" { {testbench.top_u.dut.id_stage_u.genblk2[0].decoder_u.ex_i} riscv_pkg.OpcodeSystem {testbench.top_u.dut.id_stage_u.genblk2[0].decoder_u.instr.rtype.opcode} {testbench.top_u.dut.id_stage_u.genblk2[0].decoder_u.instr} {testbench.top_u.dut.id_stage_u.genblk2[0].decoder_u.instr.itype.funct3} {testbench.top_u.dut.id_stage_u.genblk2[0].decoder_u.instr.itype.imm} {testbench.top_u.dut.id_stage_u.genblk2[0].decoder_u.instruction_o.fu} {testbench.top_u.dut.id_stage_u.genblk2[0].decoder_u.ebreak} {testbench.top_u.dut.id_stage_u.genblk2[0].decoder_u.instr} {testbench.top_u.dut.id_stage_u.genblk2[0].decoder_u.instruction_o.op} {testbench.top_u.dut.id_stage_u.genblk2[0].decoder_u.instruction_o.fu} {testbench.top_u.dut.id_stage_u.genblk2[0].decoder_u.illegal_instr} {testbench.top_u.dut.id_stage_u.genblk2[0].decoder_u.instr.itype.rs1} {testbench.top_u.dut.id_stage_u.genblk2[0].decoder_u.instr.itype.rd} {testbench.top_u.dut.id_stage_u.genblk2[0].decoder_u.priv_lvl_i} }
+gui_set_radix -radix {decimal} -signals {V1:riscv_pkg.OpcodeSystem}
+gui_set_radix -radix {unsigned} -signals {V1:riscv_pkg.OpcodeSystem}
 
-set _session_group_186 id2is_fifo
-gui_sg_create "$_session_group_186"
-set id2is_fifo "$_session_group_186"
+set _session_group_215 id2is_fifo
+gui_sg_create "$_session_group_215"
+set id2is_fifo "$_session_group_215"
 
-gui_sg_addsignal -group "$_session_group_186" { {testbench.top_u.dut.genblk1[0].fifo_u.pop_i} {testbench.top_u.dut.genblk1[0].fifo_u.push_i} {testbench.top_u.dut.genblk1[0].fifo_u.read_pointer_q} {testbench.top_u.dut.genblk1[0].fifo_u.write_pointer_q} {testbench.top_u.dut.genblk1[0].fifo_u.data_o.sbe.pc} {testbench.top_u.dut.genblk1[0].fifo_u.mem_q} {testbench.top_u.dut.genblk1[0].fifo_u.mem_q[0].sbe.pc} {testbench.top_u.dut.genblk1[0].fifo_u.mem_q[1].sbe.pc} {testbench.top_u.dut.genblk1[0].fifo_u.mem_q[2].sbe.pc} {testbench.top_u.dut.genblk1[0].fifo_u.mem_q[3].sbe.pc} {testbench.top_u.dut.genblk1[0].fifo_u.data_o} }
+gui_sg_addsignal -group "$_session_group_215" { {testbench.top_u.dut.genblk1[0].fifo_u.pop_i} {testbench.top_u.dut.genblk1[0].fifo_u.push_i} {testbench.top_u.dut.genblk1[0].fifo_u.read_pointer_q} {testbench.top_u.dut.genblk1[0].fifo_u.write_pointer_q} {testbench.top_u.dut.genblk1[0].fifo_u.data_o.sbe.pc} {testbench.top_u.dut.genblk1[0].fifo_u.mem_q} {testbench.top_u.dut.genblk1[0].fifo_u.mem_q[0].sbe.pc} {testbench.top_u.dut.genblk1[0].fifo_u.mem_q[1].sbe.pc} {testbench.top_u.dut.genblk1[0].fifo_u.mem_q[2].sbe.pc} {testbench.top_u.dut.genblk1[0].fifo_u.mem_q[3].sbe.pc} {testbench.top_u.dut.genblk1[0].fifo_u.data_o} }
 
-set _session_group_187 is_pick
-gui_sg_create "$_session_group_187"
-set is_pick "$_session_group_187"
+set _session_group_216 is_pick
+gui_sg_create "$_session_group_216"
+set is_pick "$_session_group_216"
 
-gui_sg_addsignal -group "$_session_group_187" { testbench.top_u.dut.is_stage_u.pick_u.pick_entry_o.sbe.pc testbench.top_u.dut.is_stage_u.pick_u.pick_entry_o testbench.top_u.dut.is_stage_u.pick_u.pick_entry_valid_o testbench.top_u.dut.is_stage_u.pick_u.is_ready_i testbench.top_u.dut.is_stage_u.pick_u.fifo_empty_i testbench.top_u.dut.is_stage_u.pick_u.inst_entry_id2is_i {testbench.top_u.dut.is_stage_u.pick_u.inst_entry_id2is_i.issue_inst[0].sbe.pc} {testbench.top_u.dut.is_stage_u.pick_u.inst_entry_id2is_i.issue_inst[1].sbe.pc} testbench.top_u.dut.is_stage_u.pick_u.id2is_ptr_q testbench.top_u.dut.is_stage_u.pick_u.pick_ready_o }
+gui_sg_addsignal -group "$_session_group_216" { testbench.top_u.dut.is_stage_u.pick_u.pick_entry_o.sbe.pc testbench.top_u.dut.is_stage_u.pick_u.pick_entry_o testbench.top_u.dut.is_stage_u.pick_u.pick_entry_valid_o testbench.top_u.dut.is_stage_u.pick_u.is_ready_i testbench.top_u.dut.is_stage_u.pick_u.fifo_empty_i testbench.top_u.dut.is_stage_u.pick_u.inst_entry_id2is_i {testbench.top_u.dut.is_stage_u.pick_u.inst_entry_id2is_i.issue_inst[0].sbe.pc} {testbench.top_u.dut.is_stage_u.pick_u.inst_entry_id2is_i.issue_inst[1].sbe.pc} testbench.top_u.dut.is_stage_u.pick_u.id2is_ptr_q testbench.top_u.dut.is_stage_u.pick_u.pick_ready_o }
 
-set _session_group_188 is_issue
-gui_sg_create "$_session_group_188"
-set is_issue "$_session_group_188"
+set _session_group_217 is_issue
+gui_sg_create "$_session_group_217"
+set is_issue "$_session_group_217"
 
-gui_sg_addsignal -group "$_session_group_188" { testbench.top_u.dut.is_stage_u.issue_u.is2ex_o testbench.top_u.dut.is_stage_u.issue_u.is2ex_valid_o testbench.top_u.dut.is_stage_u.issue_u.ex_ready_i testbench.top_u.dut.is_stage_u.issue_u.commit_valid_i testbench.top_u.dut.is_stage_u.issue_u.the_inst_at_ex.fu testbench.top_u.dut.is_stage_u.issue_u.issue_valid_d testbench.top_u.dut.is_stage_u.issue_u.rs1_pending_en testbench.top_u.dut.is_stage_u.issue_u.rs2_pending_en }
+gui_sg_addsignal -group "$_session_group_217" { testbench.top_u.dut.is_stage_u.issue_u.is2ex_o testbench.top_u.dut.is_stage_u.issue_u.is2ex_valid_o testbench.top_u.dut.is_stage_u.issue_u.ex_ready_i testbench.top_u.dut.is_stage_u.issue_u.commit_valid_i testbench.top_u.dut.is_stage_u.issue_u.the_inst_at_ex.fu testbench.top_u.dut.is_stage_u.issue_u.issue_valid_d testbench.top_u.dut.is_stage_u.issue_u.rs1_pending_en testbench.top_u.dut.is_stage_u.issue_u.rs2_pending_en }
 
-set _session_group_189 ex_from_is
-gui_sg_create "$_session_group_189"
-set ex_from_is "$_session_group_189"
+set _session_group_218 ex_from_is
+gui_sg_create "$_session_group_218"
+set ex_from_is "$_session_group_218"
 
-gui_sg_addsignal -group "$_session_group_189" { testbench.top_u.dut.ex_stage_u.is_entry_i.pc testbench.top_u.dut.ex_stage_u.is_entry_i testbench.top_u.dut.ex_stage_u.is_entry_valid_i }
+gui_sg_addsignal -group "$_session_group_218" { testbench.top_u.dut.ex_stage_u.is_entry_i.pc testbench.top_u.dut.ex_stage_u.is_entry_i testbench.top_u.dut.ex_stage_u.is_entry_valid_i }
 
-set _session_group_190 ex_fu_mul
-gui_sg_create "$_session_group_190"
-set ex_fu_mul "$_session_group_190"
+set _session_group_219 ex_fu_mul
+gui_sg_create "$_session_group_219"
+set ex_fu_mul "$_session_group_219"
 
-gui_sg_addsignal -group "$_session_group_190" { testbench.top_u.dut.ex_stage_u.mult_valid testbench.top_u.dut.ex_stage_u.mult_ready testbench.top_u.dut.ex_stage_u.commit_valid_o testbench.top_u.dut.ex_stage_u.mult_result testbench.top_u.dut.ex_stage_u.mult_data testbench.top_u.dut.ex_stage_u.ex_entry_q testbench.top_u.dut.ex_stage_u.ex_entry_q.pc }
+gui_sg_addsignal -group "$_session_group_219" { testbench.top_u.dut.ex_stage_u.mult_valid testbench.top_u.dut.ex_stage_u.mult_ready testbench.top_u.dut.ex_stage_u.commit_valid_o testbench.top_u.dut.ex_stage_u.mult_result testbench.top_u.dut.ex_stage_u.mult_data testbench.top_u.dut.ex_stage_u.ex_entry_q testbench.top_u.dut.ex_stage_u.ex_entry_q.pc }
 
-set _session_group_191 ex_fu_div
-gui_sg_create "$_session_group_191"
-set ex_fu_div "$_session_group_191"
+set _session_group_220 ex_fu_div
+gui_sg_create "$_session_group_220"
+set ex_fu_div "$_session_group_220"
 
-gui_sg_addsignal -group "$_session_group_191" { testbench.top_u.dut.ex_stage_u.mult_u.i_div.op_a_i testbench.top_u.dut.ex_stage_u.mult_u.i_div.op_b_i testbench.top_u.dut.ex_stage_u.mult_u.i_div.in_vld_i testbench.top_u.dut.ex_stage_u.mult_u.i_div.in_rdy_o testbench.top_u.dut.ex_stage_u.mult_u.i_div.flush_i testbench.top_u.dut.ex_stage_u.mult_u.i_div.out_vld_o testbench.top_u.dut.ex_stage_u.mult_u.i_div.out_rdy_i testbench.top_u.dut.ex_stage_u.mult_u.i_div.res_o testbench.top_u.dut.ex_stage_u.mult_u.i_div.state_q }
+gui_sg_addsignal -group "$_session_group_220" { testbench.top_u.dut.ex_stage_u.mult_u.i_div.op_a_i testbench.top_u.dut.ex_stage_u.mult_u.i_div.op_b_i testbench.top_u.dut.ex_stage_u.mult_u.i_div.in_vld_i testbench.top_u.dut.ex_stage_u.mult_u.i_div.in_rdy_o testbench.top_u.dut.ex_stage_u.mult_u.i_div.flush_i testbench.top_u.dut.ex_stage_u.mult_u.i_div.out_vld_o testbench.top_u.dut.ex_stage_u.mult_u.i_div.out_rdy_i testbench.top_u.dut.ex_stage_u.mult_u.i_div.res_o testbench.top_u.dut.ex_stage_u.mult_u.i_div.state_q }
 
-set _session_group_192 ex_fu_alu
-gui_sg_create "$_session_group_192"
-set ex_fu_alu "$_session_group_192"
+set _session_group_221 ex_fu_alu
+gui_sg_create "$_session_group_221"
+set ex_fu_alu "$_session_group_221"
 
-gui_sg_addsignal -group "$_session_group_192" { testbench.top_u.dut.ex_stage_u.alu_data testbench.top_u.dut.ex_stage_u.alu_result testbench.top_u.dut.ex_stage_u.alu_branch_res }
+gui_sg_addsignal -group "$_session_group_221" { testbench.top_u.dut.ex_stage_u.alu_data testbench.top_u.dut.ex_stage_u.alu_result testbench.top_u.dut.ex_stage_u.alu_branch_res }
 
-set _session_group_193 ex2wb
-gui_sg_create "$_session_group_193"
-set ex2wb "$_session_group_193"
+set _session_group_222 ex2wb
+gui_sg_create "$_session_group_222"
+set ex2wb "$_session_group_222"
 
-gui_sg_addsignal -group "$_session_group_193" { testbench.top_u.dut.ex_stage_u.ex2wb_o }
+gui_sg_addsignal -group "$_session_group_222" { testbench.top_u.dut.ex_stage_u.ex2wb_o }
 
-set _session_group_194 csr
-gui_sg_create "$_session_group_194"
-set csr "$_session_group_194"
+set _session_group_223 csr
+gui_sg_create "$_session_group_223"
+set csr "$_session_group_223"
 
-gui_sg_addsignal -group "$_session_group_194" { testbench.top_u.dut.ex_stage_u.mcycle }
+gui_sg_addsignal -group "$_session_group_223" { testbench.top_u.dut.ex_stage_u.is_entry_i.ex testbench.top_u.dut.ex_stage_u.csr_data testbench.top_u.dut.csr_regfile_u.mstatus_q testbench.top_u.dut.csr_regfile_u.csr_rdata testbench.top_u.dut.csr_regfile_u.epc_o testbench.top_u.dut.csr_regfile_u.eret_o }
 
-set _session_group_195 control
-gui_sg_create "$_session_group_195"
-set control "$_session_group_195"
+set _session_group_224 control
+gui_sg_create "$_session_group_224"
+set control "$_session_group_224"
 
-gui_sg_addsignal -group "$_session_group_195" { testbench.top_u.dut.control_u.resolved_branch_valid_i testbench.top_u.dut.control_u.resolved_branch_i }
+gui_sg_addsignal -group "$_session_group_224" { testbench.top_u.dut.control_u.resolved_branch_valid_i testbench.top_u.dut.control_u.resolved_branch_i testbench.top_u.dut.control_u.flush_o testbench.top_u.dut.control_u.flush_pc_o }
 
-set _session_group_196 regfile
-gui_sg_create "$_session_group_196"
-set regfile "$_session_group_196"
+set _session_group_225 regfile
+gui_sg_create "$_session_group_225"
+set regfile "$_session_group_225"
 
-gui_sg_addsignal -group "$_session_group_196" { testbench.top_u.dut.is_stage_u.issue_u.regfile_u.mem testbench.top_u.dut.rom_ideal_u.lsu2dc_i.vaddr testbench.top_u.dut.rom_ideal_u.lsu2dc_i.data testbench.top_u.dut.rom_ideal_u.a1 testbench.top_u.dut.rom_ideal_u.a2 }
+gui_sg_addsignal -group "$_session_group_225" { testbench.top_u.dut.is_stage_u.issue_u.regfile_u.mem testbench.top_u.dut.rom_ideal_u.lsu2dc_i.vaddr testbench.top_u.dut.rom_ideal_u.lsu2dc_i.data testbench.top_u.dut.rom_ideal_u.a1 testbench.top_u.dut.rom_ideal_u.a2 }
 
 # Global: Highlighting
 
@@ -359,7 +363,7 @@ gui_change_stack_mode -mode list
 # Post database loading setting...
 
 # Restore C1 time
-gui_set_time -C1_only 6662665000
+gui_set_time -C1_only 1225000
 
 
 
@@ -387,23 +391,27 @@ gui_change_design -id ${Hier.1} -design V1
 catch {gui_list_expand -id ${Hier.1} testbench}
 catch {gui_list_expand -id ${Hier.1} testbench.top_u}
 catch {gui_list_expand -id ${Hier.1} testbench.top_u.dut}
-catch {gui_list_select -id ${Hier.1} {testbench.top_u.dut.control_u}}
+catch {gui_list_select -id ${Hier.1} {testbench.top_u.dut.csr_regfile_u}}
 gui_view_scroll -id ${Hier.1} -vertical -set 0
 gui_view_scroll -id ${Hier.1} -horizontal -set 0
 
 # Data 'Data.1'
 gui_list_set_filter -id ${Data.1} -list { {Buffer 1} {Input 1} {Others 1} {Linkage 1} {Output 1} {LowPower 1} {Parameter 1} {All 1} {Aggregate 1} {LibBaseMember 1} {Event 1} {Assertion 1} {Constant 1} {Interface 1} {BaseMembers 1} {Signal 1} {$unit 1} {Inout 1} {Variable 1} }
 gui_list_set_filter -id ${Data.1} -text {*}
-gui_list_show_data -id ${Data.1} {testbench.top_u.dut.control_u}
+gui_list_show_data -id ${Data.1} {testbench.top_u.dut.csr_regfile_u}
 gui_view_scroll -id ${Data.1} -vertical -set 0
 gui_view_scroll -id ${Data.1} -horizontal -set 0
 gui_view_scroll -id ${Hier.1} -vertical -set 0
 gui_view_scroll -id ${Hier.1} -horizontal -set 0
 
+# DriverLoad 'DriverLoad.1'
+gui_get_drivers -session -id ${DriverLoad.1} -signal testbench.top_u.dut.id_stage_u.id2is_valid_o -time 865000 -starttime 895000
+gui_get_drivers -session -id ${DriverLoad.1} -signal testbench.top_u.dut.id_stage_u.inst_entry_f2d_i -time 1135000 -starttime 1135000
+
 # Source 'Source.1'
 gui_src_value_annotate -id ${Source.1} -switch false
 gui_set_env TOGGLE::VALUEANNOTATE 0
-gui_open_source -id ${Source.1}  -replace -active testbench.top_u.dut.control_u ../src/control.sv
+gui_open_source -id ${Source.1}  -replace -active testbench.top_u.dut.csr_regfile_u ../src/csr_regfile.sv
 gui_view_scroll -id ${Source.1} -vertical -set 0
 gui_src_set_reusable -id ${Source.1}
 
@@ -416,7 +424,7 @@ gui_list_set_height -id Wave -height 25
 set origGroupCreationState [gui_list_create_group_when_add -wave]
 gui_list_create_group_when_add -wave -disable
 gui_marker_set_ref -id ${Wave.1}  C1
-gui_wv_zoom_timerange -id ${Wave.1} 6662607654 6662762364
+gui_wv_zoom_timerange -id ${Wave.1} 1170105 1329339
 gui_list_add_group -id ${Wave.1} -after {New Group} {global}
 gui_list_add_group -id ${Wave.1} -after {New Group} {id}
 gui_list_add_group -id ${Wave.1} -after {New Group} {id2is_fifo}
@@ -430,14 +438,29 @@ gui_list_add_group -id ${Wave.1} -after {New Group} {ex2wb}
 gui_list_add_group -id ${Wave.1} -after {New Group} {csr}
 gui_list_add_group -id ${Wave.1} -after {New Group} {control}
 gui_list_add_group -id ${Wave.1} -after {New Group} {regfile}
-gui_list_expand -id ${Wave.1} testbench.top_u.dut.id_stage_u.issue_entry_id2issue_o
+gui_list_expand -id ${Wave.1} {testbench.top_u.dut.id_stage_u.genblk2[0].decoder_u.ex_i}
+gui_list_expand -id ${Wave.1} riscv_pkg.OpcodeSystem
+gui_list_expand -id ${Wave.1} {testbench.top_u.dut.id_stage_u.genblk2[0].decoder_u.instr}
+gui_list_expand -id ${Wave.1} {testbench.top_u.dut.id_stage_u.genblk2[0].decoder_u.instr.rtype}
+gui_list_expand -id ${Wave.1} {testbench.top_u.dut.id_stage_u.genblk2[0].decoder_u.instr.itype}
+gui_list_expand -id ${Wave.1} testbench.top_u.dut.is_stage_u.pick_u.pick_entry_o
+gui_list_expand -id ${Wave.1} testbench.top_u.dut.is_stage_u.pick_u.pick_entry_o.sbe
 gui_list_expand -id ${Wave.1} testbench.top_u.dut.is_stage_u.issue_u.is2ex_o
+gui_list_expand -id ${Wave.1} testbench.top_u.dut.ex_stage_u.is_entry_i
+gui_list_expand -id ${Wave.1} testbench.top_u.dut.ex_stage_u.is_entry_i.ex
 gui_list_expand -id ${Wave.1} testbench.top_u.dut.ex_stage_u.ex_entry_q
 gui_list_expand -id ${Wave.1} testbench.top_u.dut.ex_stage_u.alu_data
 gui_list_expand -id ${Wave.1} testbench.top_u.dut.ex_stage_u.ex2wb_o
+gui_list_expand -id ${Wave.1} testbench.top_u.dut.ex_stage_u.csr_data
 gui_list_expand -id ${Wave.1} testbench.top_u.dut.control_u.resolved_branch_i
 gui_list_expand -id ${Wave.1} testbench.top_u.dut.is_stage_u.issue_u.regfile_u.mem
-gui_list_select -id ${Wave.1} {testbench.top_u.dut.is_stage_u.issue_u.is2ex_o.pc testbench.top_u.dut.is_stage_u.issue_u.is2ex_valid_o testbench.top_u.dut.is_stage_u.issue_u.ex_ready_i testbench.top_u.dut.ex_stage_u.mult_u.i_div.flush_i testbench.top_u.dut.control_u.resolved_branch_i }
+gui_list_select -id ${Wave.1} {testbench.top_u.dut.ex_stage_u.ex2wb_o.pc testbench.top_u.dut.ex_stage_u.csr_data.rd_en {testbench.top_u.dut.is_stage_u.issue_u.regfile_u.mem[5]} }
+gui_set_radix -radix enum_toggle -signal testbench.top_u.dut.is_stage_u.issue_u.is2ex_o.fu
+gui_set_radix -radix enum_toggle -signal testbench.top_u.dut.is_stage_u.issue_u.is2ex_o.operator
+gui_set_radix -radix enum_toggle -signal testbench.top_u.dut.ex_stage_u.is_entry_i.fu
+gui_set_radix -radix enum_toggle -signal testbench.top_u.dut.ex_stage_u.is_entry_i.operator
+gui_set_radix -radix enum_toggle -signal testbench.top_u.dut.ex_stage_u.ex_entry_q.fu
+gui_set_radix -radix enum_toggle -signal testbench.top_u.dut.ex_stage_u.ex_entry_q.operator
 gui_seek_criteria -id ${Wave.1} {Any Edge}
 
 
@@ -453,14 +476,11 @@ if { $groupExD } {
 }
 gui_list_set_filter -id ${Wave.1} -list { {Buffer 1} {Input 1} {Others 1} {Linkage 1} {Output 1} {Parameter 1} {All 1} {Aggregate 1} {LibBaseMember 1} {Event 1} {Assertion 1} {Constant 1} {Interface 1} {BaseMembers 1} {Signal 1} {$unit 1} {Inout 1} {Variable 1} }
 gui_list_set_filter -id ${Wave.1} -text {*}
-gui_list_set_insertion_bar  -id ${Wave.1} -group control  -item {testbench.top_u.dut.control_u.resolved_branch_i.cf_type[2:0]} -position below
+gui_list_set_insertion_bar  -id ${Wave.1} -group csr  -item testbench.top_u.dut.csr_regfile_u.eret_o -position below
 
-gui_marker_move -id ${Wave.1} {C1} 6662665000
-gui_view_scroll -id ${Wave.1} -vertical -set 971
+gui_marker_move -id ${Wave.1} {C1} 1225000
+gui_view_scroll -id ${Wave.1} -vertical -set 4294
 gui_show_grid -id ${Wave.1} -enable false
-
-# DriverLoad 'DriverLoad.1'
-gui_get_drivers -session -id ${DriverLoad.1} -signal testbench.top_u.dut.id_stage_u.id2is_valid_o -time 865000 -starttime 895000
 # Restore toplevel window zorder
 # The toplevel window could be closed if it has no view/pane
 if {[gui_exist_window -window ${TopLevel.1}]} {

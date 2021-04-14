@@ -44,10 +44,15 @@ vluint64_t main_time = 0;       // Current simulation time
 // allow modulus.  This is in units of the timeprecision
 // used in Verilog (or from --timescale-override)
 
-enum passfail { BLANK, PASSED, FAILED_TIMEOUT, FAILED_FUNC, NORMAL_EXIT};
+
+enum     passfail { BLANK, PASSED, FAILED_TIMEOUT, FAILED_FUNC, NORMAL_EXIT};
+typedef struct {
+    passfail test_result;
+    uint32_t exit_code;
+} judge_t;
 
 passfail judge_pass(unsigned long pc);
-passfail run(   
+judge_t run(   
                 Vtop *top, 
                 VerilatedVcdC** tfp, 
                 long local_time
@@ -57,7 +62,7 @@ passfail run(
                 std::vector<insn_t>  inst_record
 #endif
 );
-passfail loop_run(int loop, int argc, char** argv);
+judge_t loop_run(int loop, int argc, char** argv);
 
 #ifdef SPIKE_DEBUG  
 int spikeaaa(int argc, char** argv, int step_num,
@@ -77,25 +82,27 @@ int main(int argc, char** argv)
     int ret = 0;
     Verilated::commandArgs(argc, argv);   // Remember args
     int loop;// = 29;
-    passfail judge[TEST_NUM] = {BLANK};
+    judge_t judge[TEST_NUM];
     for(loop = 0; loop < TEST_NUM; loop++)
     {
+        judge[loop].test_result = BLANK;
+        judge[loop].exit_code   = 0;
 #ifdef U_TEST
         printf("%3d: ", loop);
 #endif
         judge[loop] = loop_run(loop, argc, argv); 
 
-        if(judge[loop] == NORMAL_EXIT)
+        if(judge[loop].test_result == NORMAL_EXIT)
         {
             printf("Normally exit, exiting...\n");
             // break;
         }
-        else if(judge[loop] == BLANK)
+        else if(judge[loop].test_result == BLANK)
         {
             printf("Unknown error, exiting...\n");
             // break;
         }
-        else if (judge[loop] == FAILED_FUNC)
+        else if (judge[loop].test_result == FAILED_FUNC)
         {
             printf("Functional error, exiting...\n");
             // break;
@@ -114,7 +121,7 @@ int main(int argc, char** argv)
     fprintf(fp, "\nPassed:\n");
     for(loop = 0; loop < TEST_NUM; loop++)
     {
-        if (judge[loop] == PASSED)
+        if (judge[loop].test_result == PASSED)
         {
             printf("%3d:  %s\n", loop, test_files[loop]);
             fprintf(fp, "%3d:  %s\n", loop, test_files[loop]);
@@ -126,10 +133,10 @@ int main(int argc, char** argv)
     fprintf(fp, "\nNormally exited, may have problem(s):\n");
     for(loop = 0; loop < TEST_NUM; loop++)
     {
-        if (judge[loop] == NORMAL_EXIT)
+        if (judge[loop].test_result == NORMAL_EXIT)
         {
-            printf("%3d:  %s\n", loop, test_files[loop]);
-            fprintf(fp, "%3d:  %s\n", loop, test_files[loop]);
+            printf("%3d:  %s, exit_code = 0x%x\n", loop, test_files[loop], judge[loop].exit_code);
+            fprintf(fp, "%3d:  %s, exit_code = 0x%x\n", loop, test_files[loop], judge[loop].exit_code);
             ret = 1;
         }
     }
@@ -138,7 +145,7 @@ int main(int argc, char** argv)
     fprintf(fp, "\nFailed Timeout:\n");
     for(loop = 0; loop < TEST_NUM; loop++)
     {
-        if (judge[loop] == FAILED_TIMEOUT)
+        if (judge[loop].test_result == FAILED_TIMEOUT)
         {
             printf("%3d:  %s\n", loop, test_files[loop]);
             fprintf(fp, "%3d:  %s\n", loop, test_files[loop]);
@@ -149,7 +156,7 @@ int main(int argc, char** argv)
     fprintf(fp, "\nfailed Functional:\n");
     for(loop = 0; loop < TEST_NUM; loop++)
     {
-        if (judge[loop] == FAILED_FUNC)
+        if (judge[loop].test_result == FAILED_FUNC)
         {
             printf("%3d:  %s\n", loop, test_files[loop]);
             fprintf(fp, "%3d:  %s\n", loop, test_files[loop]);
@@ -160,7 +167,7 @@ int main(int argc, char** argv)
     fprintf(fp, "\nFailed Others:\n");
     for(loop = 0; loop < TEST_NUM; loop++)
     {
-        if (judge[loop] == BLANK)
+        if (judge[loop].test_result == BLANK)
         {
             printf("%3d:  %s\n", loop, test_files[loop]);
             fprintf(fp, "%3d:  %s\n", loop, test_files[loop]);
@@ -172,7 +179,7 @@ int main(int argc, char** argv)
     return ret;
 }
 
-passfail run(   
+judge_t run(   
                 Vtop *top, 
                 VerilatedVcdC** tfp, 
                 long local_time
@@ -187,11 +194,14 @@ passfail run(
     int step_num = SPIKE_OFFSET;
 #endif
 
-    passfail judge = BLANK;
+    judge_t judge;
+    judge.test_result = BLANK;
+    judge.exit_code   = 0;
+
     top->rstn = 0;           // Set some inputs
     top->clk = 0;
 
-    while (!Verilated::gotFinish() && (judge == BLANK)) 
+    while (!Verilated::gotFinish() && (judge.test_result == BLANK)) 
     {
         if (local_time > 10) 
         {
@@ -200,25 +210,26 @@ passfail run(
 
         top->clk = !top->clk;  // Toggle clock
 #ifdef U_TEST
-        judge = judge_pass(top->debug_o_wb_pc);
-        if(judge == BLANK && top->exit_verilator) // normal exit
+        judge.test_result = judge_pass(top->debug_o_wb_pc);
+        if(judge.test_result == BLANK && (top->exit_verilator != 0)) // normal exit
         {
-            judge = NORMAL_EXIT;
+            judge.test_result = NORMAL_EXIT;
+            judge.exit_code   = top->exit_verilator;
         }
-        if(judge == BLANK) // continue
+        if(judge.test_result == BLANK) // continue
         {
         }
-        else if(judge == PASSED) //pass
+        else if(judge.test_result == PASSED) //pass
         {
             printf("Passed   ");
             break;
         }
-        else if(judge == FAILED_FUNC)// failed
+        else if(judge.test_result == FAILED_FUNC)// failed
         {
             printf("Failed, Functional error   ");
             break;
         }
-        else if(judge == NORMAL_EXIT) // normal exit, can be seen as pass
+        else if(judge.test_result == NORMAL_EXIT) // normal exit, can be seen as pass
         {
             printf("Normally exited   ");
             break;
@@ -226,7 +237,7 @@ passfail run(
         if(local_time > 10000)
         {
             printf("Failed, Timeout error   ");
-            judge = FAILED_TIMEOUT;
+            judge.test_result = FAILED_TIMEOUT;
             break;
         }
 #endif            
@@ -239,7 +250,7 @@ passfail run(
 #ifdef SPIKE_DEBUG
     if(cosim_compare(reg_record, inst_record, top, step_num) == 1)
     {
-        judge = FAILED_FUNC;
+        judge.test_result = FAILED_FUNC;
     }
 #endif
 
@@ -266,11 +277,13 @@ passfail judge_pass(unsigned long pc)
         return BLANK;
 }
 
-passfail loop_run(int loop, int argc, char** argv)
+judge_t loop_run(int loop, int argc, char** argv)
 {
     top = new Vtop;             // Create instance
     long local_time = 0;
-    passfail judge = BLANK;
+    judge_t judge;
+    judge.test_result = BLANK;
+    judge.exit_code   = 0;
 
 #ifdef SPIKE_DEBUG 
     std::vector<state_t> reg_record;
