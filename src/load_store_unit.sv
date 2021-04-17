@@ -47,7 +47,7 @@ import apd_pkg::*;
     
     assign lsu2dc_o.rw_req = rw_en_i & rst_ni;
     assign lsu2dc_o.valid  = rw_valid_i & rst_ni;
-    assign lsu2dc_o.vaddr  = { dm_addr_i[VADDRWIDTH-1:LOG2REGOFFSET], {LOG2REGOFFSET{1'b0}} } & {$bits(lsu2dc_o.vaddr){rst_ni}};
+    assign lsu2dc_o.vaddr  = { dm_addr_i[VADDRWIDTH-1:LOG2REGOFFSET], {LOG2REGOFFSET{1'b0}} } & {$bits(lsu2dc_o.vaddr){rst_ni}} & 39'hffffffff; // TODO, 0xffffffff to mask high 32 bit ffffffff...
     assign lsu2dc_o.data   = store_data & {$bits(lsu2dc_o.data){rst_ni}};
     assign lsu2dc_o.byte_mask = byte_enable & {$bits(lsu2dc_o.byte_mask){rst_ni}};
 

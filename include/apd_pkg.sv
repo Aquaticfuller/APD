@@ -43,11 +43,11 @@ package apd_pkg;
     localparam BACK_END_ISSUE_NUM = 1;
     
     localparam riscv_pkg::xlen_t APD_MARCHID = {{riscv_pkg::XLEN-32{1'b0}}, 32'd3};
-
+    localparam bit FP_PRESENT = 0;
     localparam riscv_pkg::xlen_t ISA_CODE = (0  <<  0)  // A - Atomic Instructions extension
                                      | (1   <<  2)  // C - Compressed extension
                                      | (0   <<  3)  // D - Double precsision floating-point extension
-                                     | (0   <<  5)  // F - Single precsision floating-point extension
+                                     | (FP_PRESENT  <<  5)  // F - Single precsision floating-point extension
                                      | (1   <<  8)  // I - RV32I/64I/128I base ISA
                                      | (1   << 12)  // M - Integer Multiply/Divide extension
                                      | (0   << 13)  // N - User level interrupts supported

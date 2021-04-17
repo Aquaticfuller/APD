@@ -14,7 +14,8 @@ module id_stage import apd_pkg::*; #(
     input  logic                issue_entry_id2issue_ready_i,
 
     // from CSR
-    input   riscv_pkg::priv_lvl_t priv_lvl_i
+    input   riscv_pkg::priv_lvl_t priv_lvl_i,
+    input   irq_ctrl_t            irq_ctrl_i
 );
     logic [apd_pkg::ISSUE_NUM-1:0][31:0]    inst_c2i; // instruction compressed inst to I inst
     logic [apd_pkg::ISSUE_NUM-1:0]          is_illegal_c2i;
@@ -49,7 +50,7 @@ module id_stage import apd_pkg::*; #(
                 .branch_predict_i   ( '0                                        ), // TODO
                 .ex_i               ( '0                                        ), // TODO
                 .irq_i              ( '0                                        ), // TODO
-                .irq_ctrl_i         ( '0                                        ), // CSR TODO
+                .irq_ctrl_i         ( irq_ctrl_i                                ), 
                 .priv_lvl_i         ( priv_lvl_i                                ), 
                 .debug_mode_i       ( '0                                        ), // TODO
                 .tvm_i              ( '0                                        ), // trap vm TODO

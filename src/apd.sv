@@ -34,6 +34,7 @@ import apd_pkg::*;
     riscv_pkg::priv_lvl_t priv_lvl_csr; // Current privilege level the CPU is in
     exception_t           csr_exception_csr; // attempts to access a CSR without appropriate privilege
     logic [riscv_pkg::VLEN-1:0] csr_flush_pc;
+    irq_ctrl_t             irq_ctrl_csr; // interrupt management to id stage
     logic [riscv_pkg::VLEN-1:0] flush_pc;
     dcache_req_dc2lsu_t dc2lsu;
     dcache_req_lsu2dc_t lsu2dc;
@@ -96,7 +97,8 @@ import apd_pkg::*;
         .issue_entry_id2issue_ready_i(~(|id2is_fifo_full) ),
 
         // from CSR
-        .priv_lvl_i             ( priv_lvl_csr            )
+        .priv_lvl_i             ( priv_lvl_csr            ),
+        .irq_ctrl_i             ( irq_ctrl_csr            )
     );
 
 
@@ -204,8 +206,7 @@ import apd_pkg::*;
     logic  [riscv_pkg::VLEN-1:0] epc_csr; // the exception PC to PC Gen; the correct CSR (mepc; sepc) is set accordingly
     logic                  eret_csr; // Return from exception; set the PC of epc_csr
     logic  [riscv_pkg::VLEN-1:0] trap_vector_base_csr; // base of exception vector; correct CSR is (mtvec; stvec)
-    // Decoder
-    irq_ctrl_t             irq_ctrl_csr; // interrupt management to id stage
+
     // MMU
     logic                  en_translation_csr; // enable VA translation
     logic                  en_ld_st_translation_csr; // enable VA translation for load and stores
@@ -255,7 +256,7 @@ import apd_pkg::*;
        .eret_o          ( eret_csr            ),
        .trap_vector_base_o(trap_vector_base_csr),
        .priv_lvl_o      ( priv_lvl_csr        ),
-       .irq_ctrl_o      ( irq_ctrl_csr        ),
+       .irq_ctrl_o      ( irq_ctrl_csr        ), // to ID stage
        .en_translation_o( en_translation_csr  ),
        .en_ld_st_translation_o(en_ld_st_translation_csr),
        .ld_st_priv_lvl_o( ld_st_priv_lvl_csr  ),

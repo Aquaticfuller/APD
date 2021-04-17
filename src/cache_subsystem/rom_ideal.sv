@@ -112,7 +112,7 @@ import apd_pkg::*;
     end
 
     always @(*) begin
-        if(top_u.dut.ex_stage_u.csr_regfile_u.cycle_q > 500000) begin
+        if(top_u.dut.csr_regfile_u.cycle_q > 500000) begin
             $fwrite(fdebug, "Timeout\n\n");
             $finish;
         end
@@ -139,7 +139,7 @@ import apd_pkg::*;
                  $display("pc = %x", top_u.dut.is_stage_u.issue_u.wb_pc);
 `else
                  $fwrite(fdebug, "%x\n", lsu2dc_i.data[63:0]);
-                 $fwrite(fdebug, "Latency = %d cycles\n\n", top_u.dut.ex_stage_u.csr_regfile_u.cycle_q);
+                 $fwrite(fdebug, "Latency = %d cycles\n\n", top_u.dut.csr_regfile_u.cycle_q);
 `endif
 
 `ifdef VERILATOR
@@ -147,7 +147,7 @@ import apd_pkg::*;
                  exit_verilator = lsu2dc_i.data[31:0];
   `else
                  exit_verilator = lsu2dc_i.data[31:0];
-                //  $finish;
+                 $finish;
   `endif
 `else
                  $finish;
