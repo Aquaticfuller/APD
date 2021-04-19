@@ -1,7 +1,8 @@
 // This ideal I$ is a temporary workaround
 
 module rom_ideal 
-import apd_pkg::*;
+  import riscv_pkg::*;
+  import apd_pkg::*;
 #(
     parameter ROM_LINE_WIDTH = ApdDefaultConfig.ICacheWidth,
     parameter ROM_ROW_NUM    = ApdDefaultConfig.ICacheLineNum
@@ -16,8 +17,8 @@ import apd_pkg::*;
   output icache_req_ic2f_t    ic2fr_o,
   
   // data reqs
-  input  dcache_req_lsu2dc_t     lsu2dc_i,
-  output dcache_req_dc2lsu_t     dc2lsu_o // its vaddr not used yet
+  input  dcache_req_cc2mem_t     cc2mem_i,
+  output dcache_req_mem2cc_t     mem2cc_o // its paddr not used yet
   
 );
 
@@ -38,8 +39,8 @@ import apd_pkg::*;
 //
 //    always_ff @(posedge clk_i or negedge rst_ni) begin
 //        for(int i = 0; i < 8; i++)
-//            if (lsu2dc_i.byte_mask[i] & lsu_write_en)
-//                rom_q[lsu2dc_i.vaddr >> apd_pkg::LOG_BYTE_PER_LINE][i*8 +: 8]  = lsu2dc_i.data[i*8 +: 8];
+//            if (cc2mem_i.byte_mask[i] & lsu_write_en)
+//                rom_q[cc2mem_i.paddr >> apd_pkg::LOG_BYTE_PER_LINE][i*8 +: 8]  = cc2mem_i.data[i*8 +: 8];
 //    end
 //    
     // -----------
@@ -55,14 +56,14 @@ import apd_pkg::*;
         end
     end
     
-    assign lsu_read_en    = lsu2dc_i.valid && !lsu2dc_i.rw_req;
-    assign lsu_write_en   = lsu2dc_i.valid && lsu2dc_i.rw_req;
+    assign lsu_read_en    = cc2mem_i.valid && !cc2mem_i.rw_req;
+    assign lsu_write_en   = cc2mem_i.valid && cc2mem_i.rw_req;
     assign fr_read_en     = fr2ic_i.req;
-    assign rom_read_index = lsu_read_en ? lsu2dc_i.vaddr : (fr_read_en ? fr2ic_i.vaddr : '0);
+    assign rom_read_index = lsu_read_en ? cc2mem_i.paddr : (fr_read_en ? fr2ic_i.vaddr : '0);
 //    always @(*) begin
 //        $display("rom_read_index = %h", rom_read_index);
 //        $display("lsu_read_en = %h", lsu_read_en);
-//        $display("lsu2dc_i.vaddr = %h; fr2ic_i.vaddr = %h", lsu2dc_i.vaddr, fr2ic_i.vaddr);
+//        $display("cc2mem_i.paddr = %h; fr2ic_i.vaddr = %h", cc2mem_i.paddr, fr2ic_i.vaddr);
 //    end
     
     always_comb begin : read_rom_comb
@@ -76,10 +77,10 @@ import apd_pkg::*;
     assign ic2fr_o.vaddr = {fr2ic_i.vaddr[riscv_pkg::VLEN-1:apd_pkg::LOG_BYTE_PER_LINE], {apd_pkg::LOG_BYTE_PER_LINE{1'b0}}}; 
     
     // dc2lsu
-    assign dc2lsu_o.data = rom_output;
-    assign dc2lsu_o.valid = rom_valid_q && lsu_read_en; // it is a valid load
-    assign dc2lsu_o.ready = rom_ready_q; // TODO
-    assign dc2lsu_o.vaddr = {lsu2dc_i.vaddr[riscv_pkg::VLEN-1:apd_pkg::LOG_BYTE_PER_LINE], {apd_pkg::LOG_BYTE_PER_LINE{1'b0}}}; 
+    assign mem2cc_o.data = rom_output;
+    assign mem2cc_o.valid = rom_valid_q && lsu_read_en; // it is a valid load
+    assign mem2cc_o.ready = rom_ready_q; // TODO
+    assign mem2cc_o.paddr = {cc2mem_i.paddr[riscv_pkg::VLEN-1:apd_pkg::LOG_BYTE_PER_LINE], {apd_pkg::LOG_BYTE_PER_LINE{1'b0}}}; 
     
     
     // -------
@@ -95,8 +96,8 @@ import apd_pkg::*;
     logic a1, a2;
     logic [31:0] exit_verilator;
 
-    assign a1 = (lsu2dc_i.vaddr == TOHOST_ADDR);
-    assign a2 = ((|lsu2dc_i.data[31:0]) == 1'b1);
+    assign a1 = (cc2mem_i.paddr == TOHOST_ADDR);
+    assign a2 = ((|cc2mem_i.data[31:0]) == 1'b1);
 
 `ifdef LAB_TEST
     int fdebug;
@@ -130,23 +131,23 @@ import apd_pkg::*;
             // $display("mcycle: %h", top_u.dut.ex_stage_u.mcycle);
             // $display("mcycle: %h", top_u.dut.ex_stage_u.csr_regfile_u.cycle_q);
             
-            struct_addr = lsu2dc_i.data[31:0];
+            struct_addr = cc2mem_i.data[31:0];
             
             // exit
-            if (lsu2dc_i.data[0:0] == 1'b1) begin
+            if (cc2mem_i.data[0:0] == 1'b1) begin
 `ifndef LAB_TEST
-                 $display("receive exit code: %x", lsu2dc_i.data[63:0]);
+                 $display("receive exit code: %x", cc2mem_i.data[63:0]);
                  $display("pc = %x", top_u.dut.is_stage_u.issue_u.wb_pc);
 `else
-                 $fwrite(fdebug, "%x\n", lsu2dc_i.data[63:0]);
+                 $fwrite(fdebug, "%x\n", cc2mem_i.data[63:0]);
                  $fwrite(fdebug, "Latency = %d cycles\n\n", top_u.dut.csr_regfile_u.cycle_q);
 `endif
 
 `ifdef VERILATOR
   `ifdef U_TEST
-                 exit_verilator = lsu2dc_i.data[31:0];
+                 exit_verilator = cc2mem_i.data[31:0];
   `else
-                 exit_verilator = lsu2dc_i.data[31:0];
+                 exit_verilator = cc2mem_i.data[31:0];
                  $finish;
   `endif
 `else
@@ -178,8 +179,8 @@ import apd_pkg::*;
             end
         end else begin
             for(int i = 0; i < 8; i++)
-                if (lsu2dc_i.byte_mask[i] & lsu_write_en)
-                    rom_q[lsu2dc_i.vaddr >> apd_pkg::LOG_BYTE_PER_LINE][i*8 +: 8]  = lsu2dc_i.data[i*8 +: 8];
+                if (cc2mem_i.byte_mask[i] & lsu_write_en)
+                    rom_q[cc2mem_i.paddr >> apd_pkg::LOG_BYTE_PER_LINE][i*8 +: 8]  = cc2mem_i.data[i*8 +: 8];
         end
     end
     

@@ -39,6 +39,9 @@ import apd_pkg::*;
     dcache_req_dc2lsu_t dc2lsu;
     dcache_req_lsu2dc_t lsu2dc;
 
+    dcache_req_cc2mem_t cc2mem;
+    dcache_req_mem2cc_t mem2cc;
+
     // ---------------------
     // Front End
     // ---------------------
@@ -77,8 +80,8 @@ import apd_pkg::*;
         .flush_i        ( '0          ),       // TODO
         .fr2ic_i        ( fr2ic          ),        // TODO
         .ic2fr_o        ( ic2fr          ),
-        .lsu2dc_i       ( lsu2dc         ), //TODO
-        .dc2lsu_o       ( dc2lsu         ) //TODO
+        .cc2mem_i       ( cc2mem         ), //TODO
+        .mem2cc_o       ( mem2cc         ) //TODO
     );
     
     // --------------------
@@ -153,6 +156,10 @@ import apd_pkg::*;
     // ---------------
     // EX stage
     // ---------------
+    dcache_req_i_t [1:0] lsu2dc_mid; // 0:ld, 1:st
+    dcache_req_dc2lsu_t  dc2lsu_mid; // 0:ld, 1:st
+    
+    
     ex_stage ex_stage_u (
         .clk_i              ( clk_i                 ),
         .rst_ni             ( rst_ni                ),
@@ -182,11 +189,56 @@ import apd_pkg::*;
         
         // to/from memory
         .lsu2dc_o           ( lsu2dc                ),
-        .dc2lsu_i           ( dc2lsu                ), // its vaddr not used yet
+        .dc2lsu_i           ( dc2lsu_mid            ), // its vaddr not used yet
         
         // for CSR
         .boot_addr_i        ( boot_addr_i           ),
         .hart_id_i          ( hart_id_i             )
+    );
+    
+    // ------------
+    // Data cache
+    // ------------
+    dcache_req_o_t   [1:0] dcache_req_ports;
+    logic                  dcache_ready;
+    logic                   dcache_flush_ack_o;     // send a single cycle acknowledge signal when the cache is flushed
+    logic                   dcache_miss_o;          // we missed on a ld/st
+    
+    genvar i;
+    generate
+      for(i = 0; i < 2; i++) begin
+        assign lsu2dc_mid[i] = '{
+          address:    lsu2dc.vaddr,
+          data_wdata: lsu2dc.data,
+          req_valid:  lsu2dc.valid,
+          data_we:    lsu2dc.rw_req,
+          data_be:    lsu2dc.byte_mask
+        };
+      end
+    endgenerate
+    
+    assign dc2lsu_mid = '{
+      ready:    dcache_ready,
+      valid:    dcache_req_ports[0].data_rvalid || dcache_req_ports[1].data_wgrant,
+      data:     dcache_req_ports[0].data_rdata,
+      vaddr:    dcache_req_ports[1].data_wgrant ? dcache_req_ports[1].vaddr : dcache_req_ports[0].vaddr
+    };
+    
+    cache_subsystem #(
+      .ADDR_SIZE  ( riscv_pkg::PLEN       ),
+      .LINE_BYTE  ( apd_pkg::BYTE_PER_LINE)
+    ) cache_subsystem_u (
+      .clk_i              ( clk_i               ),
+      .rst_ni             ( rst_ni              ),
+      .dcache_enable_i    ( '1                  ),  // TODO, from CSR
+      .dcache_flush_i     ( '0                  ),  // TODO, fence
+      .dcache_flush_ack_o,                          // TODO, fence
+      .dcache_miss_o,                               // TODO, performance counter
+      .dcache_req_ports_i ( lsu2dc_mid          ),
+      .dcache_req_ports_o ( dcache_req_ports    ),
+      .dcache_ready_o     ( dcache_ready        ),
+      .cc2mem_o           ( cc2mem              ),
+      .mem2cc_i           ( mem2cc              )
     );
     
     // -------------

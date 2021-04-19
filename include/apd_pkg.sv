@@ -89,7 +89,7 @@ package apd_pkg;
     localparam LOG_BYTE_PER_LINE    = $clog2(BYTE_PER_LINE);
 
     // -------------------
-    // I$ parameter
+    // D$ parameter
     // -------------------
     localparam DCACHE_LINE_WIDTH    = ApdDefaultConfig.DCacheWidth;
 
@@ -173,7 +173,27 @@ package apd_pkg;
         logic [DCACHE_LINE_WIDTH-1:0] data;                   
         logic [riscv_pkg::VLEN-1:0] vaddr;                  // virtual address out
     } dcache_req_dc2lsu_t;
+    
+    // ------------------
+    // Cache to memory
+    // ------------------
+    typedef logic [DCACHE_LINE_WIDTH-1:0]   cc_data_t;
+    typedef logic [BYTE_PER_LINE-1:0]       cc_byte_mask_t;
+    typedef struct packed {
+        logic                       rw_req;                 // 0 read, 1 write
+        logic                       valid;
+        logic [riscv_pkg::VLEN-1:0] paddr;
+        logic [riscv_pkg::XLEN-1:0] data;                   // data to store    
+        logic [riscv_pkg::XLEN/8-1:0] byte_mask;            // byte mask for data to store                
+    } dcache_req_cc2mem_t;
 
+    typedef struct packed {
+        logic                       ready;                  // dcache is ready
+        logic                       valid;                  // the loaded data is valid
+        logic [DCACHE_LINE_WIDTH-1:0] data;                   
+        logic [riscv_pkg::VLEN-1:0] paddr;                  // physical address out
+    } dcache_req_mem2cc_t;
+    
     // -------------------
     // Frontend to ID
     // -------------------
@@ -375,4 +395,23 @@ package apd_pkg;
       logic [riscv_pkg::VLEN-1:0] pc;
     } ex2wb_t;
     
+    // ----------------
+    // Cache subsystem
+    // ----------------
+    // D$ data requests
+    typedef struct packed {
+        logic [riscv_pkg::VLEN-1:0]    address; // TODO, change it to physically addressed
+        riscv_pkg::xlen_t              data_wdata;
+        logic                          req_valid;
+        logic                          data_we; // 0:read, 1:write
+        logic [7:0]                    data_be; // byte enable
+    } dcache_req_i_t;
+
+    typedef struct packed {
+        logic                          data_wgrant;
+        logic                          data_rvalid;
+        logic [63:0]                   data_rdata;
+        logic [riscv_pkg::VLEN-1:0]    vaddr; 
+    } dcache_req_o_t;
+
 endpackage // apd_pkg
