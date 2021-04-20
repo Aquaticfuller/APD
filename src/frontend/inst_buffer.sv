@@ -28,7 +28,7 @@ module inst_buffer import apd_pkg::*;
     output logic                    ib_ready_o  // ib is idle, if can change the fetch addr to start a new line fetch
 );
     localparam DEPTH_BIT_NUM  = $clog2(DEPTH);
-    localparam ENTRIES_TO_CHECK_FOR_RVC = apd_pkg::INSTR_PER_FETCH - 1;
+    localparam ENTRIES_TO_CHECK_FOR_RVC = 3; // it is associate with issue number
     
     //inst buffer pointers
     rd_ptr_t                rff_rd_ptr, rff_wr_ptr, rd_ptr_next;

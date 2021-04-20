@@ -204,7 +204,6 @@ import apd_pkg::*;
     logic                   dcache_flush_ack_o;     // send a single cycle acknowledge signal when the cache is flushed
     logic                   dcache_miss_o;          // we missed on a ld/st
     
-    genvar i;
     generate
       for(i = 0; i < 2; i++) begin
         assign lsu2dc_mid[i] = '{
@@ -337,7 +336,7 @@ import apd_pkg::*;
 
     always @(*) begin
         if(csr_flush) begin
-            $display("exception, tvec = %x", csr_flush_pc);
+            // $display("exception, tvec = %x", csr_flush_pc);
         end
     end
     // ----------

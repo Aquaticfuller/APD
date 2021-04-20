@@ -30,7 +30,7 @@ parameter BIT_PER_LINE = $clog2(ICACHE_LINE_WIDTH / 8);
     int        f;
     int        cnt = 0;
     bit [63:0] data;
-    bit        oneline;
+    bit [$clog2(BYTE_PER_LINE/4)-1:0] oneline_count;
     logic[31:0]    bdata;
     int        num_byte;
     string     kernel_f;
@@ -64,7 +64,7 @@ parameter BIT_PER_LINE = $clog2(ICACHE_LINE_WIDTH / 8);
         $display("TOP", $sformatf("Unable to open %s.hex for read", image_f));
       image_addr ='h80000000; 
       num_byte = $fread(bdata, f);
-      oneline = 0;
+      oneline_count = 0;
       while (num_byte > 0) begin
         // align byte endianess
         if (num_byte == 4) begin
@@ -91,19 +91,23 @@ parameter BIT_PER_LINE = $clog2(ICACHE_LINE_WIDTH / 8);
           data[15:8]  = 0;
           data[7:0]   = bdata[31:24];
         end
-        if(oneline == 0)
-            dut.rom_ideal_u.rom_q[image_addr >> BIT_PER_LINE][31:0]  = data[31:0];
-        else
-            dut.rom_ideal_u.rom_q[image_addr >> BIT_PER_LINE][63:32] = data[31:0];
-        //$display("Address: 0x%h, Data: 0x%h", image_addr, data);
+
+        dut.rom_ideal_u.rom_q[image_addr >> BIT_PER_LINE][oneline_count*32 +: 32]  = data[31:0];
+        if(oneline_count == 15)begin
+          $display("Address: 0x%h, Data: 0x%h", image_addr, dut.rom_ideal_u.rom_q[image_addr >> BIT_PER_LINE]);
+        end
+        
         image_addr += 4;
 
         num_byte = $fread(bdata, f);
-        oneline = ~oneline;
+        oneline_count = oneline_count + 1;
+
       end
+      $display("Address: 0x%h, Data: 0x%h", image_addr, dut.rom_ideal_u.rom_q[image_addr >> BIT_PER_LINE]);
       while (image_addr < 'h8002ffff)
       begin
-        dut.rom_ideal_u.rom_q[image_addr >> BIT_PER_LINE] = 32'd0;
+        dut.rom_ideal_u.rom_q[image_addr >> BIT_PER_LINE][oneline_count*32 +: 32] = 32'd0;
+        oneline_count = oneline_count + 1;
         image_addr += 4;
       end
       $display("%t Done Loading Image from backdoor. addr range: %h", $time, image_addr);

@@ -60,14 +60,20 @@ module rom_ideal
     assign lsu_write_en   = cc2mem_i.valid && cc2mem_i.rw_req;
     assign fr_read_en     = fr2ic_i.req;
     assign rom_read_index = lsu_read_en ? cc2mem_i.paddr : (fr_read_en ? fr2ic_i.vaddr : '0);
-//    always @(*) begin
-//        $display("rom_read_index = %h", rom_read_index);
-//        $display("lsu_read_en = %h", lsu_read_en);
-//        $display("cc2mem_i.paddr = %h; fr2ic_i.vaddr = %h", cc2mem_i.paddr, fr2ic_i.vaddr);
-//    end
+    
+    // always @(*) begin
+    //     $display("rom_read_index = %h", rom_read_index);
+    //     $display("lsu_read_en = %h,  cc2mem_i.valid = %h, cc2mem_i.rw_req = %h", lsu_read_en,  cc2mem_i.valid, cc2mem_i.rw_req);
+    //     $display("cc2mem_i.paddr = %h; fr2ic_i.vaddr = %h", cc2mem_i.paddr, fr2ic_i.vaddr);
+    // end
     
     always_comb begin : read_rom_comb
-       rom_output =  rom_q[(rom_read_index >> apd_pkg::LOG_BYTE_PER_LINE)];
+        if(!rst_ni) begin
+            rom_output = '0;
+        end else begin
+            rom_output =  rom_q[(rom_read_index >> apd_pkg::LOG_BYTE_PER_LINE)];
+        end
+        // rom_output = '0;
     end
     
     // ic2frontend

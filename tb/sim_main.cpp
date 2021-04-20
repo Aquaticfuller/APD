@@ -497,7 +497,7 @@ int cosim_compare(std::vector<state_t> &reg_record, std::vector<insn_t>  &inst_r
                     fprintf(stderr, "inconsistency found, reg:pc\nprocessor:0x%016llx\nspike    :0x%016llx\n",
                             unsigned(top->debug_o_wb_pc), unsigned((reg_record.begin()+step_num-1)->pc) );
                     //err = 1;
-                    getchar();
+                    // getchar();
                 }
             }
             printf("step %d\n", step_num);

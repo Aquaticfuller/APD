@@ -29,14 +29,14 @@ package apd_pkg;
     localparam apd_cfg_t ApdDefaultConfig = '{
       // BPs
       RASDepth: 2,
-      BTBEntries: 32,
+      BTBEntries: 64,
       BHTEntries: 128,
       // I$
-      ICacheWidth: 64,
+      ICacheWidth: 512,
       ICacheLineNum: 1024,
       ICacheWayNum: 1,
       // D$
-      DCacheWidth: 64
+      DCacheWidth: 512
     };
     
     localparam ISSUE_NUM = 2;
@@ -97,7 +97,7 @@ package apd_pkg;
     // Fetch stage
     // -------------------
     // ib
-    localparam IB_FIFO_DEPTH    = 16;
+    localparam IB_FIFO_DEPTH    = 64;
     localparam FETCH_WIDTH      = ICACHE_LINE_WIDTH;
     localparam ENTRIESPERLINE = FETCH_WIDTH/16;
     
