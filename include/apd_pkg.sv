@@ -183,14 +183,15 @@ package apd_pkg;
         logic                       rw_req;                 // 0 read, 1 write
         logic                       valid;
         logic [riscv_pkg::VLEN-1:0] paddr;
-        logic [riscv_pkg::XLEN-1:0] data;                   // data to store    
-        logic [riscv_pkg::XLEN/8-1:0] byte_mask;            // byte mask for data to store                
+        cc_data_t                   data;                   // line to store    
+        cc_byte_mask_t              byte_mask;            // byte mask for data to store                
+        logic                       uncached_en;        // TODO
     } dcache_req_cc2mem_t;
 
     typedef struct packed {
         logic                       ready;                  // dcache is ready
         logic                       valid;                  // the loaded data is valid
-        logic [DCACHE_LINE_WIDTH-1:0] data;                   
+        cc_data_t                   data;                   
         logic [riscv_pkg::VLEN-1:0] paddr;                  // physical address out
     } dcache_req_mem2cc_t;
     
@@ -382,6 +383,15 @@ package apd_pkg;
       L64 = 2'b11
     } ls_length_t;
     
+    typedef struct packed {
+        logic                   rw_en;   // 0 read, 1 write
+        logic                   req_valid;    // mem req enable
+        ls_length_t             req_length;   // L8, L16, L32, L64
+        logic                   load_signed;   //0: unsigned ext,1: sext
+        logic [riscv_pkg::VLEN-1:0]  dm_addr;   // data mem w/r address
+        logic [ApdDefaultConfig.DCacheWidth-1:0]   data;    // data to mem
+    } lsu_data_t;
+
     // ------------
     // EX2COMMIT
     // ------------
@@ -410,7 +420,7 @@ package apd_pkg;
     typedef struct packed {
         logic                          data_wgrant;
         logic                          data_rvalid;
-        logic [63:0]                   data_rdata;
+        logic [DCACHE_LINE_WIDTH-1:0]                   data_rdata;
         logic [riscv_pkg::VLEN-1:0]    vaddr; 
     } dcache_req_o_t;
 

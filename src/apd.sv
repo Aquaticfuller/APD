@@ -216,6 +216,8 @@ import apd_pkg::*;
       end
     endgenerate
     
+
+
     assign dc2lsu_mid = '{
       ready:    dcache_ready,
       valid:    dcache_req_ports[0].data_rvalid || dcache_req_ports[1].data_wgrant,

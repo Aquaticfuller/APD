@@ -10,7 +10,7 @@ module data_cache_mesi
   import apd_pkg::*;
   #(
   parameter ADDR_SIZE           = 40, 
-  parameter LINE_BYTE           = 32,
+  parameter LINE_BYTE           = 64,
   parameter BYTE_LEN            = 8,
 
   parameter Invalid             = 2'b00,
@@ -19,12 +19,12 @@ module data_cache_mesi
   parameter Modified            = 2'b11,
 
   parameter MEM_DEPTH           = 512, 
-  parameter DATA_WIDTH          = LINE_BYTE*BYTE_LEN, // line = 256
+  parameter DATA_WIDTH          = LINE_BYTE*BYTE_LEN, // line = 512
   parameter ADDR_WIDTH          = $clog2(MEM_DEPTH), // index = 10
   parameter OFFSET_WIDTH        = $clog2(LINE_BYTE), // offset = 5
   parameter TAG_WIDTH           = ADDR_SIZE - ADDR_WIDTH -OFFSET_WIDTH, // tag 40-10-5 = 25 
 
-  parameter OUT_DATA_WIDTH      = XLEN, // out 64 bits
+  parameter OUT_DATA_WIDTH      = DATA_WIDTH, // 512 bits   // XLEN, // out 64 bits
 
   parameter N_DCACHE_WAY  = 2
 
@@ -78,10 +78,12 @@ module data_cache_mesi
     logic                 resp_valid;
     logic                 l2_rm_en_o_last;
     logic                 l2_rm_en_o_wait_last;
+    logic                 l2_rm_en_o_wait_next;
     logic                 l2_wb_en_o_last;
     logic                 l2_wb_en_o_last_finished;
     logic                 l2_valid_en_i_last;
     logic                 l2_ready_i_last;
+    logic                 l2_valid_en_i_thisinst;
     lineStage [N_DCACHE_WAY-1:0]            valid_ram_qout;
     logic  clk_gated;
     assign clk_gated     = CS & clk_i;
@@ -169,7 +171,17 @@ module data_cache_mesi
     assign writeMiss_o    = MemW_en_i & (uncached_addr_range_en ? ~(l2_wb_en_o_last & l2_wb_out_valid/* & l2_ready_i*/) 
                                                      : ( ~(writeHit | l2_rm_in_valid | write_same_line_en/*| l2_wb_en_o_last */ ) ) );
     
-    assign ready_o        = !(readMiss_o || writeMiss_o); //TODO
+    logic readMiss_o_q, writeMiss_o_q;
+    always_ff @( posedge clk_i or negedge rst_ni) begin
+      if(!rst_ni) begin
+        readMiss_o_q  <=  '0;
+        writeMiss_o_q <=  '0;
+      end else begin
+        readMiss_o_q  <=  readMiss_o;
+        writeMiss_o_q <=  writeMiss_o;
+      end
+    end
+    assign ready_o        = !(readMiss_o || writeMiss_o) || (writeMiss_o && l2_valid_en_i_thisinst); //TODO
 
     logic tagHit_E;
     logic writeHit_EtoM;
@@ -245,7 +257,6 @@ module data_cache_mesi
   logic[N_DCACHE_WAY-1:0] tag_match_last;
   logic[N_DCACHE_WAY-1:0] tag_match_last_next;
 
-  logic  l2_valid_en_i_thisinst;
   logic  l2_ready_i_thisinst;
   logic  valid_EorM_en;
   logic  tag_index_hit;
@@ -564,14 +575,14 @@ module data_cache_mesi
 
     //read
     logic [DATA_WIDTH-1:0] read_data_line_select;
-    logic [OUT_DATA_WIDTH-1:0] read_data_select;
+    // logic [OUT_DATA_WIDTH-1:0] read_data_select;
     // logic [DATA_WIDTH-1:0] read_data_line_select_old;
     // logic [OUT_DATA_WIDTH-1:0] read_data_select_old;
     assign read_data_line_select  = (~uncached_addr_range_en & read_same_line_en) ? read_buffer_line_data
                                   : (~uncached_addr_range_en & MemR_en_i & readHit) ? data_ram_qout_selected 
                                   : l2_data_i;
-    assign read_data_select       = read_data_line_select[reqAddrInLine +: OUT_DATA_WIDTH];
-    assign load_data_o            = (uncached_addr_range_en & ~l2_valid_en_i) ? load_data_o_last : read_data_select;
+    // assign read_data_select       = read_data_line_select[reqAddrInLine +: OUT_DATA_WIDTH];
+    assign load_data_o            = (uncached_addr_range_en & ~l2_valid_en_i) ? load_data_o_last : read_data_line_select; //read_data_select;
     
 
     //write
@@ -601,13 +612,12 @@ module data_cache_mesi
     // L2
     // write back
     logic [ADDR_SIZE-1:0] ori_line_addr; // the line addr of the dirty line for write-back
-    logic l2_rm_en_o_wait_next;
-    logic l2_rm_en_o_wait;
     assign l2_rm_en_o_wait_next = l2_rm_en_o_wait_last ? (l2_valid_en_i ? '0 : '1) : l2_rm_en_o;
     always_ff @(posedge clk_gated or negedge rst_ni) begin
       if(!rst_ni)begin
         l2_valid_en_i_last    <= '0;
         l2_rm_en_o_last       <= '0;
+        l2_rm_en_o_wait_last  <= '0;
         l2_wb_en_o_last       <= '0;
         l2_ready_i_last       <= '0;
       end else begin

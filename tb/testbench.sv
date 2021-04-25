@@ -21,23 +21,32 @@ module testbench
 
 `ifdef SPIKE_DEBUG
     ,
-    output logic [32-1:0][64-1:0]   debug_o_wb_gpr
-//    output logic [64-1:0]           debug_o_wb_csr [0:9-1]
+    output logic [32-1:0][64-1:0]   debug_o_wb_gpr,
+    output logic [9-1:0][64-1:0]    debug_o_wb_csr
 `endif
 );
-
+    // logic [9-1:0][64-1:0]    debug_o_wb_csr;
+    // assign debug_o_wb_csr[0]      = top_u.dut.csr_regfile_u.ISA_CODE;                           // misa
+    // assign debug_o_wb_csr[1]      = top_u.dut.csr_regfile_u.hart_id_i;  // mhartid
+    // assign debug_o_wb_csr[2]      = top_u.dut.csr_regfile_u.mstatus_q;  // mstatus
+    // assign debug_o_wb_csr[3]      = top_u.dut.csr_regfile_u.mtvec_q;    // mtvec
+    // assign debug_o_wb_csr[4]      = top_u.dut.csr_regfile_u.mscratch_q; // mscratch
+    // assign debug_o_wb_csr[5]      = top_u.dut.csr_regfile_u.mepc_q;     // mepc
+    // assign debug_o_wb_csr[6]      = top_u.dut.csr_regfile_u.mcause_q;   // mcause
+    // assign debug_o_wb_csr[7]      = top_u.dut.csr_regfile_u.mtval_q;    // mtval
+    // assign debug_o_wb_csr[8]      = top_u.dut.csr_regfile_u.cycle_q;    // mcycle
 `ifdef SPIKE_DEBUG
     assign debug_o_wb_gpr[32-1:1] = top_u.dut.is_stage_u.issue_u.regfile_u.mem[32-1:1];
-//    assign debug_o_wb_gpr[0]      = '0;
-//    assign debug_o_wb_csr[0] = { 36'b0 ,top_u.dut.rrv64_u.CS.misa };
-//    assign debug_o_wb_csr[1] = { 56'b0, top_u.dut.rrv64_u.CS.mhartid };
-//    assign debug_o_wb_csr[2] = top_u.dut.rrv64_u.CS.mstatus;
-//    assign debug_o_wb_csr[3] = top_u.dut.rrv64_u.CS.mtvec;
-//    assign debug_o_wb_csr[4] = top_u.dut.rrv64_u.CS.mscratch;
-//    assign debug_o_wb_csr[5] = { 25'b0, top_u.dut.rrv64_u.CS.mepc };
-//    assign debug_o_wb_csr[6] = top_u.dut.rrv64_u.CS.mcause;
-//    assign debug_o_wb_csr[7] = top_u.dut.rrv64_u.CS.mtval;
-//    assign debug_o_wb_csr[8] = top_u.dut.rrv64_u.CS.mcycle;
+    assign debug_o_wb_gpr[0]      = '0;
+    assign debug_o_wb_csr[0]      = ISA_CODE;                           // misa
+    assign debug_o_wb_csr[1]      = top_u.dut.csr_regfile_u.hart_id_i;  // mhartid
+    assign debug_o_wb_csr[2]      = top_u.dut.csr_regfile_u.mstatus_q;  // mstatus
+    assign debug_o_wb_csr[3]      = top_u.dut.csr_regfile_u.mtvec_q;    // mtvec
+    assign debug_o_wb_csr[4]      = top_u.dut.csr_regfile_u.mscratch_q; // mscratch
+    assign debug_o_wb_csr[5]      = top_u.dut.csr_regfile_u.mepc_q;     // mepc
+    assign debug_o_wb_csr[6]      = top_u.dut.csr_regfile_u.mcause_q;   // mcause
+    assign debug_o_wb_csr[7]      = top_u.dut.csr_regfile_u.mtval_q;    // mtval
+    assign debug_o_wb_csr[8]      = top_u.dut.csr_regfile_u.cycle_q;    // mcycle
 `endif
 
 

@@ -130,6 +130,11 @@ module issue import apd_pkg::*; #(
         end
     end
     
+    // always @(*)begin
+    //     $display("time: %d, is2ex_d.operand_a = %h, lsu_data.operand_a = %h, lsu_data.imm = %h", 
+    //         $time(), is2ex_d.operand_a, lsu_data.operand_a, lsu_data.imm);
+    // end
+
     always_comb begin : fu_select
         is2ex_d.fu_valid = '0;
         if (pick_entry_valid_i && issue_valid_d) begin

@@ -24,7 +24,7 @@ module rom_ideal
 
     logic[ROM_LINE_WIDTH-1:0] rom_q[bit[36-1:0]];
     logic[ROM_LINE_WIDTH-1:0] rom_output;
-    logic[36-1:0]             rom_read_index;
+    logic[36-1:0]             rom_read_index, rom_read_index_q;
     logic                     rom_valid_q;
     logic                     rom_ready_q;
     
@@ -33,16 +33,16 @@ module rom_ideal
     logic                     fr_read_en; 
 
 
-//    // -----------
-//    // Update ROM
-//    // -----------
-//
-//    always_ff @(posedge clk_i or negedge rst_ni) begin
-//        for(int i = 0; i < 8; i++)
-//            if (cc2mem_i.byte_mask[i] & lsu_write_en)
-//                rom_q[cc2mem_i.paddr >> apd_pkg::LOG_BYTE_PER_LINE][i*8 +: 8]  = cc2mem_i.data[i*8 +: 8];
-//    end
-//    
+   // -----------
+   // Update ROM
+   // -----------
+
+   always_ff @(posedge clk_i or negedge rst_ni) begin
+       for(int i = 0; i < ROM_LINE_WIDTH/8; i++)
+           if (cc2mem_i.byte_mask[i] & lsu_write_en)
+               rom_q[cc2mem_i.paddr >> apd_pkg::LOG_BYTE_PER_LINE][i*8 +: 8]  = cc2mem_i.data[i*8 +: 8];
+   end
+   
     // -----------
     // Read ROM
     // -----------
@@ -71,6 +71,7 @@ module rom_ideal
         if(!rst_ni) begin
             rom_output = '0;
         end else begin
+            // $display("rom_read_index = %h", rom_read_index);
             rom_output =  rom_q[(rom_read_index >> apd_pkg::LOG_BYTE_PER_LINE)];
         end
         // rom_output = '0;
@@ -83,10 +84,32 @@ module rom_ideal
     assign ic2fr_o.vaddr = {fr2ic_i.vaddr[riscv_pkg::VLEN-1:apd_pkg::LOG_BYTE_PER_LINE], {apd_pkg::LOG_BYTE_PER_LINE{1'b0}}}; 
     
     // dc2lsu
-    assign mem2cc_o.data = rom_output;
-    assign mem2cc_o.valid = rom_valid_q && lsu_read_en; // it is a valid load
-    assign mem2cc_o.ready = rom_ready_q; // TODO
-    assign mem2cc_o.paddr = {cc2mem_i.paddr[riscv_pkg::VLEN-1:apd_pkg::LOG_BYTE_PER_LINE], {apd_pkg::LOG_BYTE_PER_LINE{1'b0}}}; 
+    dcache_req_mem2cc_t mem2cc_q;
+    logic               same_line_en;
+    always_ff @(posedge clk_i) begin
+        mem2cc_q.data  <= rom_output;
+        mem2cc_q.valid <= rom_valid_q && lsu_read_en; // it is a valid load
+        mem2cc_q.ready <= rom_ready_q; // TODO
+        mem2cc_q.paddr <= {cc2mem_i.paddr[riscv_pkg::VLEN-1:apd_pkg::LOG_BYTE_PER_LINE], {apd_pkg::LOG_BYTE_PER_LINE{1'b0}}};
+    end
+
+    always_ff @( posedge clk_i or negedge rst_ni) begin
+        if(!rst_ni)
+            rom_read_index_q <= '0;
+        else
+            rom_read_index_q <= rom_read_index;
+    end
+    assign same_line_en = rom_read_index == rom_read_index_q;
+    always_comb begin
+        mem2cc_o        = mem2cc_q;
+        if(cc2mem_i.uncached_en) begin
+            mem2cc_o.valid  = mem2cc_q.valid && lsu_read_en && same_line_en;
+        end
+    end
+    // assign mem2cc_o.data = rom_output;
+    // assign mem2cc_o.valid = rom_valid_q && lsu_read_en; // it is a valid load
+    // assign mem2cc_o.ready = rom_ready_q; // TODO
+    // assign mem2cc_o.paddr = {cc2mem_i.paddr[riscv_pkg::VLEN-1:apd_pkg::LOG_BYTE_PER_LINE], {apd_pkg::LOG_BYTE_PER_LINE{1'b0}}}; 
     
     
     // -------
@@ -99,11 +122,14 @@ module rom_ideal
     logic stop_printf;
     int i;
     
-    logic a1, a2;
+    logic a1, a2, a12_q;
     logic [31:0] exit_verilator;
 
     assign a1 = (cc2mem_i.paddr == TOHOST_ADDR);
     assign a2 = ((|cc2mem_i.data[31:0]) == 1'b1);
+    always_ff @(posedge clk_i)begin
+        a12_q <= a1 & a2;
+    end
 
 `ifdef LAB_TEST
     int fdebug;
@@ -162,10 +188,12 @@ module rom_ideal
 
             end
             // print
-            else begin
-                if(rom_q[struct_addr >> apd_pkg::LOG_BYTE_PER_LINE] == 32'd64) begin
-                    addr        = rom_q[(struct_addr+32'd16) >> apd_pkg::LOG_BYTE_PER_LINE];
-                    len         = rom_q[(struct_addr+32'd24) >> apd_pkg::LOG_BYTE_PER_LINE];
+            else if(!a12_q) begin
+                if(rom_q[struct_addr >> apd_pkg::LOG_BYTE_PER_LINE][8*8-1:0] == 64'd64) begin
+                    // addr        = rom_q[(struct_addr+32'd16) >> apd_pkg::LOG_BYTE_PER_LINE];
+                    // len         = rom_q[(struct_addr+32'd24) >> apd_pkg::LOG_BYTE_PER_LINE];
+                    addr        = rom_q[struct_addr >> apd_pkg::LOG_BYTE_PER_LINE][24*8-1:16*8];
+                    len         = rom_q[struct_addr >> apd_pkg::LOG_BYTE_PER_LINE][32*8-1:24*8];
                     i           = 0;
                     cnt         = 0;
                     stop_printf = 1'b0;
@@ -173,18 +201,18 @@ module rom_ideal
                         if (cnt >= len) begin
                             stop_printf = 1'b1;
                         end else begin
-                            $write("%c", rom_q[(addr >> 3) + i][8*cnt[2:0]+:8]);
+                            $write("%c", rom_q[(addr >> apd_pkg::LOG_BYTE_PER_LINE) + i][8*cnt[LOG_BYTE_PER_LINE-1:0]+:8]);
                             cnt = cnt + 1;
-                            if (cnt[2:0] == 3'b00) begin
+                            if (cnt[LOG_BYTE_PER_LINE-1:0] == '0) begin
                                 i = i + 1;
                             end
                         end
                     end
-                    rom_q[32'h80001040 >> apd_pkg::LOG_BYTE_PER_LINE] = 32'b1; 
+                    rom_q[32'h80001040 >> apd_pkg::LOG_BYTE_PER_LINE][63:0] = 64'b1; 
                 end
             end
         end else begin
-            for(int i = 0; i < 8; i++)
+            for(int i = 0; i < ROM_LINE_WIDTH/8; i++)
                 if (cc2mem_i.byte_mask[i] & lsu_write_en)
                     rom_q[cc2mem_i.paddr >> apd_pkg::LOG_BYTE_PER_LINE][i*8 +: 8]  = cc2mem_i.data[i*8 +: 8];
         end

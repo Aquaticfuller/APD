@@ -77,7 +77,10 @@ import apd_pkg::*;
     
     assign ex_ready_o = mult_ready && lsu_ready;
     
-    assign commit_valid_o = !flush_i && ((ex_entry_in_fun.fu inside { MULT }) ? mult_valid : is_entry_valid_i);
+    assign commit_valid_o = !flush_i && (
+                                            ex_entry_in_fun.fu inside { MULT } ? mult_valid :
+                                            ex_entry_in_fun.fu inside { LOAD } ? lsu_valid  : is_entry_valid_i
+                                        );
 
     assign ex2wb_o.wb_valid = need_wb && commit_valid_o && ex_entry_in_fun.rd_en;
     assign ex2wb_o.wb_rd    = ex_entry_in_fun.rd;
@@ -179,7 +182,6 @@ import apd_pkg::*;
         .vaddr_o        ( lsu_vaddr             ),
         .overflow_o     ( lsu_overflow          )
     );
-    
 
     // 2. load store unit
     logic       lsu_rw_en;
@@ -210,12 +212,12 @@ import apd_pkg::*;
         .LINEWIDTH  ( apd_pkg::ApdDefaultConfig.DCacheWidth ),
         .VADDRWIDTH ( riscv_pkg::VLEN                       ),
         .PADDRWIDTH ( riscv_pkg::PLEN                       )
-    ) load_store_unit_instance (
+    ) load_store_unit_u (
         .clk_i              ( clk_i                 ),
         .rst_ni             ( rst_ni                ),
         // to / from ex
         .rw_en_i            ( lsu_rw_en             ),
-        .rw_valid_i         ( lsu_valid_en          ),
+        .req_valid_i         ( lsu_valid_en          ),
         .req_length_i       ( lsu_req_length        ), // L8, L16, L32, L64
         .load_signed_i      ( lsu_load_signed_en    ),
         .dm_addr_i          ( lsu_vaddr             ),

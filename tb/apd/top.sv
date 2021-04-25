@@ -93,9 +93,9 @@ parameter BIT_PER_LINE = $clog2(ICACHE_LINE_WIDTH / 8);
         end
 
         dut.rom_ideal_u.rom_q[image_addr >> BIT_PER_LINE][oneline_count*32 +: 32]  = data[31:0];
-        if(oneline_count == 15)begin
-          $display("Address: 0x%h, Data: 0x%h", image_addr, dut.rom_ideal_u.rom_q[image_addr >> BIT_PER_LINE]);
-        end
+        // if(oneline_count == 15)begin
+        //   $display("Address: 0x%h, Data: 0x%h", image_addr, dut.rom_ideal_u.rom_q[image_addr >> BIT_PER_LINE]);
+        // end
         
         image_addr += 4;
 
@@ -103,8 +103,9 @@ parameter BIT_PER_LINE = $clog2(ICACHE_LINE_WIDTH / 8);
         oneline_count = oneline_count + 1;
 
       end
-      $display("Address: 0x%h, Data: 0x%h", image_addr, dut.rom_ideal_u.rom_q[image_addr >> BIT_PER_LINE]);
-      while (image_addr < 'h8002ffff)
+      // $display("Address: 0x%h, Data: 0x%h", image_addr, dut.rom_ideal_u.rom_q[image_addr >> BIT_PER_LINE]);
+      // while (image_addr < 'h8002ffff)
+      while (image_addr < 'h8102ffff)
       begin
         dut.rom_ideal_u.rom_q[image_addr >> BIT_PER_LINE][oneline_count*32 +: 32] = 32'd0;
         oneline_count = oneline_count + 1;

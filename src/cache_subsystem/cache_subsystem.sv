@@ -1,3 +1,5 @@
+`define UNCACHED
+// `undef UNCACHED
 module cache_subsystem 
   import riscv_pkg::*;
   import apd_pkg::*;
@@ -5,7 +7,30 @@ module cache_subsystem
   parameter ADDR_SIZE      = riscv_pkg::PLEN, 
   parameter LINE_BYTE      = apd_pkg::BYTE_PER_LINE,
   parameter BYTE_LEN       = 8,
-  parameter DATA_WIDTH     = LINE_BYTE*BYTE_LEN // line = 256
+  parameter DATA_WIDTH     = LINE_BYTE*BYTE_LEN, // line = 256
+
+
+
+
+  parameter UNCACHED_ADDR_S           = 56'h80001000,
+  parameter UNCACHED_ADDR_E           = 56'h80001048,
+  parameter UNCACHED_ADDR_TARGET_1_S  = 56'h81000000,
+
+  // dhrystone with c
+  parameter UNCACHED_ADDR_STRUCT_1_S  = UNCACHED_ADDR_TARGET_1_S+56'h1fc00,
+  parameter UNCACHED_ADDR_STRUCT_2_S  = UNCACHED_ADDR_TARGET_1_S+56'h1ff00,
+  // dhrystone without c
+  parameter UNCACHED_ADDR_STRUCT_3_S  = UNCACHED_ADDR_TARGET_1_S+56'h1ff40,
+  parameter UNCACHED_ADDR_STRUCT_4_S  = UNCACHED_ADDR_TARGET_1_S+56'h1fbc0,
+  // coremark without c
+  parameter UNCACHED_ADDR_STRUCT_5_S  = UNCACHED_ADDR_TARGET_1_S+56'h1f440,
+
+  // parameter UNCACHED_ADDR_TARGET_2_S  = 56'h80025040,
+
+  parameter UNCACHED_ADDR_STRUCT_1_E  = 56'h80024d00,
+  parameter UNCACHED_ADDR_STRUCT_2_E  = 56'h80025000,
+  parameter UNCACHED_ADDR_TARGET_1_E  = 56'h80005100,
+  parameter UNCACHED_ADDR_TARGET_2_E  = 56'h80025080
 )
 (
   input logic                            clk_i,
@@ -47,15 +72,33 @@ module cache_subsystem
   
     // Uncached
     logic  uncached_addr_range_en; //TODO
+
+`ifndef UNCACHED
+    // assign uncached_addr_range_en = 0;
+    assign uncached_addr_range_en = (dcache_req_data.address >= UNCACHED_ADDR_S && dcache_req_data.address < UNCACHED_ADDR_E) 
+                                  | (dcache_req_data.address >= UNCACHED_ADDR_STRUCT_1_S && dcache_req_data.address <= (UNCACHED_ADDR_STRUCT_1_S+56'd64))
+                                  | (dcache_req_data.address >= UNCACHED_ADDR_STRUCT_2_S && dcache_req_data.address <= (UNCACHED_ADDR_STRUCT_2_S+56'd64))
+                                  | (dcache_req_data.address >= UNCACHED_ADDR_TARGET_1_S && dcache_req_data.address <= (UNCACHED_ADDR_TARGET_1_S+56'd64))
+                                  | (dcache_req_data.address >= UNCACHED_ADDR_STRUCT_3_S && dcache_req_data.address <= (UNCACHED_ADDR_STRUCT_3_S+56'd64))
+                                  | (dcache_req_data.address >= UNCACHED_ADDR_STRUCT_4_S && dcache_req_data.address <= (UNCACHED_ADDR_STRUCT_4_S+56'd64));
+                                  // | (dcache_req_data.address >= UNCACHED_ADDR_STRUCT_5_S && dcache_req_data.address <= (UNCACHED_ADDR_STRUCT_5_S+56'd64));
+                                  // | (dcache_req_data.address >= UNCACHED_ADDR_TARGET_2_S && dcache_req_data.address <= (UNCACHED_ADDR_TARGET_2_S+56'd64));
+`else  
+    assign uncached_addr_range_en = 1;
+`endif
     
     // Control signal
+    logic  cpu_ld_en;
+    logic  cpu_st_en;
     logic  l1_ld_rd_en;
     logic  l1_st_wt_en;
     logic  dc_req_valid;
     logic  dc_inst_finish_en;
     
-    assign l1_ld_rd_en        = dcache_req_ports_i[0].req_valid && !dcache_req_ports_i[0].data_we;
-    assign l1_st_wt_en        = dcache_req_ports_i[1].req_valid &&  dcache_req_ports_i[1].data_we;
+    assign cpu_ld_en          = dcache_req_ports_i[0].req_valid && !dcache_req_ports_i[0].data_we;
+    assign cpu_st_en          = dcache_req_ports_i[1].req_valid &&  dcache_req_ports_i[1].data_we;
+    assign l1_ld_rd_en        = cpu_ld_en && !uncached_addr_range_en;
+    assign l1_st_wt_en        = cpu_st_en && !uncached_addr_range_en;
     assign dc_req_valid       = l1_ld_rd_en || l1_st_wt_en;
     assign dc_inst_finish_en  = dc_req_valid ? (dcache_req_ports_o[0].data_rvalid || dcache_req_ports_o[1].data_wgrant) : '1;
     
@@ -75,7 +118,7 @@ module cache_subsystem
     // data to write
     cc_data_t           cc_write_data;
     cc_byte_mask_t      cc_write_mask;
-    xlen_t              cc_read_data;
+    logic[DCACHE_LINE_WIDTH-1:0] cc_read_data;
     dcache_req_i_t      dcache_req_data; // load have higher priority
     assign dcache_req_data = l1_ld_rd_en ? dcache_req_ports_i[0] : dcache_req_ports_i[1];
     
@@ -156,28 +199,40 @@ module cache_subsystem
     .uncached_addr_range_en         ( uncached_addr_range_en ),
     .l2_mask_i                      ( '1                     ) // TODO
   );
+
+  logic l2_wb_en_o_last;
+  always_ff @(posedge clk_i or negedge rst_ni) begin
+    if(!rst_ni)begin
+      l2_wb_en_o_last       <= '0;
+    end else begin
+      l2_wb_en_o_last       <= cc2mem_o.valid && cc2mem_o.rw_req;
+    end
+  end
+
+
     // to lsu interface
-    assign dcache_ready_o                     = dc_ready; // TODO
+    assign dcache_ready_o                     = uncached_addr_range_en ? (!cpu_ld_en && !cpu_st_en) || (cpu_ld_en && mem2cc_i.valid) || (cpu_st_en && mem2cc_i.ready && l2_wb_en_o_last) : dc_ready; // TODO
       // read
-    assign dcache_req_ports_o[0].data_rdata   = cc_read_data;
-    assign dcache_req_ports_o[0].data_rvalid  = l1_ld_rd_en && l1_hit_en;
+    assign dcache_req_ports_o[0].data_rdata   = uncached_addr_range_en ? mem2cc_i.data : cc_read_data;
+    assign dcache_req_ports_o[0].data_rvalid  = uncached_addr_range_en ? cpu_ld_en && mem2cc_i.valid : l1_ld_rd_en && l1_hit_en;
     assign dcache_req_ports_o[0].vaddr        = dcache_req_data.address; // TODO
       // write
-    assign dcache_req_ports_o[1].data_wgrant  = l1_st_wt_en && l1_hit_en;
+    assign dcache_req_ports_o[1].data_wgrant  = uncached_addr_range_en ? cpu_st_en && mem2cc_i.ready && l2_wb_en_o_last : l1_st_wt_en && l1_hit_en;
     assign dcache_req_ports_o[1].vaddr        = dcache_req_data.address; // TODO
      
     // to memery interface
-    assign cc2mem_o.byte_mask = (l2_wb_en && ~uncached_addr_range_en) ? {LINE_BYTE{1'b1}} : cc_write_mask;
-    assign cc2mem_o.data      = l2_wb_en ? l2_wb_data : cc_write_data;
-    assign cc2mem_o.paddr     = l2_wb_en ? l2_wb_addr
-                              :(l2_rm_en ? l2_rm_addr : dcache_req_data.address); // TODO, the vaddr from cpu need to be translated to paddr
-    assign cc2mem_o.rw_req    = l2_wb_en || l1_st_wt_en;
-    assign cc2mem_o.valid     = l2_wb_en || l2_rm_en; // TODO, handling exception
+    assign cc2mem_o.byte_mask = (l2_wb_en && !uncached_addr_range_en) ? {LINE_BYTE{1'b1}} : cc_write_mask;
+    assign cc2mem_o.data      = (l2_wb_en && !uncached_addr_range_en) ? l2_wb_data : cc_write_data;
+    assign cc2mem_o.paddr     = (l2_wb_en && !uncached_addr_range_en) ? l2_wb_addr
+                              : ((l2_rm_en && !uncached_addr_range_en) ? l2_rm_addr : dcache_req_data.address); // TODO, the vaddr from cpu need to be translated to paddr
+    assign cc2mem_o.rw_req    = l2_wb_en || (cpu_st_en && uncached_addr_range_en);
+    assign cc2mem_o.valid     = l2_wb_en || l2_rm_en || ((cpu_ld_en || cpu_st_en) && uncached_addr_range_en) ; // TODO, handling exception
+    assign cc2mem_o.uncached_en = uncached_addr_range_en;
     
-    
-    // Uncached
-    assign uncached_addr_range_en = 0; //TODO
-    
+    // always @(*) begin
+    //     $display("time: %d, flush = %h, clk = %h, rst = %h, cc2mem_o.rw_req = %h, l2_wb_en = %h,  cpu_st_en = %h, uncached_addr_range_en = %h, dcache_req_data.address = %h, l1_ld_rd_en = %h", 
+    //     $time(), top_u.dut.flush, clk_i, rst_ni, cc2mem_o.rw_req, l2_wb_en,  cpu_st_en, uncached_addr_range_en, dcache_req_data.address, l1_ld_rd_en);
+    // end
     
     
 

@@ -24,6 +24,7 @@
 #define SPIKE_OFFSET 6 // spike has a few instrs start from addr 0x0, overlook them
 #define STEP 0
 #define SPIKE_STEP_NUM 1000000
+#define SPIKE_DEBUG_CSR
 #endif
 
 // If "verilator --trace" is used, include the tracing class
@@ -371,7 +372,7 @@ int cosim_spike(std::vector<state_t> &reg_record, std::vector<insn_t>  &inst_rec
     // char str4[] = "../test_program/isa_2/isa_verilator/rv64um-p-mul"; // "../test_program/benchmarks/dhrystone.riscv";
     char str4[100];
     strcpy(str4, argv[1]);
-    // strcat(str4, ".riscv");
+    strcat(str4, ".riscv");
 
     command[0] = str0;
     command[1] = str1;
@@ -409,10 +410,12 @@ int cosim_compare(std::vector<state_t> &reg_record, std::vector<insn_t>  &inst_r
         "mcycle"
     };
 #ifdef SPIKE_DEBUG_CSR
-    long unsigned int csrValues[CSRNUM];
+    unsigned long long csrValues[CSRNUM];
     for (int i = 0; i < CSRNUM; i++)
     {
-        csrValues[i] = top->debug_o_wb_csr[i];
+        unsigned long temp_csr = 0;
+        temp_csr = (long)(top->debug_o_wb_csr[2*i]) + ((long)(top->debug_o_wb_csr[2*i+1]) << 32);
+        csrValues[i] = temp_csr;
     }
 #endif
     disassembler_t* disassembler = new disassembler_t(32);
@@ -497,7 +500,7 @@ int cosim_compare(std::vector<state_t> &reg_record, std::vector<insn_t>  &inst_r
                     fprintf(stderr, "inconsistency found, reg:pc\nprocessor:0x%016llx\nspike    :0x%016llx\n",
                             unsigned(top->debug_o_wb_pc), unsigned((reg_record.begin()+step_num-1)->pc) );
                     //err = 1;
-                    // getchar();
+                    getchar();
                 }
             }
             printf("step %d\n", step_num);
