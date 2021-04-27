@@ -121,6 +121,7 @@ module rom_ideal
     logic[31:0] cnt;
     logic stop_printf;
     int i;
+    // logic[5:0] prinf_cnt;
     
     logic a1, a2, a12_q;
     logic [31:0] exit_verilator;
@@ -157,6 +158,7 @@ module rom_ideal
 `endif
 
     always @(posedge clk_i) begin
+        // if(!rst_ni) prinf_cnt = 0;
         exit_verilator = '0;
         if (a1 && a2) begin 
             // $display("wb_pc: %h", top_u.dut.is_stage_u.issue_u.wb_pc);
@@ -188,7 +190,7 @@ module rom_ideal
 
             end
             // print
-            else if(!a12_q) begin
+            else if(!a12_q && !cc2mem_i.fence_en) begin
                 if(rom_q[struct_addr >> apd_pkg::LOG_BYTE_PER_LINE][8*8-1:0] == 64'd64) begin
                     // addr        = rom_q[(struct_addr+32'd16) >> apd_pkg::LOG_BYTE_PER_LINE];
                     // len         = rom_q[(struct_addr+32'd24) >> apd_pkg::LOG_BYTE_PER_LINE];
@@ -208,6 +210,9 @@ module rom_ideal
                             end
                         end
                     end
+                    // $display("current mcycle = %h", top_u.dut.csr_regfile_u.cycle_q);
+                    // if(prinf_cnt == 1) $finish;
+                    // prinf_cnt = prinf_cnt + 1;
                     rom_q[32'h80001040 >> apd_pkg::LOG_BYTE_PER_LINE][63:0] = 64'b1; 
                 end
             end
@@ -218,4 +223,12 @@ module rom_ideal
         end
     end
     
+    logic [511:0] a_line, b_line;
+    logic a_addr_en, b_addr_en;
+    assign a_addr_en = (cc2mem_i.paddr == 32'h81000000);
+    assign b_addr_en = (cc2mem_i.paddr == 32'h8101ff80);
+    always_comb begin
+        a_line = rom_q[(32'h81000000 >> apd_pkg::LOG_BYTE_PER_LINE)];
+        b_line = rom_q[(32'h8101ff80 >> apd_pkg::LOG_BYTE_PER_LINE)];
+    end
 endmodule

@@ -165,6 +165,7 @@ package apd_pkg;
         logic [riscv_pkg::VLEN-1:0] vaddr;
         logic [riscv_pkg::XLEN-1:0] data;                   // data to store    
         logic [riscv_pkg::XLEN/8-1:0] byte_mask;            // byte mask for data to store                
+        logic                       fence;
     } dcache_req_lsu2dc_t;
 
     typedef struct packed {
@@ -186,6 +187,7 @@ package apd_pkg;
         cc_data_t                   data;                   // line to store    
         cc_byte_mask_t              byte_mask;            // byte mask for data to store                
         logic                       uncached_en;        // TODO
+        logic                       fence_en;
     } dcache_req_cc2mem_t;
 
     typedef struct packed {
@@ -390,6 +392,7 @@ package apd_pkg;
         logic                   load_signed;   //0: unsigned ext,1: sext
         logic [riscv_pkg::VLEN-1:0]  dm_addr;   // data mem w/r address
         logic [ApdDefaultConfig.DCacheWidth-1:0]   data;    // data to mem
+        logic                   fence;
     } lsu_data_t;
 
     // ------------

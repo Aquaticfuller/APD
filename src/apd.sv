@@ -38,6 +38,7 @@ import apd_pkg::*;
     logic [riscv_pkg::VLEN-1:0] flush_pc;
     dcache_req_dc2lsu_t dc2lsu;
     dcache_req_lsu2dc_t lsu2dc;
+    logic dcache_fence;
 
     dcache_req_cc2mem_t cc2mem;
     dcache_req_mem2cc_t mem2cc;
@@ -189,6 +190,7 @@ import apd_pkg::*;
         
         // to/from memory
         .lsu2dc_o           ( lsu2dc                ),
+        .dc_fence_o         ( dcache_fence          ),
         .dc2lsu_i           ( dc2lsu_mid            ), // its vaddr not used yet
         
         // for CSR
@@ -233,6 +235,7 @@ import apd_pkg::*;
       .rst_ni             ( rst_ni              ),
       .dcache_enable_i    ( '1                  ),  // TODO, from CSR
       .dcache_flush_i     ( '0                  ),  // TODO, fence
+      .dcache_fence_i     ( dcache_fence        ),
       .dcache_flush_ack_o,                          // TODO, fence
       .dcache_miss_o,                               // TODO, performance counter
       .dcache_req_ports_i ( lsu2dc_mid          ),

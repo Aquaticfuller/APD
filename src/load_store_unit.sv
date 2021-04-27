@@ -18,6 +18,7 @@ import apd_pkg::*;
         input  logic                   load_signed_i,   //0: unsigned ext,1: sext
         input  logic [VADDRWIDTH-1:0]  dm_addr_i,   // data mem w/r address
         input  logic [DATAWIDTH-1:0]   data_i,    // data to mem
+        input  logic                   fence_en_i,
         
         output logic [DATAWIDTH-1:0]   result_o,  //data to regfile 
         output logic                   load_finish_o,
@@ -51,13 +52,14 @@ import apd_pkg::*;
         req_length    : req_length_i,   // L8, L16, L32, L64
         load_signed   : load_signed_i,   //0: unsigned ext,1: sext
         dm_addr       : dm_addr_i,   // data mem w/r address
-        data          : data_i
+        data          : data_i,
+        fence         : fence_en_i
     };
 
     always_ff @(posedge clk_i or negedge rst_ni) begin : mul_operator_ff
         if(!rst_ni) begin
             lsu_data_q      <= '0;
-        end else if(req_valid_i && lsu_ready_q) begin
+        end else if((req_valid_i && lsu_ready_q) || fence_en_i) begin
             lsu_data_q      <= lsu_data_d;
         end
     end
@@ -77,6 +79,7 @@ import apd_pkg::*;
     assign lsu2dc_o.vaddr  = { lsu_data_in_fun.dm_addr[VADDRWIDTH-1:LOG2REGOFFSET], {LOG2REGOFFSET{1'b0}} } & {$bits(lsu2dc_o.vaddr){rst_ni}} & 39'hffffffff; // TODO, 0xffffffff to mask high 32 bit ffffffff...
     assign lsu2dc_o.data   = store_data & {$bits(lsu2dc_o.data){rst_ni}};
     assign lsu2dc_o.byte_mask = byte_enable & {$bits(lsu2dc_o.byte_mask){rst_ni}};
+    assign lsu2dc_o.fence  = lsu_data_in_fun.fence;
     
     
 //    assign lsu2dc_o.rw_req = '0;

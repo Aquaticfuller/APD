@@ -20,8 +20,8 @@ module data_cache_mesi
 
   parameter MEM_DEPTH           = 512, 
   parameter DATA_WIDTH          = LINE_BYTE*BYTE_LEN, // line = 512
-  parameter ADDR_WIDTH          = $clog2(MEM_DEPTH), // index = 10
-  parameter OFFSET_WIDTH        = $clog2(LINE_BYTE), // offset = 5
+  parameter ADDR_WIDTH          = $clog2(MEM_DEPTH), // index = 9
+  parameter OFFSET_WIDTH        = $clog2(LINE_BYTE), // offset = 6
   parameter TAG_WIDTH           = ADDR_SIZE - ADDR_WIDTH -OFFSET_WIDTH, // tag 40-10-5 = 25 
 
   parameter OUT_DATA_WIDTH      = DATA_WIDTH, // 512 bits   // XLEN, // out 64 bits
@@ -42,10 +42,14 @@ module data_cache_mesi
   input  logic [LINE_BYTE-1:0]       byte_enable_i,
   // output logic                       read_valid_o,  // read hit        
   // output logic                       write_ready_o, // write hit
+
+  input  logic                       fence_en_i,
+
   output logic                       readMiss_o,    // read miss
   output logic                       writeMiss_o,    // write miss
   
   output logic                       ready_o,
+  output logic                       in_fence_en_o,
 
   // L2
   // L2 signals
@@ -92,6 +96,24 @@ module data_cache_mesi
     // assign read_valid_o  = MemR_en_i & readHit;
     // assign write_ready_o = MemW_en_i & writeHit;
 
+    // fence
+        typedef enum logic[1:0] { 
+        NO_FENCE,
+        IN_FENCE,
+        FINISH_FENCE
+    } fence_t;
+    fence_t fence_state_q, fence_state_d;
+    logic [$clog2(MEM_DEPTH)+$clog2(N_DCACHE_WAY)-1 + 1:0] fence_count_q, fence_count_d;
+    logic in_fence, finish_fence;
+    logic [ADDR_WIDTH-1:0]            fence_rd_index;
+`ifndef SINGLE_WAY
+  parameter CLOG2_N_DCACHE_WAY = $clog2(N_DCACHE_WAY);
+`else
+  parameter CLOG2_N_DCACHE_WAY = 1;
+`endif
+    logic [CLOG2_N_DCACHE_WAY-1:0]  fence_rd_way;
+    
+
     // uncached buffer
     logic [OUT_DATA_WIDTH-1:0]  load_data_o_last;
     always_ff @(posedge clk_gated or negedge rst_ni) begin
@@ -121,7 +143,7 @@ module data_cache_mesi
 
     assign reqAddr   =  data_addr_i; // l2_rm_in_valid ? l2_addr_i : data_addr_i;
     assign reqTag    =  reqAddr[ADDR_SIZE-1 : ADDR_WIDTH+OFFSET_WIDTH];
-    assign reqIndex  =  reqAddr[ADDR_WIDTH+OFFSET_WIDTH-1 : OFFSET_WIDTH];
+    assign reqIndex  =  in_fence ? fence_rd_index : reqAddr[ADDR_WIDTH+OFFSET_WIDTH-1 : OFFSET_WIDTH];
     assign reqOffset =  reqAddr[OFFSET_WIDTH-1 : 0];
     
     logic [TAG_WIDTH-1:0]               tag_ram_qout_selected;
@@ -155,7 +177,7 @@ module data_cache_mesi
       end
     end
     // assign TagHit         = (reqTag == localTag) & tag_ram_rd_valid;
-    assign TagHit = (|tag_match);
+    assign TagHit = !in_fence & (|tag_match);
 
     assign atMESstage     = (cacheModified | cacheExclusive | cacheShared);
     assign readHit        = TagHit && atMESstage;    // read hit when S/E/M
@@ -181,7 +203,7 @@ module data_cache_mesi
         writeMiss_o_q <=  writeMiss_o;
       end
     end
-    assign ready_o        = !(readMiss_o || writeMiss_o) || (writeMiss_o && l2_valid_en_i_thisinst); //TODO
+    assign ready_o        = (!(readMiss_o || writeMiss_o) || (writeMiss_o && l2_valid_en_i_thisinst)) && !in_fence; //TODO
 
     logic tagHit_E;
     logic writeHit_EtoM;
@@ -208,7 +230,7 @@ module data_cache_mesi
 `ifndef SINGLE_WAY
   logic       lfsr_en, lfsr_fb;
   logic [6:0] lfsr_ff;
-  logic [$clog2(N_DCACHE_WAY)-1:0] replace_wyid, replace_wyid_ff;
+  logic [$clog2(N_DCACHE_WAY)-1:0] replace_wyid, replace_wyid_ff, wb_wyid;
   logic [5:0] cfg_lfsr_seed;
   assign cfg_lfsr_seed = 6'h1;
 
@@ -241,7 +263,7 @@ module data_cache_mesi
     end
   end
 `else
-  logic replace_wyid;
+  logic replace_wyid, wb_wyid;
   assign replace_wyid = 0;
 `endif
 
@@ -345,7 +367,7 @@ module data_cache_mesi
     always_comb begin
       for(int i=0; i<N_DCACHE_WAY; i++) begin
         // tag_ram_qout_matched[i] = {$bits(logic[TAG_WIDTH-1:0]){(TagHit ? tag_match[i] : (i==replace_wyid))}} & tag_ram_qout[i];
-        tag_ram_qout_matched[i] = {TAG_WIDTH{(TagHit ? tag_match[i] : (i==replace_wyid))}} & tag_ram_qout[i];
+        tag_ram_qout_matched[i] = {TAG_WIDTH{(TagHit ? tag_match[i] : (i==wb_wyid))}} & tag_ram_qout[i];
       end
     end
 
@@ -358,7 +380,7 @@ module data_cache_mesi
 
     generate
       for(genvar i=0; i<N_DCACHE_WAY; i++) begin
-        assign tag_ram_en[i] = ~uncached_addr_range_en & resp_valid & ((dc_new_inst_en & ~(write_same_line_en & MemW_en_i) ) | (tag_ram_rw[i] & ( TagHit ? tag_match[i] : (i==replace_wyid) ) ) );
+        assign tag_ram_en[i] = ~uncached_addr_range_en & (resp_valid & ((dc_new_inst_en & ~(write_same_line_en & MemW_en_i) ) | (tag_ram_rw[i] & ( TagHit ? tag_match[i] : (i==replace_wyid) ) ) ) || (in_fence && (i==wb_wyid)));
         assign tag_ram_rw[i] = (l2_rm_in_valid & ~tag_ram_rw_last[i]) | (l2_wb_en_o_last_finished & MemW_en_i);
       end
     endgenerate
@@ -413,7 +435,7 @@ module data_cache_mesi
     
     generate
       for(genvar i=0; i<N_DCACHE_WAY; i++) begin 
-        assign valid_ram_en[i] = ~uncached_addr_range_en & resp_valid & (dc_new_inst_en | ( valid_ram_rw[i] & ( TagHit ? tag_match[i] : (i==replace_wyid) ) ) );
+        assign valid_ram_en[i] = ~uncached_addr_range_en & (resp_valid & (dc_new_inst_en | ( valid_ram_rw[i] & ( TagHit ? tag_match[i] : (i==replace_wyid) ) ) ) || (in_fence && (i==wb_wyid)) );
         assign valid_ram_rw[i] = ~uncached_addr_range_en & ( writeHit_EtoM   // E -> M // shift silently
                                             // |  readHit_EtoS    // E -> S // shift silently
                                             | (l2_wb_en_o & l2_ready_i)
@@ -533,8 +555,8 @@ module data_cache_mesi
     logic[N_DCACHE_WAY-1:0] data_ram_rd_valid_next;
     generate
       for(genvar i=0; i<N_DCACHE_WAY; i++) begin
-        assign valid_ram_rd_valid_next[i] = valid_ram_en[i] & ~valid_ram_rw[i] & ~dc_inst_finish_en;
-        assign tag_ram_rd_valid_next[i]   = tag_ram_en[i] & ~tag_ram_rw[i];
+        assign valid_ram_rd_valid_next[i] = valid_ram_en[i] & ~valid_ram_rw[i] & (~dc_inst_finish_en | in_fence);
+        assign tag_ram_rd_valid_next[i]   = tag_ram_en[i] & ~tag_ram_rw[i] & (!in_fence | !tag_ram_rd_valid[i]);
         assign data_ram_rd_valid_next[i]  = data_ram_en[i] & ~data_ram_rw[i];
       end
     endgenerate
@@ -569,7 +591,7 @@ module data_cache_mesi
     //     valid_ram_rd_valid_selected |= valid_ram_rd_valid_matched[i];
     //   end
     // end
-    assign valid_ram_rd_valid_selected = (&valid_ram_rd_valid);
+    assign valid_ram_rd_valid_selected = (|valid_ram_rd_valid);
 
 
 
@@ -631,9 +653,15 @@ module data_cache_mesi
 
     generate
       for(genvar i = 0; i<N_DCACHE_WAY; i++) begin
-        assign wb_rd_en[i]   = ~uncached_addr_range_en & ~wb_rd_en_last[i] &
+        assign wb_rd_en[i]   = ~uncached_addr_range_en & (
+                              (~wb_rd_en_last[i] &
                               (MemR_en_i | MemW_en_i) & cacheModified & (~TagHit & tag_ram_rd_valid[i]) &
-                              (i==replace_wyid);
+                              (i==replace_wyid))
+
+                              || (~wb_rd_en_last[i] &
+                              in_fence & cacheModified & (tag_ram_rd_valid[i]) &
+                              (i==fence_rd_way))
+                              );
       end
     endgenerate
 
@@ -641,16 +669,16 @@ module data_cache_mesi
     assign ori_line_addr = {tag_ram_qout_selected, reqIndex, {OFFSET_WIDTH{1'b0}}};
     assign l2_wb_en_o    = uncached_addr_range_en ? MemW_en_i /*& ~l2_ready_i*/
                           : (l2_wb_en_o_last & ~l2_ready_i_last) ? '1
-                          : (~l2_wb_en_o_last & ( wb_rd_en_last[replace_wyid] | ( wb_rd_en[replace_wyid] & data_ram_rd_valid[replace_wyid] ) ) );
+                          : (~l2_wb_en_o_last & ( wb_rd_en_last[wb_wyid] | ( wb_rd_en[wb_wyid] & data_ram_rd_valid[wb_wyid] ) ) );
     assign l2_wb_addr_o  = uncached_addr_range_en ? data_addr_i 
                           : ori_line_addr;
     assign l2_wb_data_o  = uncached_addr_range_en ? store_data_i
-                          : data_ram_qout[replace_wyid];
+                          : data_ram_qout[wb_wyid];
     // read miss
-    assign l2_rm_en_o    = uncached_addr_range_en ? readMiss_o & ~l2_valid_en_i & ~l2_ready_i_thisinst/*& ~rff_is_l2_resp*/ /*& l2_ready_i*/
+    assign l2_rm_en_o    = (uncached_addr_range_en ? readMiss_o & ~l2_valid_en_i & ~l2_ready_i_thisinst/*& ~rff_is_l2_resp*/ /*& l2_ready_i*/
                           : (TagHit ? (((MemR_en_i | MemW_en_i) & cacheInvalid) | (MemW_en_i & cacheShared))
                           : (MemR_en_i | MemW_en_i) & (cacheInvalid | cacheShared |cacheExclusive) )
-                          | (l2_wb_en_o_last_finished & l2_ready_i_last) | (l2_rm_en_o_last & ~l2_ready_i_last);
+                          | (l2_wb_en_o_last_finished & l2_ready_i_last) | (l2_rm_en_o_last & ~l2_ready_i_last)) & !in_fence;
     assign l2_rm_addr_o  = reqAddr; 
     //
     always_ff @ (posedge clk_i or negedge rst_ni) begin
@@ -661,6 +689,55 @@ module data_cache_mesi
     end
 
 
+    // ----------
+    // fence
+    // ----------
+    always_ff @(posedge clk_i or negedge rst_ni) begin
+      if(!rst_ni) begin
+        fence_state_q <= NO_FENCE;
+        fence_count_q <= '0;
+      end else begin
+        fence_state_q <= fence_state_d;
+        fence_count_q <= fence_count_d;
+      end
+    end 
+
+    always_comb begin
+      fence_state_d = fence_state_q;
+      fence_count_d = '0;
+      case(fence_state_q)
+        NO_FENCE: begin
+          if(fence_en_i) begin
+            fence_state_d = IN_FENCE;
+          end
+        end
+        IN_FENCE: begin
+          if(fence_count_q == 1 << ($clog2(MEM_DEPTH)+$clog2(N_DCACHE_WAY))) begin
+            fence_state_d = FINISH_FENCE;
+          end else if (((l2_wb_en_o && l2_ready_i && cacheModified) || !cacheModified) && tag_ram_rd_valid)begin
+            fence_count_d = fence_count_q + 1;
+          end else begin
+            fence_count_d = fence_count_q;
+          end
+        end
+        FINISH_FENCE: begin
+          fence_state_d = NO_FENCE;
+        end
+        default:;
+      endcase
+    end
+
+    assign in_fence       = fence_state_d == IN_FENCE;
+    assign in_fence_en_o  = in_fence;
+    assign finish_fence   = fence_state_d == FINISH_FENCE;
+    assign fence_rd_index = fence_count_q[$clog2(MEM_DEPTH)-1:0];
+    assign wb_wyid        = in_fence ? fence_rd_way : replace_wyid;
+`ifndef SINGLE_WAY
+    assign fence_rd_way   = fence_count_q[$clog2(MEM_DEPTH)+$clog2(N_DCACHE_WAY)-1:$clog2(MEM_DEPTH)];
+`else
+    assign fence_rd_way   = 0;
+`endif
+
 //==========================================================
   // Debug prints {{{
 // `ifndef SYNTHESIS
@@ -668,7 +745,7 @@ module data_cache_mesi
 //   unexpected_rm_resp: assert property (@(posedge clk_i) disable iff (!rst_ni !== '0) (l2_valid_en_i |-> l2_rm_en_o_last)) else `olog_fatal("RRV_DCACHE", $sformatf("%m: received dcache l2 resp with no request"));
 // `endif
 // `endif
-logic a_cache_addr;
-assign a_cache_addr = (data_addr_i >= 40'h8101fe20 && data_addr_i < 40'h8101fe40);
+// logic a_cache_addr;
+// assign a_cache_addr = (data_addr_i >= 40'h8101fe20 && data_addr_i < 40'h8101fe40);
   // }}}
 endmodule
