@@ -126,7 +126,7 @@ module rom_ideal
     logic a1, a2, a12_q;
     logic [31:0] exit_verilator;
 
-    assign a1 = (cc2mem_i.paddr == TOHOST_ADDR);
+    assign a1 = (cc2mem_i.paddr == TOHOST_ADDR) || (cc2mem_i.paddr == 32'h80003000); // for rv64uc-p-rvc, whose tohost is 80003000
     assign a2 = ((|cc2mem_i.data[31:0]) == 1'b1);
     always_ff @(posedge clk_i)begin
         a12_q <= a1 & a2;
@@ -166,7 +166,7 @@ module rom_ideal
             // $display("mcycle: %h", top_u.dut.ex_stage_u.csr_regfile_u.cycle_q);
             
             struct_addr = cc2mem_i.data[31:0];
-            
+            struct_addr = 12;
             // exit
             if (cc2mem_i.data[0:0] == 1'b1) begin
 `ifndef LAB_TEST

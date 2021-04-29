@@ -105,7 +105,11 @@ parameter BIT_PER_LINE = $clog2(ICACHE_LINE_WIDTH / 8);
       end
       // $display("Address: 0x%h, Data: 0x%h", image_addr, dut.rom_ideal_u.rom_q[image_addr >> BIT_PER_LINE]);
       // while (image_addr < 'h8002ffff)
+`ifdef U_TEST
+      while (image_addr < 'h8002ffff)
+`else
       while (image_addr < 'h8102ffff)
+`endif
       begin
         dut.rom_ideal_u.rom_q[image_addr >> BIT_PER_LINE][oneline_count*32 +: 32] = 32'd0;
         oneline_count = oneline_count + 1;

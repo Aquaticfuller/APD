@@ -1,5 +1,5 @@
-`define UNCACHED
-// `undef UNCACHED
+// `define UNCACHED
+`undef UNCACHED
 module cache_subsystem 
   import riscv_pkg::*;
   import apd_pkg::*;

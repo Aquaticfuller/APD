@@ -159,8 +159,8 @@ int main(int argc, char** argv)
     {
         if (judge[loop].test_result == FAILED_FUNC)
         {
-            printf("%3d:  %s\n", loop, test_files[loop]);
-            fprintf(fp, "%3d:  %s\n", loop, test_files[loop]);
+            printf("%3d:  %s, exit_code = 0x%x\n", loop, test_files[loop], judge[loop].exit_code);
+            fprintf(fp, "%3d:  %s, exit_code = 0x%x\n", loop, test_files[loop], judge[loop].exit_code);
             ret = 1;
         }
     }
@@ -211,12 +211,19 @@ judge_t run(
 
         top->clk = !top->clk;  // Toggle clock
 #ifdef U_TEST
-        judge.test_result = judge_pass(top->debug_o_wb_pc);
-        if(judge.test_result == BLANK && (top->exit_verilator != 0)) // normal exit
+        // judge.test_result = judge_pass(top->debug_o_wb_pc);
+        judge.test_result = BLANK;
+        if(judge.test_result == BLANK && (top->exit_verilator == 1)) // normal exit
         {
             judge.test_result = NORMAL_EXIT;
             judge.exit_code   = top->exit_verilator;
         }
+        else if(judge.test_result == BLANK && (top->exit_verilator != 0 && top->exit_verilator != 1)) // error exit
+        {
+            judge.test_result = FAILED_FUNC;
+            judge.exit_code   = top->exit_verilator;
+        }
+
         if(judge.test_result == BLANK) // continue
         {
         }
@@ -227,7 +234,7 @@ judge_t run(
         }
         else if(judge.test_result == FAILED_FUNC)// failed
         {
-            printf("Failed, Functional error   ");
+            printf("Failed, Functional error, exit_code = 0x%x   ", top->exit_verilator);
             break;
         }
         else if(judge.test_result == NORMAL_EXIT) // normal exit, can be seen as pass
@@ -324,7 +331,8 @@ judge_t loop_run(int loop, int argc, char** argv)
 
     
 #ifdef U_TEST
-    char str1[100] = "../test_program/isa_2/isa_verilator/";
+    // char str1[100] = "../test_program/isa_2/isa_verilator/";
+    char str1[100] = "../riscv-tests/isa/";
     strcat(str1,test_files[loop]);
 #else
     char str1[100];// = argv[1]; //"../test_program/isa_2/isa_verilator/rv64um-p-mul.bin";  // "../test_program/benchmarks/dhrystone.bin";

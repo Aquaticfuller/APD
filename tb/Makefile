@@ -9,7 +9,7 @@ RTL_EXSTAGE_PATH    = $(RTL_ROOT)/ex_stage
 RTL_LSU_PATH    	= $(RTL_ROOT)/load_store_unit
 RTL_LIB_PATH        = ../include
 
-BIN_PATH = test_program/isa_2/isa_verilator/rv64ui-p-sd#../64elfs/sample6430_elf64#test_program/isa_2/isa_verilator/rv64mi-p-illegal#test_program/benchmarks/dhrystone
+BIN_PATH = riscv-tests/isa/rv64uc-p-rvc#../64elfs/sample6430_elf64#test_program/isa_2/isa_verilator/rv64mi-p-illegal#test_program/benchmarks/dhrystone
 
 # verilator spike cosim
 SPIKE_LIB_PATH = ../mine_spike/riscv-isa-sim/build
@@ -63,7 +63,7 @@ default:
 vcs:
 	-mkdir obj_dir
 	make -j$(JOBS) -C ./test_program/benchmarks
-	make -j$(JOBS) -C ./test_program/isa XLEN=64
+	make -j$(JOBS) -C ./riscv-tests/isa XLEN=64
 	vcs -sverilog testbench.sv $(LIB_FILES) $(SIM_FILES) $(RTL_FILES) +incdir+../rtl/common +incdir+/opt/cad/synopsys/installs/syn/Q-2019.12-SP5-1/dw/sim_ver -full64 -debug_access+all
 	chmod -R 775 obj_dir
 
@@ -102,7 +102,8 @@ vcs_rust:
 
 
 verilator_run_test:
-	make -j$(JOBS) -C ./test_program/isa_2/isa_verilator XLEN=64
+	# make -j$(JOBS) -C ./test_program/isa_2/isa_verilator XLEN=64
+	make -j$(JOBS) -C ./riscv-tests/isa XLEN=64
 	-mkdir obj_dir
 	verilator --trace -DU_TEST -I"$(LIB_FILES)"   -Wno-fatal  --cc    $(VERILATOR_FILES) -CFLAGS "-DU_TEST" -LDFLAGS "-ldl -lpthread" --top-module "testbench"
 	make -j$(JOBS) -C obj_dir -f $(TOP_NAME).mk $(TOP_NAME)
