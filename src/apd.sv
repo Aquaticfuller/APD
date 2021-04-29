@@ -79,8 +79,8 @@ import apd_pkg::*;
         .clk_i          ( clk_i          ),
         .rst_ni         ( rst_ni         ),
         .flush_i        ( '0          ),       // TODO
-        .fr2ic_i        ( fr2ic          ),        // TODO
-        .ic2fr_o        ( ic2fr          ),
+        .fr2ic_i        ( '0          ),        // TODO
+        .ic2fr_o        (             ),
         .cc2mem_i       ( cc2mem         ), //TODO
         .mem2cc_o       ( mem2cc         ) //TODO
     );
@@ -233,6 +233,7 @@ import apd_pkg::*;
     ) cache_subsystem_u (
       .clk_i              ( clk_i               ),
       .rst_ni             ( rst_ni              ),
+      // dcache
       .dcache_enable_i    ( '1                  ),  // TODO, from CSR
       .dcache_flush_i     ( '0                  ),  // TODO, fence
       .dcache_fence_i     ( dcache_fence        ),
@@ -241,6 +242,12 @@ import apd_pkg::*;
       .dcache_req_ports_i ( lsu2dc_mid          ),
       .dcache_req_ports_o ( dcache_req_ports    ),
       .dcache_ready_o     ( dcache_ready        ),
+      // icache
+      .icache_enable_i    ( '1                  ),   // TODO, from CSR
+      .icache_fence_i     ( '0                  ),   // TODO, fence.i
+      .icache_req_i       ( fr2ic               ),
+      .icache_req_o       ( ic2fr               ),
+
       .cc2mem_o           ( cc2mem              ),
       .mem2cc_i           ( mem2cc              )
     );

@@ -68,9 +68,10 @@ module rom_ideal
     // end
     
     always_comb begin : read_rom_comb
+        rom_output = '0;
         if(!rst_ni) begin
             rom_output = '0;
-        end else begin
+        end else if(rom_valid_q && lsu_read_en) begin
             // $display("rom_read_index = %h", rom_read_index);
             rom_output =  rom_q[(rom_read_index >> apd_pkg::LOG_BYTE_PER_LINE)];
         end
@@ -88,9 +89,10 @@ module rom_ideal
     logic               same_line_en;
     always_ff @(posedge clk_i) begin
         mem2cc_q.data  <= rom_output;
-        mem2cc_q.valid <= rom_valid_q && lsu_read_en; // it is a valid load
+        mem2cc_q.valid <= rom_valid_q && lsu_read_en && !same_line_en; // it is a valid load
         mem2cc_q.ready <= rom_ready_q; // TODO
         mem2cc_q.paddr <= {cc2mem_i.paddr[riscv_pkg::VLEN-1:apd_pkg::LOG_BYTE_PER_LINE], {apd_pkg::LOG_BYTE_PER_LINE{1'b0}}};
+        mem2cc_q.dc_ic <= cc2mem_i.dc_ic;
     end
 
     always_ff @( posedge clk_i or negedge rst_ni) begin
@@ -166,7 +168,6 @@ module rom_ideal
             // $display("mcycle: %h", top_u.dut.ex_stage_u.csr_regfile_u.cycle_q);
             
             struct_addr = cc2mem_i.data[31:0];
-            struct_addr = 12;
             // exit
             if (cc2mem_i.data[0:0] == 1'b1) begin
 `ifndef LAB_TEST

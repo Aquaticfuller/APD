@@ -9,7 +9,7 @@ RTL_EXSTAGE_PATH    = $(RTL_ROOT)/ex_stage
 RTL_LSU_PATH    	= $(RTL_ROOT)/load_store_unit
 RTL_LIB_PATH        = ../include
 
-BIN_PATH = riscv-tests/isa/rv64uc-p-rvc#../64elfs/sample6430_elf64#test_program/isa_2/isa_verilator/rv64mi-p-illegal#test_program/benchmarks/dhrystone
+BIN_PATH = riscv-tests/isa/rv64ui-p-sd#../64elfs/sample6430_elf64#test_program/isa_2/isa_verilator/rv64mi-p-illegal#test_program/benchmarks/dhrystone
 
 # verilator spike cosim
 SPIKE_LIB_PATH = ../mine_spike/riscv-isa-sim/build
@@ -105,7 +105,7 @@ verilator_run_test:
 	# make -j$(JOBS) -C ./test_program/isa_2/isa_verilator XLEN=64
 	make -j$(JOBS) -C ./riscv-tests/isa XLEN=64
 	-mkdir obj_dir
-	verilator --trace -DU_TEST -I"$(LIB_FILES)"   -Wno-fatal  --cc    $(VERILATOR_FILES) -CFLAGS "-DU_TEST" -LDFLAGS "-ldl -lpthread" --top-module "testbench"
+	verilator --trace -DU_TEST -DV -I"$(LIB_FILES)"   -Wno-fatal  --cc    $(VERILATOR_FILES) -CFLAGS "-DU_TEST -DV" -LDFLAGS "-ldl -lpthread" --top-module "testbench"
 	make -j$(JOBS) -C obj_dir -f $(TOP_NAME).mk $(TOP_NAME)
 
 

@@ -188,6 +188,7 @@ package apd_pkg;
         cc_byte_mask_t              byte_mask;            // byte mask for data to store                
         logic                       uncached_en;        // TODO
         logic                       fence_en;
+        logic                       dc_ic;   // 0: dc, 1: ic
     } dcache_req_cc2mem_t;
 
     typedef struct packed {
@@ -195,6 +196,7 @@ package apd_pkg;
         logic                       valid;                  // the loaded data is valid
         cc_data_t                   data;                   
         logic [riscv_pkg::VLEN-1:0] paddr;                  // physical address out
+        logic                       dc_ic;   // 0: dc, 1: ic
     } dcache_req_mem2cc_t;
     
     // -------------------

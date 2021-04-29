@@ -36,13 +36,17 @@ module inst_buffer import apd_pkg::*;
     
     ib_entry_t [DEPTH-1:0]dff_inst_buf;
     
+    logic flush_q;
+    always_ff @(posedge clk_i) begin
+        flush_q <= flush_i;
+    end
     //synthesis translate_off
     //buffer pointer assertions go here
     `ifndef SYNTHESIS
     `ifndef VERILATOR
     chk_inst_re_i: assert property (@(posedge clk_i) disable iff (!rst_ni) (stall_i | flush_i) |-> !id_ready_i) else $error("%m: instruction buffer is not supposed to be read during pipeline stall_i and flush_i");
     
-    chk_free_cnt: assert property (@(posedge clk_i) disable iff (!rst_ni) rff_free_cnt <= DEPTH) else $error("%m: instruction buffer credit calculation overflow");
+    chk_free_cnt: assert property (@(posedge clk_i) disable iff (!rst_ni) rff_free_cnt <= DEPTH+32) else $error("%m: instruction buffer credit calculation overflow");
     
     chk_overflow: assert property (@(posedge clk_i) disable iff (!rst_ni) line_valid_i |-> (rff_rd_ptr != rff_wr_ptr || rff_free_cnt == DEPTH)) else $error("%m: instruction buffer overflow");
     `endif // VERILATOR
@@ -176,7 +180,7 @@ module inst_buffer import apd_pkg::*;
             if (rd_ptr_en) 
                     rff_rd_ptr <= rd_ptr_next;
     
-            if ((line_req_o & line_ready_i) | rd_ptr_en)
+            if ((line_req_o & line_ready_i) | rd_ptr_en | flush_q)
                     rff_free_cnt <= next_free_cnt;
     
             //even if the pipeline is stalled, we cannot lose data 
