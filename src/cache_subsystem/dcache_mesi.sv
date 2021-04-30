@@ -50,6 +50,7 @@ module data_cache_mesi
   
   output logic                       ready_o,
   output logic                       in_fence_en_o,
+  output logic                       finish_fence_en_o,
 
   // L2
   // L2 signals
@@ -440,7 +441,7 @@ module data_cache_mesi
                                             // |  readHit_EtoS    // E -> S // shift silently
                                             | (l2_wb_en_o & l2_ready_i)
                                             |  l2_rm_in_valid
-                                            | (MemW_en_i & (( l2_wb_en_o_last_finished & (i==replace_wyid) ) | write_same_line_en ) )
+                                            | (MemW_en_i & (( l2_wb_en_o_last_finished & (i==replace_wyid) ) | (write_same_line_en & tag_match_last[i]) ) )
                                             ); // Line from L2, I -> E
                                            // & ~valid_ram_rw_last[i];
       end
@@ -712,7 +713,7 @@ module data_cache_mesi
           end
         end
         IN_FENCE: begin
-          if(fence_count_q == 1 << ($clog2(MEM_DEPTH)+$clog2(N_DCACHE_WAY))) begin
+          if(fence_count_q == (1 << ($clog2(MEM_DEPTH)+$clog2(N_DCACHE_WAY))) ) begin
             fence_state_d = FINISH_FENCE;
           end else if (((l2_wb_en_o && l2_ready_i && cacheModified) || !cacheModified) && tag_ram_rd_valid)begin
             fence_count_d = fence_count_q + 1;
@@ -730,6 +731,7 @@ module data_cache_mesi
     assign in_fence       = fence_state_d == IN_FENCE;
     assign in_fence_en_o  = in_fence;
     assign finish_fence   = fence_state_d == FINISH_FENCE;
+    assign finish_fence_en_o = finish_fence;
     assign fence_rd_index = fence_count_q[$clog2(MEM_DEPTH)-1:0];
     assign wb_wyid        = in_fence ? fence_rd_way : replace_wyid;
 `ifndef SINGLE_WAY
@@ -748,4 +750,16 @@ module data_cache_mesi
 // logic a_cache_addr;
 // assign a_cache_addr = (data_addr_i >= 40'h8101fe20 && data_addr_i < 40'h8101fe40);
   // }}}
+
+  logic [N_DCACHE_WAY-1:0] a_sit;
+  genvar i;
+  generate
+    for(i = 0; i < N_DCACHE_WAY; i++) begin
+      assign a_sit[i] = (reqIndex == '0) && tag_ram_en[i] && tag_ram_rw[i];
+    end
+  endgenerate
+
+  logic a_sit_2;
+  assign a_sit_2 = (reqIndex == '0) && valid_ram_en[1] && valid_ram_rw[1];
+
 endmodule

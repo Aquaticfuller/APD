@@ -89,7 +89,7 @@ module rom_ideal
     logic               same_line_en;
     always_ff @(posedge clk_i) begin
         mem2cc_q.data  <= rom_output;
-        mem2cc_q.valid <= rom_valid_q && lsu_read_en && !same_line_en; // it is a valid load
+        mem2cc_q.valid <= rom_valid_q && lsu_read_en && !same_line_en && !flush_i; // it is a valid load
         mem2cc_q.ready <= rom_ready_q; // TODO
         mem2cc_q.paddr <= {cc2mem_i.paddr[riscv_pkg::VLEN-1:apd_pkg::LOG_BYTE_PER_LINE], {apd_pkg::LOG_BYTE_PER_LINE{1'b0}}};
         mem2cc_q.dc_ic <= cc2mem_i.dc_ic;

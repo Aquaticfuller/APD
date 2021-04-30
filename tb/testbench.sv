@@ -103,6 +103,11 @@ assign exit_verilator = top_u.dut.rom_ideal_u.exit_verilator;
 `endif
 
 
+// logic a_80001624;
+// assign a_80001624 = top_u.dut.is_stage_u.issue_u.wb_pc == 'h80001624;
+// always_ff @(posedge clk) begin
+//     if(a_80001624) $display("pc @ 80001624, time=%d", $time);
+// end
 
 top top_u
 (

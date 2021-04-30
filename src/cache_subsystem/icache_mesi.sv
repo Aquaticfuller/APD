@@ -133,7 +133,7 @@ module inst_cache_mesi
     logic   l2_wb_out_valid;
     // logic   l2_wb_in_valid;
     assign  l2_rm_out_valid = l2_rm_en_o;
-    assign  l2_rm_in_valid  = l2_rm_en_o_wait_last & l2_valid_en_i;
+    assign  l2_rm_in_valid  = (l2_rm_en_o_wait_last | l2_rm_en_o) & l2_valid_en_i;
     assign  l2_wb_out_valid = l2_wb_en_o & l2_ready_i;
 
     logic [ADDR_SIZE-1:0]         reqAddr;

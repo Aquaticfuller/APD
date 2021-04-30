@@ -78,7 +78,7 @@ import apd_pkg::*;
     ) rom_ideal_u (
         .clk_i          ( clk_i          ),
         .rst_ni         ( rst_ni         ),
-        .flush_i        ( '0          ),       // TODO
+        .flush_i        ( flush          ),       // TODO
         .fr2ic_i        ( '0          ),        // TODO
         .ic2fr_o        (             ),
         .cc2mem_i       ( cc2mem         ), //TODO
@@ -233,6 +233,7 @@ import apd_pkg::*;
     ) cache_subsystem_u (
       .clk_i              ( clk_i               ),
       .rst_ni             ( rst_ni              ),
+      .flush_i            ( flush               ),
       // dcache
       .dcache_enable_i    ( '1                  ),  // TODO, from CSR
       .dcache_flush_i     ( '0                  ),  // TODO, fence

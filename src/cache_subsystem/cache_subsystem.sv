@@ -12,6 +12,7 @@ module cache_subsystem
 (
   input logic                            clk_i,
   input logic                            rst_ni,
+  input logic                            flush_i,
 //   // I$ ------
 //   input  logic                           icache_enable_i,        // enable icache (or bypass e.g: in debug mode)
 //   input  logic                           icache_flush_i,         // flush the icache, flush and kill have to be asserted together
@@ -49,7 +50,7 @@ module cache_subsystem
     input  dcache_req_mem2cc_t           mem2cc_i
 );
 
-    // to memery interface
+    // to l2 interface
     logic                       l2_wb_en;
     logic [ADDR_SIZE-1:0]       l2_wb_addr;
     logic [DATA_WIDTH-1:0]      l2_wb_data;
@@ -72,7 +73,7 @@ module cache_subsystem
     logic  l1_ld_rd_en;
     logic  l1_st_wt_en;
     logic  dc_req_valid;
-    logic  dc_inst_finish_en, ic_inst_finish_en;
+    logic  dc_inst_finish_en, ic_inst_finish_en, l2_inst_finish_en;
     logic  dc_req_l2_valid, ic_req_l2_valid;
     
     assign cpu_ld_en          = dcache_req_ports_i[0].req_valid && !dcache_req_ports_i[0].data_we && !dcache_fence_i;
@@ -82,6 +83,7 @@ module cache_subsystem
     assign dc_req_valid       = l1_ld_rd_en || l1_st_wt_en;
     assign dc_inst_finish_en  = dc_req_valid ? (dcache_req_ports_o[0].data_rvalid || dcache_req_ports_o[1].data_wgrant) : '1;
     assign ic_inst_finish_en  = icache_req_i.req ? icache_req_o.valid : '1;
+    assign l2_inst_finish_en  = l1_to_l2.valid ? l2_to_l1.valid : '1;
 
     logic  l1_hit_en;
     logic  l1_hit_en_last;
@@ -149,11 +151,13 @@ module cache_subsystem
     end
     
     logic dc_ready; //TODO
-    logic in_fence_en;
+    logic l2_ready;
+    logic in_fence_en, finish_fence_en;
     data_cache_mesi #(
       .ADDR_SIZE(ADDR_SIZE), 
-      .LINE_BYTE(LINE_BYTE)
-    // .MEM_DEPTH(1024)
+      .LINE_BYTE(LINE_BYTE),
+      .MEM_DEPTH(512),
+      .N_DCACHE_WAY(2)
     ) data_cache_mesi_u(
     .clk_i                          ( clk_i                  ),
     .rst_ni                         ( rst_ni                 ),
@@ -171,9 +175,10 @@ module cache_subsystem
     .writeMiss_o                    ( l1_wt_miss_en          ),     // write miss
     .ready_o                        ( dc_ready               ),
     .in_fence_en_o                  ( in_fence_en            ),
+    .finish_fence_en_o              ( finish_fence_en        ),
     // L2
     // L2 signals
-    .l2_ready_i                     ( mem2cc_i.ready         ),
+    .l2_ready_i                     ( l2_to_l1.ready         ),
     // write back
     .l2_wb_en_o                     ( l2_wb_en               ),
     .l2_wb_addr_o                   ( l2_wb_addr             ),
@@ -181,9 +186,9 @@ module cache_subsystem
     // read miss
     .l2_rm_en_o                     ( l2_rm_en               ),
     .l2_rm_addr_o                   ( l2_rm_addr             ),
-    .l2_valid_en_i                  ( mem2cc_i.valid && !mem2cc_i.dc_ic        ),
-    .l2_addr_i                      ( mem2cc_i.paddr         ),
-    .l2_data_i                      ( mem2cc_i.data          ),
+    .l2_valid_en_i                  ( l2_to_l1.valid && !l2_to_l1.dc_ic        ),
+    .l2_addr_i                      ( l2_to_l1.paddr         ),
+    .l2_data_i                      ( l2_to_l1.data          ),
     // uncached
     .uncached_addr_range_en         ( uncached_addr_range_en ),
     .l2_mask_i                      ( '1                     ) // TODO
@@ -200,7 +205,7 @@ module cache_subsystem
 
 
     // to lsu interface
-    assign dcache_ready_o                     = uncached_addr_range_en ? (!cpu_ld_en && !cpu_st_en) || (cpu_ld_en && mem2cc_i.valid) || (cpu_st_en && mem2cc_i.ready && l2_wb_en_o_last) : dc_ready; // TODO
+    assign dcache_ready_o                     = uncached_addr_range_en ? (!cpu_ld_en && !cpu_st_en) || (cpu_ld_en && mem2cc_i.valid) || (cpu_st_en && mem2cc_i.ready && l2_wb_en_o_last) : dc_ready && l2_ready; // TODO
       // read
     assign dcache_req_ports_o[0].data_rdata   = uncached_addr_range_en ? mem2cc_i.data : cc_read_data;
     assign dcache_req_ports_o[0].data_rvalid  = uncached_addr_range_en ? cpu_ld_en && mem2cc_i.valid : l1_ld_rd_en && l1_hit_en;
@@ -231,8 +236,9 @@ module cache_subsystem
 
     inst_cache_mesi #(
       .ADDR_SIZE(ADDR_SIZE), 
-      .LINE_BYTE(LINE_BYTE)
-    // .MEM_DEPTH(1024)
+      .LINE_BYTE(LINE_BYTE),
+      .MEM_DEPTH(512),
+      .N_DCACHE_WAY(2)
     ) inst_cache_mesi_u(
     .clk_i                          ( clk_i                  ),
     .rst_ni                         ( rst_ni                 ),
@@ -252,7 +258,7 @@ module cache_subsystem
     .in_fence_en_o                  ( in_fencei_en           ),  // TODO, fence.i
     // L2
     // L2 signals
-    .l2_ready_i                     ( mem2cc_i.ready && !dc_req_l2_valid ), // dc has higher priority
+    .l2_ready_i                     ( l2_to_l1.ready && !dc_req_l2_valid ), // dc has higher priority
     // write back
     .l2_wb_en_o   (l2_wb_en_ic), // no need in ic
     .l2_wb_addr_o (l2_wb_addr_ic), // no need in ic
@@ -260,9 +266,9 @@ module cache_subsystem
     // read miss
     .l2_rm_en_o                     ( ic_l2_rm_en            ),
     .l2_rm_addr_o                   ( ic_l2_rm_addr          ),
-    .l2_valid_en_i                  ( mem2cc_i.valid && mem2cc_i.dc_ic        ),
-    .l2_addr_i                      ( mem2cc_i.paddr         ),
-    .l2_data_i                      ( mem2cc_i.data          ),
+    .l2_valid_en_i                  ( l2_to_l1.valid && l2_to_l1.dc_ic        ),
+    .l2_addr_i                      ( l2_to_l1.paddr         ),
+    .l2_data_i                      ( l2_to_l1.data          ),
     // uncached
     .uncached_addr_range_en         ( uncached_addr_range_en ),
     .l2_mask_i                      ( '1                     ) // TODO
@@ -276,22 +282,115 @@ module cache_subsystem
   };
 
 
+  // -----------
+  // L2 cache
+  // -----------
+  // to l2 interface
+  dcache_req_cc2mem_t l1_to_l2; //, l1_to_l2_q;
+  dcache_req_mem2cc_t l2_to_l1;
+  cc_data_t l2_load_data;
+  logic l2_ld_rd_en, l2_st_wt_en;
+  logic l2_rd_miss_en, l2_wt_miss_en;
+  logic l2_hit_en, l2_hit_en_last;
+  logic l2_in_fence_en;
 
-    // to memery interface
-    assign dc_req_l2_valid    = l2_wb_en || l2_rm_en || ((cpu_ld_en || cpu_st_en) && uncached_addr_range_en) ; // TODO, handling exception
-    assign ic_req_l2_valid    = ic_l2_rm_en;
+  assign l2_ld_rd_en       = l1_to_l2.valid && !l1_to_l2.rw_req;
+  assign l2_st_wt_en       = l1_to_l2.valid &&  l1_to_l2.rw_req;
+  assign l2_hit_en         = ((l2_ld_rd_en && !l2_rd_miss_en) || (l2_st_wt_en && !l2_wt_miss_en)) && (uncached_addr_range_en ? !l2_hit_en_last : '1);
+  always_ff @(posedge clk_i or negedge rst_ni) begin
+      if(!rst_ni) begin
+        l2_hit_en_last <= '0;
+        // l1_to_l2_q     <= '0;
+      end else begin
+        l2_hit_en_last <= l2_hit_en;
+        // l1_to_l2_q     <= l1_to_l2;
+      end
+    end
+
+  assign dc_req_l2_valid    = l2_wb_en || l2_rm_en || ((cpu_ld_en || cpu_st_en) && uncached_addr_range_en) ; // TODO, handling exception
+  assign ic_req_l2_valid    = ic_l2_rm_en;
+  
+  assign l1_to_l2.byte_mask = (l2_wb_en && !uncached_addr_range_en) ? {LINE_BYTE{1'b1}} : cc_write_mask;
+  assign l1_to_l2.data      = (l2_wb_en && !uncached_addr_range_en) ? l2_wb_data : cc_write_data;
+  assign l1_to_l2.paddr     = dc_req_l2_valid ? 
+                              ((l2_wb_en && !uncached_addr_range_en) ? l2_wb_addr
+                            : ((l2_rm_en && !uncached_addr_range_en) ? l2_rm_addr : dcache_req_data.address))
+                            : ic_l2_rm_addr;                                    // TODO, the vaddr from cpu need to be translated to paddr
+  assign l1_to_l2.rw_req    = dc_req_l2_valid ? (l2_wb_en || (cpu_st_en && uncached_addr_range_en)) : 0;
+  assign l1_to_l2.valid     = (dc_req_l2_valid || ic_req_l2_valid) && !flush_i; // TODO, ic req
+  assign l1_to_l2.uncached_en = uncached_addr_range_en;
+  assign l1_to_l2.fence_en  = in_fence_en;
+  assign l1_to_l2.dc_ic     = !dc_req_l2_valid && ic_req_l2_valid;
+
+  // to mem interface
+  logic                       mem_wb_en;
+  logic [ADDR_SIZE-1:0]       mem_wb_addr;
+  logic [DATA_WIDTH-1:0]      mem_wb_data;
+  logic                       mem_rm_en;
+  logic [ADDR_SIZE-1:0]       mem_rm_addr;
+
+  l2_cache_mesi #(
+      .ADDR_SIZE(ADDR_SIZE), 
+      .LINE_BYTE(LINE_BYTE),
+      .MEM_DEPTH(1024),
+      .N_DCACHE_WAY(4)
+    ) l2_cache_mesi_u(
+    .clk_i                          ( clk_i                  ),
+    .rst_ni                         ( rst_ni                 ),
+    .l2_inst_finish_en              ( l2_inst_finish_en      ),
+    .data_addr_i                    ( l1_to_l2.paddr         ), // TODO, the vaddr from cpu need to be translated to paddr
+    .store_data_i                   ( l1_to_l2.data          ), 
+    .load_data_o                    ( l2_load_data           ),
+    .CS                             ( '1                     ), // TODO
+    .MemR_en_i                      ( l2_ld_rd_en            ), 
+    .MemW_en_i                      ( l2_st_wt_en            ),
+    .byte_enable_i                  ( l1_to_l2.byte_mask     ),
+    .fence_en_i                     ( finish_fence_en && !uncached_addr_range_en ), // TODO
+
+    .readMiss_o                     ( l2_rd_miss_en          ),    // read miss
+    .writeMiss_o                    ( l2_wt_miss_en          ),     // write miss
+    .ready_o                        ( l2_ready               ),
+    .in_fence_en_o                  ( l2_in_fence_en         ),
+    // mem
+    // L2 signals
+    .l2_ready_i                     ( mem2cc_i.ready         ),
+    // write back
+    .l2_wb_en_o                     ( mem_wb_en              ),
+    .l2_wb_addr_o                   ( mem_wb_addr            ),
+    .l2_wb_data_o                   ( mem_wb_data            ),
+    // read miss
+    .l2_rm_en_o                     ( mem_rm_en              ),
+    .l2_rm_addr_o                   ( mem_rm_addr            ),
+    .l2_valid_en_i                  ( mem2cc_i.valid         ),
+    .l2_addr_i                      ( mem2cc_i.paddr         ),
+    .l2_data_i                      ( mem2cc_i.data          ),
+    // uncached
+    .uncached_addr_range_en         ( uncached_addr_range_en ),
+    .l2_mask_i                      ( '1                     ) // TODO
+  );
+
+    // to l1 interface
+  assign l2_to_l1 = '{
+      ready : l2_ready,
+      valid : l2_ld_rd_en && l2_hit_en,
+      data  : l2_load_data,
+      paddr : {{l1_to_l2.paddr[riscv_pkg::VLEN-1:$clog2(apd_pkg::ApdDefaultConfig.ICacheWidth / 8)]}, {$clog2(apd_pkg::ApdDefaultConfig.ICacheWidth / 8){1'b0}}}, // l1_to_l2.paddr
+      dc_ic : l1_to_l2.dc_ic
+  };
+
+  // ----------------------
+  // to memery interface
+  // ----------------------
     
-    assign cc2mem_o.byte_mask = (l2_wb_en && !uncached_addr_range_en) ? {LINE_BYTE{1'b1}} : cc_write_mask;
-    assign cc2mem_o.data      = (l2_wb_en && !uncached_addr_range_en) ? l2_wb_data : cc_write_data;
-    assign cc2mem_o.paddr     = dc_req_l2_valid ? 
-                                ((l2_wb_en && !uncached_addr_range_en) ? l2_wb_addr
-                              : ((l2_rm_en && !uncached_addr_range_en) ? l2_rm_addr : dcache_req_data.address))
-                              : ic_l2_rm_addr;                                    // TODO, the vaddr from cpu need to be translated to paddr
-    assign cc2mem_o.rw_req    = dc_req_l2_valid ? (l2_wb_en || (cpu_st_en && uncached_addr_range_en)) : 0;
-    assign cc2mem_o.valid     = dc_req_l2_valid || ic_req_l2_valid; // TODO, ic req
+    assign cc2mem_o.byte_mask = (mem_wb_en && !uncached_addr_range_en) ? {LINE_BYTE{1'b1}} : cc_write_mask;
+    assign cc2mem_o.data      = (mem_wb_en && !uncached_addr_range_en) ? mem_wb_data : cc_write_data;
+    assign cc2mem_o.paddr     = ((mem_wb_en && !uncached_addr_range_en) ? mem_wb_addr
+                              : ((mem_rm_en && !uncached_addr_range_en) ? mem_rm_addr : dcache_req_data.address));                                    // TODO, the vaddr from cpu need to be translated to paddr
+    assign cc2mem_o.rw_req    = mem_wb_en || (cpu_st_en && uncached_addr_range_en);
+    assign cc2mem_o.valid     = mem_wb_en || mem_rm_en || ((cpu_ld_en || cpu_st_en) && uncached_addr_range_en);
     assign cc2mem_o.uncached_en = uncached_addr_range_en;
-    assign cc2mem_o.fence_en  = in_fence_en;
-    assign cc2mem_o.dc_ic     = !dc_req_l2_valid && ic_req_l2_valid;
+    assign cc2mem_o.fence_en  = l2_in_fence_en;
+    assign cc2mem_o.dc_ic     = '1; //TODO
     // always @(*) begin
     //     $display("time: %d, flush = %h, clk = %h, rst = %h, cc2mem_o.rw_req = %h, l2_wb_en = %h,  cpu_st_en = %h, uncached_addr_range_en = %h, dcache_req_data.address = %h, l1_ld_rd_en = %h", 
     //     $time(), top_u.dut.flush, clk_i, rst_ni, cc2mem_o.rw_req, l2_wb_en,  cpu_st_en, uncached_addr_range_en, dcache_req_data.address, l1_ld_rd_en);
