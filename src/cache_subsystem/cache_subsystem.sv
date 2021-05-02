@@ -81,7 +81,7 @@ module cache_subsystem
     assign l1_ld_rd_en        = cpu_ld_en && !uncached_addr_range_en;
     assign l1_st_wt_en        = cpu_st_en && !uncached_addr_range_en;
     assign dc_req_valid       = l1_ld_rd_en || l1_st_wt_en;
-    assign dc_inst_finish_en  = dc_req_valid ? (dcache_req_ports_o[0].data_rvalid || dcache_req_ports_o[1].data_wgrant) : '1;
+    assign dc_inst_finish_en  = (dc_req_valid ? (dcache_req_ports_o[0].data_rvalid || dcache_req_ports_o[1].data_wgrant) : '1);// || (top_u.dut.csr_regfile_u.cycle_q == 'h8a04e);
     assign ic_inst_finish_en  = icache_req_i.req ? icache_req_o.valid : '1;
     assign l2_inst_finish_en  = l1_to_l2.valid ? l2_to_l1.valid : '1;
 
@@ -178,7 +178,7 @@ module cache_subsystem
     .finish_fence_en_o              ( finish_fence_en        ),
     // L2
     // L2 signals
-    .l2_ready_i                     ( l2_to_l1.ready         ),
+    .l2_ready_i                     ( l2_to_l1.ready && !(l2_to_l1.valid && l2_to_l1.dc_ic)        ),
     // write back
     .l2_wb_en_o                     ( l2_wb_en               ),
     .l2_wb_addr_o                   ( l2_wb_addr             ),
@@ -205,7 +205,7 @@ module cache_subsystem
 
 
     // to lsu interface
-    assign dcache_ready_o                     = uncached_addr_range_en ? (!cpu_ld_en && !cpu_st_en) || (cpu_ld_en && mem2cc_i.valid) || (cpu_st_en && mem2cc_i.ready && l2_wb_en_o_last) : dc_ready && l2_ready; // TODO
+    assign dcache_ready_o                     = uncached_addr_range_en ? (!cpu_ld_en && !cpu_st_en) || (cpu_ld_en && mem2cc_i.valid) || (cpu_st_en && mem2cc_i.ready && l2_wb_en_o_last) : dc_ready;// && l2_ready; // TODO
       // read
     assign dcache_req_ports_o[0].data_rdata   = uncached_addr_range_en ? mem2cc_i.data : cc_read_data;
     assign dcache_req_ports_o[0].data_rvalid  = uncached_addr_range_en ? cpu_ld_en && mem2cc_i.valid : l1_ld_rd_en && l1_hit_en;
@@ -258,7 +258,7 @@ module cache_subsystem
     .in_fence_en_o                  ( in_fencei_en           ),  // TODO, fence.i
     // L2
     // L2 signals
-    .l2_ready_i                     ( l2_to_l1.ready && !dc_req_l2_valid ), // dc has higher priority
+    .l2_ready_i                     ( l2_to_l1.ready && (!dc_req_l2_valid || (l2_to_l1.valid && l2_to_l1.dc_ic) ) ), // dc has higher priority
     // write back
     .l2_wb_en_o   (l2_wb_en_ic), // no need in ic
     .l2_wb_addr_o (l2_wb_addr_ic), // no need in ic
@@ -286,13 +286,16 @@ module cache_subsystem
   // L2 cache
   // -----------
   // to l2 interface
-  dcache_req_cc2mem_t l1_to_l2; //, l1_to_l2_q;
+  dcache_req_cc2mem_t l1_to_l2, l1_to_l2_q, l1_to_l2_select;
+  dcache_req_cc2mem_t l1_to_l2_in_func, l1_to_l2_in_handshake_d, l1_to_l2_in_handshake_q, l1_to_l2_in_func_test;
   dcache_req_mem2cc_t l2_to_l1;
+  logic l2_hand_shaked_d, l2_hand_shaked_q, l2_hand_shaked_q_q;
   cc_data_t l2_load_data;
   logic l2_ld_rd_en, l2_st_wt_en;
   logic l2_rd_miss_en, l2_wt_miss_en;
   logic l2_hit_en, l2_hit_en_last;
   logic l2_in_fence_en;
+  logic l2_read_same_line_en;
 
   assign l2_ld_rd_en       = l1_to_l2.valid && !l1_to_l2.rw_req;
   assign l2_st_wt_en       = l1_to_l2.valid &&  l1_to_l2.rw_req;
@@ -300,23 +303,51 @@ module cache_subsystem
   always_ff @(posedge clk_i or negedge rst_ni) begin
       if(!rst_ni) begin
         l2_hit_en_last <= '0;
-        // l1_to_l2_q     <= '0;
       end else begin
         l2_hit_en_last <= l2_hit_en;
-        // l1_to_l2_q     <= l1_to_l2;
       end
-    end
+  end
+
+  always_ff @(posedge clk_i or negedge rst_ni) begin
+      if(!rst_ni) begin
+        l1_to_l2_q     <= '0;
+      end else /*if(l2_to_l1.ready && l1_to_l2.valid)*/ begin
+        l1_to_l2_q     <= l1_to_l2;
+      end
+  end
+
+  assign l2_hand_shaked_d         = l2_hand_shaked_q ? !l2_to_l1.ready : l2_to_l1.ready && l1_to_l2.valid;
+  assign l1_to_l2_in_handshake_d  = l2_hand_shaked_q && !l2_hand_shaked_q_q ? l1_to_l2 : l1_to_l2_in_handshake_q;
+  always_ff @(posedge clk_i or negedge rst_ni) begin
+      if(!rst_ni) begin
+        l2_hand_shaked_q_q        <= '0;
+        l2_hand_shaked_q          <= '0;
+        l1_to_l2_in_handshake_q   <= '0;
+      end else begin
+        l2_hand_shaked_q_q        <= l2_hand_shaked_q;
+        l2_hand_shaked_q          <= l2_hand_shaked_d;
+        l1_to_l2_in_handshake_q   <= l1_to_l2_in_handshake_d;
+      end
+  end
+
+  logic a_test;
+  assign a_test = l2_hand_shaked_q && !l2_to_l1.ready;
+  assign l1_to_l2_in_func = (l2_to_l1.valid && l2_to_l1.dc_ic && dc_req_l2_valid) ? l1_to_l2_q
+                            :l1_to_l2//(a_test ? (l2_hand_shaked_q && !l2_hand_shaked_q_q ? l1_to_l2 : l1_to_l2_in_handshake_q) : l1_to_l2)
+                            ;
+  // assign l1_to_l2_in_func = a_test ? l1_to_l2 : l1_to_l2;
+  // assign l1_to_l2_in_func = l1_to_l2;
 
   assign dc_req_l2_valid    = l2_wb_en || l2_rm_en || ((cpu_ld_en || cpu_st_en) && uncached_addr_range_en) ; // TODO, handling exception
   assign ic_req_l2_valid    = ic_l2_rm_en;
   
   assign l1_to_l2.byte_mask = (l2_wb_en && !uncached_addr_range_en) ? {LINE_BYTE{1'b1}} : cc_write_mask;
   assign l1_to_l2.data      = (l2_wb_en && !uncached_addr_range_en) ? l2_wb_data : cc_write_data;
-  assign l1_to_l2.paddr     = dc_req_l2_valid ? 
+  assign l1_to_l2.paddr     = dc_req_l2_valid || !ic_req_l2_valid ? 
                               ((l2_wb_en && !uncached_addr_range_en) ? l2_wb_addr
                             : ((l2_rm_en && !uncached_addr_range_en) ? l2_rm_addr : dcache_req_data.address))
                             : ic_l2_rm_addr;                                    // TODO, the vaddr from cpu need to be translated to paddr
-  assign l1_to_l2.rw_req    = dc_req_l2_valid ? (l2_wb_en || (cpu_st_en && uncached_addr_range_en)) : 0;
+  assign l1_to_l2.rw_req    = dc_req_l2_valid || !ic_req_l2_valid ? (l2_wb_en || (cpu_st_en && uncached_addr_range_en)) : 0;
   assign l1_to_l2.valid     = (dc_req_l2_valid || ic_req_l2_valid) && !flush_i; // TODO, ic req
   assign l1_to_l2.uncached_en = uncached_addr_range_en;
   assign l1_to_l2.fence_en  = in_fence_en;
@@ -338,18 +369,19 @@ module cache_subsystem
     .clk_i                          ( clk_i                  ),
     .rst_ni                         ( rst_ni                 ),
     .l2_inst_finish_en              ( l2_inst_finish_en      ),
-    .data_addr_i                    ( l1_to_l2.paddr         ), // TODO, the vaddr from cpu need to be translated to paddr
-    .store_data_i                   ( l1_to_l2.data          ), 
+    .data_addr_i                    ( l1_to_l2_in_func.paddr         ), // TODO, the vaddr from cpu need to be translated to paddr
+    .store_data_i                   ( l1_to_l2_in_func.data          ), 
     .load_data_o                    ( l2_load_data           ),
     .CS                             ( '1                     ), // TODO
     .MemR_en_i                      ( l2_ld_rd_en            ), 
     .MemW_en_i                      ( l2_st_wt_en            ),
-    .byte_enable_i                  ( l1_to_l2.byte_mask     ),
+    .byte_enable_i                  ( l1_to_l2_in_func.byte_mask     ),
     .fence_en_i                     ( finish_fence_en && !uncached_addr_range_en ), // TODO
 
     .readMiss_o                     ( l2_rd_miss_en          ),    // read miss
     .writeMiss_o                    ( l2_wt_miss_en          ),     // write miss
     .ready_o                        ( l2_ready               ),
+    .read_same_line_en_o            ( l2_read_same_line_en   ),
     .in_fence_en_o                  ( l2_in_fence_en         ),
     // mem
     // L2 signals
@@ -370,12 +402,13 @@ module cache_subsystem
   );
 
     // to l1 interface
+  assign l1_to_l2_select = l2_read_same_line_en ? l1_to_l2 : l1_to_l2_q;
   assign l2_to_l1 = '{
       ready : l2_ready,
       valid : l2_ld_rd_en && l2_hit_en,
       data  : l2_load_data,
-      paddr : {{l1_to_l2.paddr[riscv_pkg::VLEN-1:$clog2(apd_pkg::ApdDefaultConfig.ICacheWidth / 8)]}, {$clog2(apd_pkg::ApdDefaultConfig.ICacheWidth / 8){1'b0}}}, // l1_to_l2.paddr
-      dc_ic : l1_to_l2.dc_ic
+      paddr : {{l1_to_l2_select.paddr[riscv_pkg::VLEN-1:$clog2(apd_pkg::ApdDefaultConfig.ICacheWidth / 8)]}, {$clog2(apd_pkg::ApdDefaultConfig.ICacheWidth / 8){1'b0}}}, // l1_to_l2.paddr
+      dc_ic : l1_to_l2_select.dc_ic
   };
 
   // ----------------------

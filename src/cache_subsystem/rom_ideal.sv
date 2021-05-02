@@ -131,7 +131,7 @@ module rom_ideal
     assign a1 = (cc2mem_i.paddr == TOHOST_ADDR) || (cc2mem_i.paddr == 32'h80003000); // for rv64uc-p-rvc, whose tohost is 80003000
     assign a2 = ((|cc2mem_i.data[31:0]) == 1'b1);
     always_ff @(posedge clk_i)begin
-        a12_q <= a1 & a2;
+        a12_q <= a1 & a2 & !cc2mem_i.fence_en;
     end
 
 `ifdef LAB_TEST
@@ -200,6 +200,7 @@ module rom_ideal
                     i           = 0;
                     cnt         = 0;
                     stop_printf = 1'b0;
+                    // $display("line_to_print: %h", rom_q[addr >> apd_pkg::LOG_BYTE_PER_LINE]);
                     while(stop_printf == 1'b0) begin
                         if (cnt >= len) begin
                             stop_printf = 1'b1;

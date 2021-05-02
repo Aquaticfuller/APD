@@ -189,9 +189,9 @@ module inst_cache_mesi
     assign cacheInvalid   = (valid_ram_qout_selected == Invalid) & valid_ram_rd_valid_selected;
     assign writeHit       = TagHit && (cacheModified | cacheExclusive); // write hit when M
     
-    assign readMiss_o     = MemR_en_i & (uncached_addr_range_en ? ~(/*~first_cycle_en &*/ l2_valid_en_i) : ( ~(readHit | l2_rm_in_valid | read_same_line_en) ) );
+    assign readMiss_o     = MemR_en_i & (uncached_addr_range_en ? ~(/*~first_cycle_en &*/ l2_valid_en_i) : ( ~(readHit | l2_rm_in_valid | read_same_line_en) | in_fence) );
     assign writeMiss_o    = MemW_en_i & (uncached_addr_range_en ? ~(l2_wb_en_o_last & l2_wb_out_valid/* & l2_ready_i*/) 
-                                                     : ( ~(writeHit | l2_rm_in_valid | write_same_line_en/*| l2_wb_en_o_last */ ) ) );
+                                                     : ( ~(writeHit | l2_rm_in_valid | write_same_line_en/*| l2_wb_en_o_last */ ) | in_fence) );
     
     logic readMiss_o_q, writeMiss_o_q;
     always_ff @( posedge clk_i or negedge rst_ni) begin
@@ -319,7 +319,7 @@ module inst_cache_mesi
   generate
     for(genvar i=0; i<N_DCACHE_WAY; i++) begin
       assign tag_match_last_next[i]  = TagHit ? tag_match[i] 
-                                          : write_same_line_en ? tag_match_last[i] : (i == replace_wyid);
+                                          : write_same_line_en ? tag_match_last[i] : (i == wb_wyid);
     end
   endgenerate
 
@@ -366,7 +366,7 @@ module inst_cache_mesi
 
     always_comb begin
       for(int i=0; i<N_DCACHE_WAY; i++) begin
-        // tag_ram_qout_matched[i] = {$bits(logic[TAG_WIDTH-1:0]){(TagHit ? tag_match[i] : (i==replace_wyid))}} & tag_ram_qout[i];
+        // tag_ram_qout_matched[i] = {$bits(logic[TAG_WIDTH-1:0]){(TagHit ? tag_match[i] : (i==wb_wyid))}} & tag_ram_qout[i];
         tag_ram_qout_matched[i] = {TAG_WIDTH{(TagHit ? tag_match[i] : (i==wb_wyid))}} & tag_ram_qout[i];
       end
     end
@@ -380,7 +380,7 @@ module inst_cache_mesi
 
     generate
       for(genvar i=0; i<N_DCACHE_WAY; i++) begin
-        assign tag_ram_en[i] = ~uncached_addr_range_en & (resp_valid & ((dc_new_inst_en & ~(write_same_line_en & MemW_en_i) ) | (tag_ram_rw[i] & ( TagHit ? tag_match[i] : (i==replace_wyid) ) ) ) || (in_fence && (i==wb_wyid)));
+        assign tag_ram_en[i] = ~uncached_addr_range_en & (resp_valid & ((dc_new_inst_en & ~(write_same_line_en & MemW_en_i) ) | (tag_ram_rw[i] & ( TagHit ? tag_match[i] : (i==wb_wyid) ) ) ) || (in_fence && (i==wb_wyid)));
         assign tag_ram_rw[i] = (l2_rm_in_valid & ~tag_ram_rw_last[i]) | (l2_wb_en_o_last_finished & MemW_en_i);
       end
     endgenerate
@@ -418,7 +418,7 @@ module inst_cache_mesi
 
     always_comb begin
       for(int i=0; i<N_DCACHE_WAY; i++) begin
-        valid_ram_qout_matched[i] = {$bits(lineStage){(TagHit ? tag_match[i] : (i==replace_wyid))}} & valid_ram_qout[i];
+        valid_ram_qout_matched[i] = {$bits(lineStage){(TagHit ? tag_match[i] : (i==wb_wyid))}} & valid_ram_qout[i];
       end
     end
 
@@ -429,18 +429,24 @@ module inst_cache_mesi
           valid_ram_qout_selected |= valid_ram_qout_matched[i];
         end 
       end else begin
-        valid_ram_qout_selected = valid_ram_qout[replace_wyid];
+        valid_ram_qout_selected = valid_ram_qout[wb_wyid];
       end
     end
     
     generate
       for(genvar i=0; i<N_DCACHE_WAY; i++) begin 
-        assign valid_ram_en[i] = ~uncached_addr_range_en & (resp_valid & (dc_new_inst_en | ( valid_ram_rw[i] & ( TagHit ? tag_match[i] : (i==replace_wyid) ) ) ) || (in_fence && (i==wb_wyid)) );
+        assign valid_ram_en[i] = ~uncached_addr_range_en & (resp_valid & (  
+                                                                            ( dc_new_inst_en & ~write_same_line_en )
+                                                                          | ( write_same_line_en & tag_match_last[i] )
+                                                                          | ( valid_ram_rw[i] & ( TagHit ? tag_match[i] : (i==wb_wyid) & ~write_same_line_en ) ) 
+                                                                          ) 
+                                                        || (in_fence && (i==wb_wyid)) );
         assign valid_ram_rw[i] = ~uncached_addr_range_en & ( writeHit_EtoM   // E -> M // shift silently
                                             // |  readHit_EtoS    // E -> S // shift silently
                                             | (l2_wb_en_o & l2_ready_i)
                                             |  l2_rm_in_valid
-                                            | (MemW_en_i & (( l2_wb_en_o_last_finished & (i==replace_wyid) ) | write_same_line_en ) )
+                                            | (MemW_en_i & (( l2_wb_en_o_last_finished & (i==wb_wyid) ) | write_same_line_en ) )
+                                            | (in_fence && atMESstage) // for fence flush
                                             ); // Line from L2, I -> E
                                            // & ~valid_ram_rw_last[i];
       end
@@ -494,18 +500,18 @@ module inst_cache_mesi
         assign data_ram_en[i]        = ~uncached_addr_range_en & ( 
                                               ( MemW_en_i & ( 
                                                     (writeHit & tag_match[i])                         // store with write hit
-                                                  | (l2_wb_en_o_last_finished & (i==replace_wyid))    // in write, after a write back, need to write new data into the cache line
+                                                  | (l2_wb_en_o_last_finished & (i==wb_wyid))    // in write, after a write back, need to write new data into the cache line
                                                   | (dc_new_inst_en & ~write_same_line_en)                  // read data at the first cycle of a inst if it does not hit to the same line as last one
                                                   | (write_same_line_en & tag_match_last[i])
                                                 ) 
                                               )              
                                             | ( MemR_en_i & (
                                                     dc_new_inst_en                  // read data at the first cycle of a inst if it does not hit to the same line as last one
-                                                  | (i==replace_wyid) 
+                                                  | (i==wb_wyid) 
                                                 ) 
                                               )  
                                             | ( l2_valid_en_i & (
-                                                    TagHit ? tag_match[i] : (i==replace_wyid)
+                                                    TagHit ? tag_match[i] : (i==wb_wyid)
                                                 ) 
                                               ) 
                                             | wb_rd_en[i] 
@@ -656,11 +662,11 @@ module inst_cache_mesi
         assign wb_rd_en[i]   = ~uncached_addr_range_en & (
                               (~wb_rd_en_last[i] &
                               (MemR_en_i | MemW_en_i) & cacheModified & (~TagHit & tag_ram_rd_valid[i]) &
-                              (i==replace_wyid))
+                              (i==wb_wyid))
 
                               || (~wb_rd_en_last[i] &
                               in_fence & cacheModified & (tag_ram_rd_valid[i]) &
-                              (i==fence_rd_way))
+                              (i==wb_wyid))
                               );
       end
     endgenerate
@@ -712,7 +718,7 @@ module inst_cache_mesi
           end
         end
         IN_FENCE: begin
-          if(fence_count_q == 1 << ($clog2(MEM_DEPTH)+$clog2(N_DCACHE_WAY))) begin
+          if(fence_count_q == (1 << ($clog2(MEM_DEPTH)+$clog2(N_DCACHE_WAY))) ) begin
             fence_state_d = FINISH_FENCE;
           end else if (((l2_wb_en_o && l2_ready_i && cacheModified) || !cacheModified) && tag_ram_rd_valid)begin
             fence_count_d = fence_count_q + 1;
