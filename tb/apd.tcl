@@ -1,13 +1,13 @@
 # Begin_DVE_Session_Save_Info
 # DVE full session
-# Saved on Sun May 2 21:19:21 2021
+# Saved on Sun May 2 22:57:13 2021
 # Designs open: 1
 #   V1: vcdplus.vpd
 # Toplevel windows open: 2
 # 	TopLevel.1
 # 	TopLevel.2
-#   Source.1: testbench.top_u.dut.cache_subsystem_u
-#   Wave.1: 225 signals
+#   Source.1: testbench.top_u.dut.cache_subsystem_u.l2_cache_mesi_u
+#   Wave.1: 241 signals
 #   Group count = 17
 #   Group global signal count = 3
 #   Group id signal count = 15
@@ -23,7 +23,7 @@
 #   Group csr signal count = 7
 #   Group control signal count = 4
 #   Group regfile signal count = 1
-#   Group printf signal count = 59
+#   Group printf signal count = 75
 #   Group fence signal count = 35
 #   Group Group1 signal count = 0
 # End_DVE_Session_Save_Info
@@ -183,7 +183,7 @@ if {![gui_exist_window -window TopLevel.2]} {
 } else { 
     set TopLevel.2 TopLevel.2
 }
-gui_show_window -window ${TopLevel.2} -show_state maximized -rect {{2629 109} {5116 1484}}
+gui_show_window -window ${TopLevel.2} -show_state maximized -rect {{2658 64} {5145 1439}}
 
 # ToolBar settings
 gui_set_toolbar_attributes -toolbar {TimeOperations} -dock_state top
@@ -231,7 +231,7 @@ gui_sync_global -id ${TopLevel.2} -option true
 # MDI window settings
 set Wave.1 [gui_create_window -type {Wave}  -parent ${TopLevel.2}]
 gui_show_window -window ${Wave.1} -show_state maximized
-gui_update_layout -id ${Wave.1} {{show_state maximized} {dock_state undocked} {dock_on_new_line false} {child_wave_left 732} {child_wave_right 1750} {child_wave_colname 227} {child_wave_colvalue 501} {child_wave_col1 0} {child_wave_col2 1}}
+gui_update_layout -id ${Wave.1} {{show_state maximized} {dock_state undocked} {dock_on_new_line false} {child_wave_left 732} {child_wave_right 1750} {child_wave_colname 207} {child_wave_colvalue 521} {child_wave_col1 0} {child_wave_col2 1}}
 
 # End MDI window settings
 
@@ -272,117 +272,118 @@ gui_set_time_units 1ps
 # Global: Signal Groups
 gui_load_child_values {testbench.top_u.dut.control_u}
 gui_load_child_values {testbench.top_u.dut.ex_stage_u}
-gui_load_child_values {testbench.top_u.dut.cache_subsystem_u.l2_cache_mesi_u}
 gui_load_child_values {testbench}
 gui_load_child_values {testbench.top_u.dut.is_stage_u.issue_u.regfile_u}
 gui_load_child_values {testbench.top_u.dut.csr_regfile_u}
+gui_load_child_values {testbench.top_u.dut.cache_subsystem_u}
 gui_load_child_values {testbench.top_u.dut.is_stage_u.pick_u}
 gui_load_child_values {testbench.top_u.dut.cache_subsystem_u.inst_cache_mesi_u}
 gui_load_child_values {testbench.top_u.dut.ex_stage_u.mult_u.i_div}
 gui_load_child_values {testbench.top_u.dut.genblk1[0].fifo_u}
 
 
-set _session_group_624 global
-gui_sg_create "$_session_group_624"
-set global "$_session_group_624"
+set _session_group_709 global
+gui_sg_create "$_session_group_709"
+set global "$_session_group_709"
 
-gui_sg_addsignal -group "$_session_group_624" { testbench.clk testbench.rstn testbench.top_u.dut.is_stage_u.pick_u.flush_i }
+gui_sg_addsignal -group "$_session_group_709" { testbench.clk testbench.rstn testbench.top_u.dut.is_stage_u.pick_u.flush_i }
 
-set _session_group_625 id
-gui_sg_create "$_session_group_625"
-set id "$_session_group_625"
+set _session_group_710 id
+gui_sg_create "$_session_group_710"
+set id "$_session_group_710"
 
-gui_sg_addsignal -group "$_session_group_625" { {testbench.top_u.dut.id_stage_u.genblk2[0].decoder_u.ex_i} riscv_pkg.OpcodeSystem {testbench.top_u.dut.id_stage_u.genblk2[0].decoder_u.instr.rtype.opcode} {testbench.top_u.dut.id_stage_u.genblk2[0].decoder_u.instr} {testbench.top_u.dut.id_stage_u.genblk2[0].decoder_u.instr.itype.funct3} {testbench.top_u.dut.id_stage_u.genblk2[0].decoder_u.instr.itype.imm} {testbench.top_u.dut.id_stage_u.genblk2[0].decoder_u.instruction_o.fu} {testbench.top_u.dut.id_stage_u.genblk2[0].decoder_u.ebreak} {testbench.top_u.dut.id_stage_u.genblk2[0].decoder_u.instr} {testbench.top_u.dut.id_stage_u.genblk2[0].decoder_u.instruction_o.op} {testbench.top_u.dut.id_stage_u.genblk2[0].decoder_u.instruction_o.fu} {testbench.top_u.dut.id_stage_u.genblk2[0].decoder_u.illegal_instr} {testbench.top_u.dut.id_stage_u.genblk2[0].decoder_u.instr.itype.rs1} {testbench.top_u.dut.id_stage_u.genblk2[0].decoder_u.instr.itype.rd} {testbench.top_u.dut.id_stage_u.genblk2[0].decoder_u.priv_lvl_i} }
+gui_sg_addsignal -group "$_session_group_710" { {testbench.top_u.dut.id_stage_u.genblk2[0].decoder_u.ex_i} riscv_pkg.OpcodeSystem {testbench.top_u.dut.id_stage_u.genblk2[0].decoder_u.instr.rtype.opcode} {testbench.top_u.dut.id_stage_u.genblk2[0].decoder_u.instr} {testbench.top_u.dut.id_stage_u.genblk2[0].decoder_u.instr.itype.funct3} {testbench.top_u.dut.id_stage_u.genblk2[0].decoder_u.instr.itype.imm} {testbench.top_u.dut.id_stage_u.genblk2[0].decoder_u.instruction_o.fu} {testbench.top_u.dut.id_stage_u.genblk2[0].decoder_u.ebreak} {testbench.top_u.dut.id_stage_u.genblk2[0].decoder_u.instr} {testbench.top_u.dut.id_stage_u.genblk2[0].decoder_u.instruction_o.op} {testbench.top_u.dut.id_stage_u.genblk2[0].decoder_u.instruction_o.fu} {testbench.top_u.dut.id_stage_u.genblk2[0].decoder_u.illegal_instr} {testbench.top_u.dut.id_stage_u.genblk2[0].decoder_u.instr.itype.rs1} {testbench.top_u.dut.id_stage_u.genblk2[0].decoder_u.instr.itype.rd} {testbench.top_u.dut.id_stage_u.genblk2[0].decoder_u.priv_lvl_i} }
 gui_set_radix -radix {decimal} -signals {V1:riscv_pkg.OpcodeSystem}
 gui_set_radix -radix {unsigned} -signals {V1:riscv_pkg.OpcodeSystem}
 
-set _session_group_626 id2is_fifo
-gui_sg_create "$_session_group_626"
-set id2is_fifo "$_session_group_626"
+set _session_group_711 id2is_fifo
+gui_sg_create "$_session_group_711"
+set id2is_fifo "$_session_group_711"
 
-gui_sg_addsignal -group "$_session_group_626" { {testbench.top_u.dut.genblk1[0].fifo_u.pop_i} {testbench.top_u.dut.genblk1[0].fifo_u.push_i} {testbench.top_u.dut.genblk1[0].fifo_u.read_pointer_q} {testbench.top_u.dut.genblk1[0].fifo_u.write_pointer_q} {testbench.top_u.dut.genblk1[0].fifo_u.data_o.sbe.pc} {testbench.top_u.dut.genblk1[0].fifo_u.mem_q} {testbench.top_u.dut.genblk1[0].fifo_u.mem_q[0].sbe.pc} {testbench.top_u.dut.genblk1[0].fifo_u.mem_q[1].sbe.pc} {testbench.top_u.dut.genblk1[0].fifo_u.mem_q[2].sbe.pc} {testbench.top_u.dut.genblk1[0].fifo_u.mem_q[3].sbe.pc} {testbench.top_u.dut.genblk1[0].fifo_u.data_o} }
+gui_sg_addsignal -group "$_session_group_711" { {testbench.top_u.dut.genblk1[0].fifo_u.pop_i} {testbench.top_u.dut.genblk1[0].fifo_u.push_i} {testbench.top_u.dut.genblk1[0].fifo_u.read_pointer_q} {testbench.top_u.dut.genblk1[0].fifo_u.write_pointer_q} {testbench.top_u.dut.genblk1[0].fifo_u.data_o.sbe.pc} {testbench.top_u.dut.genblk1[0].fifo_u.mem_q} {testbench.top_u.dut.genblk1[0].fifo_u.mem_q[0].sbe.pc} {testbench.top_u.dut.genblk1[0].fifo_u.mem_q[1].sbe.pc} {testbench.top_u.dut.genblk1[0].fifo_u.mem_q[2].sbe.pc} {testbench.top_u.dut.genblk1[0].fifo_u.mem_q[3].sbe.pc} {testbench.top_u.dut.genblk1[0].fifo_u.data_o} }
 
-set _session_group_627 is_pick
-gui_sg_create "$_session_group_627"
-set is_pick "$_session_group_627"
+set _session_group_712 is_pick
+gui_sg_create "$_session_group_712"
+set is_pick "$_session_group_712"
 
-gui_sg_addsignal -group "$_session_group_627" { testbench.top_u.dut.is_stage_u.pick_u.pick_entry_o.sbe.pc testbench.top_u.dut.is_stage_u.pick_u.pick_entry_o testbench.top_u.dut.is_stage_u.pick_u.pick_entry_valid_o testbench.top_u.dut.is_stage_u.pick_u.is_ready_i testbench.top_u.dut.is_stage_u.pick_u.fifo_empty_i testbench.top_u.dut.is_stage_u.pick_u.inst_entry_id2is_i {testbench.top_u.dut.is_stage_u.pick_u.inst_entry_id2is_i.issue_inst[0].sbe.pc} {testbench.top_u.dut.is_stage_u.pick_u.inst_entry_id2is_i.issue_inst[1].sbe.pc} testbench.top_u.dut.is_stage_u.pick_u.id2is_ptr_q testbench.top_u.dut.is_stage_u.pick_u.pick_ready_o }
+gui_sg_addsignal -group "$_session_group_712" { testbench.top_u.dut.is_stage_u.pick_u.pick_entry_o.sbe.pc testbench.top_u.dut.is_stage_u.pick_u.pick_entry_o testbench.top_u.dut.is_stage_u.pick_u.pick_entry_valid_o testbench.top_u.dut.is_stage_u.pick_u.is_ready_i testbench.top_u.dut.is_stage_u.pick_u.fifo_empty_i testbench.top_u.dut.is_stage_u.pick_u.inst_entry_id2is_i {testbench.top_u.dut.is_stage_u.pick_u.inst_entry_id2is_i.issue_inst[0].sbe.pc} {testbench.top_u.dut.is_stage_u.pick_u.inst_entry_id2is_i.issue_inst[1].sbe.pc} testbench.top_u.dut.is_stage_u.pick_u.id2is_ptr_q testbench.top_u.dut.is_stage_u.pick_u.pick_ready_o }
 
-set _session_group_628 is_issue
-gui_sg_create "$_session_group_628"
-set is_issue "$_session_group_628"
+set _session_group_713 is_issue
+gui_sg_create "$_session_group_713"
+set is_issue "$_session_group_713"
 
-gui_sg_addsignal -group "$_session_group_628" { testbench.top_u.dut.is_stage_u.issue_u.is2ex_o testbench.top_u.dut.is_stage_u.issue_u.is2ex_valid_o testbench.top_u.dut.is_stage_u.issue_u.ex_ready_i testbench.top_u.dut.is_stage_u.issue_u.commit_valid_i testbench.top_u.dut.is_stage_u.issue_u.the_inst_at_ex.fu testbench.top_u.dut.is_stage_u.issue_u.issue_valid_d testbench.top_u.dut.is_stage_u.issue_u.rs1_pending_en testbench.top_u.dut.is_stage_u.issue_u.rs2_pending_en }
+gui_sg_addsignal -group "$_session_group_713" { testbench.top_u.dut.is_stage_u.issue_u.is2ex_o testbench.top_u.dut.is_stage_u.issue_u.is2ex_valid_o testbench.top_u.dut.is_stage_u.issue_u.ex_ready_i testbench.top_u.dut.is_stage_u.issue_u.commit_valid_i testbench.top_u.dut.is_stage_u.issue_u.the_inst_at_ex.fu testbench.top_u.dut.is_stage_u.issue_u.issue_valid_d testbench.top_u.dut.is_stage_u.issue_u.rs1_pending_en testbench.top_u.dut.is_stage_u.issue_u.rs2_pending_en }
 
-set _session_group_629 ex_from_is
-gui_sg_create "$_session_group_629"
-set ex_from_is "$_session_group_629"
+set _session_group_714 ex_from_is
+gui_sg_create "$_session_group_714"
+set ex_from_is "$_session_group_714"
 
-gui_sg_addsignal -group "$_session_group_629" { testbench.top_u.dut.ex_stage_u.is_entry_i.pc testbench.top_u.dut.ex_stage_u.is_entry_i testbench.top_u.dut.ex_stage_u.is_entry_valid_i }
+gui_sg_addsignal -group "$_session_group_714" { testbench.top_u.dut.ex_stage_u.is_entry_i.pc testbench.top_u.dut.ex_stage_u.is_entry_i testbench.top_u.dut.ex_stage_u.is_entry_valid_i }
 
-set _session_group_630 ex_fu_mul
-gui_sg_create "$_session_group_630"
-set ex_fu_mul "$_session_group_630"
+set _session_group_715 ex_fu_mul
+gui_sg_create "$_session_group_715"
+set ex_fu_mul "$_session_group_715"
 
-gui_sg_addsignal -group "$_session_group_630" { testbench.top_u.dut.ex_stage_u.mult_valid testbench.top_u.dut.ex_stage_u.mult_ready testbench.top_u.dut.ex_stage_u.commit_valid_o testbench.top_u.dut.ex_stage_u.mult_result testbench.top_u.dut.ex_stage_u.mult_data testbench.top_u.dut.ex_stage_u.ex_entry_q testbench.top_u.dut.ex_stage_u.ex_entry_q.pc }
+gui_sg_addsignal -group "$_session_group_715" { testbench.top_u.dut.ex_stage_u.mult_valid testbench.top_u.dut.ex_stage_u.mult_ready testbench.top_u.dut.ex_stage_u.commit_valid_o testbench.top_u.dut.ex_stage_u.mult_result testbench.top_u.dut.ex_stage_u.mult_data testbench.top_u.dut.ex_stage_u.ex_entry_q testbench.top_u.dut.ex_stage_u.ex_entry_q.pc }
 
-set _session_group_631 ex_fu_div
-gui_sg_create "$_session_group_631"
-set ex_fu_div "$_session_group_631"
+set _session_group_716 ex_fu_div
+gui_sg_create "$_session_group_716"
+set ex_fu_div "$_session_group_716"
 
-gui_sg_addsignal -group "$_session_group_631" { testbench.top_u.dut.ex_stage_u.mult_u.i_div.op_a_i testbench.top_u.dut.ex_stage_u.mult_u.i_div.op_b_i testbench.top_u.dut.ex_stage_u.mult_u.i_div.in_vld_i testbench.top_u.dut.ex_stage_u.mult_u.i_div.in_rdy_o testbench.top_u.dut.ex_stage_u.mult_u.i_div.flush_i testbench.top_u.dut.ex_stage_u.mult_u.i_div.out_vld_o testbench.top_u.dut.ex_stage_u.mult_u.i_div.out_rdy_i testbench.top_u.dut.ex_stage_u.mult_u.i_div.res_o testbench.top_u.dut.ex_stage_u.mult_u.i_div.state_q }
+gui_sg_addsignal -group "$_session_group_716" { testbench.top_u.dut.ex_stage_u.mult_u.i_div.op_a_i testbench.top_u.dut.ex_stage_u.mult_u.i_div.op_b_i testbench.top_u.dut.ex_stage_u.mult_u.i_div.in_vld_i testbench.top_u.dut.ex_stage_u.mult_u.i_div.in_rdy_o testbench.top_u.dut.ex_stage_u.mult_u.i_div.flush_i testbench.top_u.dut.ex_stage_u.mult_u.i_div.out_vld_o testbench.top_u.dut.ex_stage_u.mult_u.i_div.out_rdy_i testbench.top_u.dut.ex_stage_u.mult_u.i_div.res_o testbench.top_u.dut.ex_stage_u.mult_u.i_div.state_q }
 
-set _session_group_632 ex_fu_alu
-gui_sg_create "$_session_group_632"
-set ex_fu_alu "$_session_group_632"
+set _session_group_717 ex_fu_alu
+gui_sg_create "$_session_group_717"
+set ex_fu_alu "$_session_group_717"
 
-gui_sg_addsignal -group "$_session_group_632" { testbench.top_u.dut.ex_stage_u.alu_data testbench.top_u.dut.ex_stage_u.alu_result testbench.top_u.dut.ex_stage_u.alu_branch_res }
+gui_sg_addsignal -group "$_session_group_717" { testbench.top_u.dut.ex_stage_u.alu_data testbench.top_u.dut.ex_stage_u.alu_result testbench.top_u.dut.ex_stage_u.alu_branch_res }
 
-set _session_group_633 dcache
-gui_sg_create "$_session_group_633"
-set dcache "$_session_group_633"
+set _session_group_718 dcache
+gui_sg_create "$_session_group_718"
+set dcache "$_session_group_718"
 
-gui_sg_addsignal -group "$_session_group_633" { testbench.top_u.dut.cache_subsystem_u.cc2mem_o testbench.top_u.dut.rom_ideal_u.mem2cc_o testbench.top_u.dut.cache_subsystem_u.data_cache_mesi_u.ready_o testbench.top_u.dut.cache_subsystem_u.data_cache_mesi_u.l2_wb_addr_o testbench.top_u.dut.cache_subsystem_u.data_cache_mesi_u.tag_ram_en testbench.top_u.dut.cache_subsystem_u.data_cache_mesi_u.tag_ram_rw testbench.top_u.dut.cache_subsystem_u.data_cache_mesi_u.reqIndex testbench.top_u.dut.cache_subsystem_u.data_cache_mesi_u.fence_rd_index testbench.top_u.dut.cache_subsystem_u.data_cache_mesi_u.fence_count_q testbench.top_u.dut.cache_subsystem_u.data_cache_mesi_u.cacheModified testbench.top_u.dut.cache_subsystem_u.data_cache_mesi_u.valid_ram_qout testbench.top_u.dut.cache_subsystem_u.data_cache_mesi_u.tag_ram_rd_valid testbench.top_u.dut.cache_subsystem_u.data_cache_mesi_u.in_fence testbench.top_u.dut.cache_subsystem_u.data_cache_mesi_u.fence_count_q testbench.top_u.dut.cache_subsystem_u.data_cache_mesi_u.l2_wb_en_o testbench.top_u.dut.cache_subsystem_u.data_cache_mesi_u.l2_ready_i testbench.top_u.dut.cache_subsystem_u.l2_wb_en testbench.top_u.dut.cache_subsystem_u.l2_rm_en testbench.top_u.dut.rom_ideal_u.struct_addr testbench.top_u.dut.cache_subsystem_u.data_cache_mesi_u.MemR_en_i testbench.top_u.dut.cache_subsystem_u.data_cache_mesi_u.MemW_en_i testbench.top_u.dut.cache_subsystem_u.dcache_fence_i testbench.top_u.dut.ex_stage_u.load_store_unit_u.lsu_data_in_fun testbench.top_u.dut.ex_stage_u.load_store_unit_u.req_valid_i testbench.top_u.dut.ex_stage_u.load_store_unit_u.fence_en_i testbench.top_u.dut.cache_subsystem_u.data_cache_mesi_u.wb_rd_en_last testbench.top_u.dut.cache_subsystem_u.data_cache_mesi_u.wb_rd_en testbench.top_u.dut.cache_subsystem_u.data_cache_mesi_u.data_ram_rd_valid testbench.top_u.dut.cache_subsystem_u.data_cache_mesi_u.wb_wyid testbench.top_u.dut.cache_subsystem_u.data_cache_mesi_u.wb_rd_en_last testbench.top_u.dut.cache_subsystem_u.data_cache_mesi_u.in_fence testbench.top_u.dut.cache_subsystem_u.data_cache_mesi_u.cacheModified testbench.top_u.dut.cache_subsystem_u.data_cache_mesi_u.tag_ram_rd_valid testbench.top_u.dut.cache_subsystem_u.data_cache_mesi_u.fence_rd_way testbench.top_u.dut.cache_subsystem_u.data_cache_mesi_u.valid_ram_en testbench.top_u.dut.cache_subsystem_u.data_cache_mesi_u.valid_ram_rw testbench.top_u.dut.cache_subsystem_u.data_cache_mesi_u.reqIndex testbench.top_u.dut.cache_subsystem_u.data_cache_mesi_u.valid_ram_qout testbench.top_u.dut.cache_subsystem_u.data_cache_mesi_u.valid_ram_qout_selected testbench.top_u.dut.cache_subsystem_u.data_cache_mesi_u.valid_ram_rd_valid_selected testbench.top_u.dut.cache_subsystem_u.data_cache_mesi_u.l2_wb_en_o_last testbench.top_u.dut.cache_subsystem_u.data_cache_mesi_u.wb_rd_en_last testbench.top_u.dut.cache_subsystem_u.data_cache_mesi_u.wb_rd_en testbench.top_u.dut.cache_subsystem_u.data_cache_mesi_u.data_ram_rd_valid testbench.top_u.dut.cache_subsystem_u.data_cache_mesi_u.wb_wyid testbench.top_u.dut.cache_subsystem_u.data_cache_mesi_u.valid_ram_rd_valid testbench.top_u.dut.cache_subsystem_u.dcache_fence_i testbench.top_u.dut.cache_subsystem_u.l2_wb_en testbench.top_u.dut.cache_subsystem_u.l2_rm_en }
+gui_sg_addsignal -group "$_session_group_718" { testbench.top_u.dut.cache_subsystem_u.cc2mem_o testbench.top_u.dut.rom_ideal_u.mem2cc_o testbench.top_u.dut.cache_subsystem_u.data_cache_mesi_u.ready_o testbench.top_u.dut.cache_subsystem_u.data_cache_mesi_u.l2_wb_addr_o testbench.top_u.dut.cache_subsystem_u.data_cache_mesi_u.tag_ram_en testbench.top_u.dut.cache_subsystem_u.data_cache_mesi_u.tag_ram_rw testbench.top_u.dut.cache_subsystem_u.data_cache_mesi_u.reqIndex testbench.top_u.dut.cache_subsystem_u.data_cache_mesi_u.fence_rd_index testbench.top_u.dut.cache_subsystem_u.data_cache_mesi_u.fence_count_q testbench.top_u.dut.cache_subsystem_u.data_cache_mesi_u.cacheModified testbench.top_u.dut.cache_subsystem_u.data_cache_mesi_u.valid_ram_qout testbench.top_u.dut.cache_subsystem_u.data_cache_mesi_u.tag_ram_rd_valid testbench.top_u.dut.cache_subsystem_u.data_cache_mesi_u.in_fence testbench.top_u.dut.cache_subsystem_u.data_cache_mesi_u.fence_count_q testbench.top_u.dut.cache_subsystem_u.data_cache_mesi_u.l2_wb_en_o testbench.top_u.dut.cache_subsystem_u.data_cache_mesi_u.l2_ready_i testbench.top_u.dut.cache_subsystem_u.l2_wb_en testbench.top_u.dut.cache_subsystem_u.l2_rm_en testbench.top_u.dut.rom_ideal_u.struct_addr testbench.top_u.dut.cache_subsystem_u.data_cache_mesi_u.MemR_en_i testbench.top_u.dut.cache_subsystem_u.data_cache_mesi_u.MemW_en_i testbench.top_u.dut.cache_subsystem_u.dcache_fence_i testbench.top_u.dut.ex_stage_u.load_store_unit_u.lsu_data_in_fun testbench.top_u.dut.ex_stage_u.load_store_unit_u.req_valid_i testbench.top_u.dut.ex_stage_u.load_store_unit_u.fence_en_i testbench.top_u.dut.cache_subsystem_u.data_cache_mesi_u.wb_rd_en_last testbench.top_u.dut.cache_subsystem_u.data_cache_mesi_u.wb_rd_en testbench.top_u.dut.cache_subsystem_u.data_cache_mesi_u.data_ram_rd_valid testbench.top_u.dut.cache_subsystem_u.data_cache_mesi_u.wb_wyid testbench.top_u.dut.cache_subsystem_u.data_cache_mesi_u.wb_rd_en_last testbench.top_u.dut.cache_subsystem_u.data_cache_mesi_u.in_fence testbench.top_u.dut.cache_subsystem_u.data_cache_mesi_u.cacheModified testbench.top_u.dut.cache_subsystem_u.data_cache_mesi_u.tag_ram_rd_valid testbench.top_u.dut.cache_subsystem_u.data_cache_mesi_u.fence_rd_way testbench.top_u.dut.cache_subsystem_u.data_cache_mesi_u.valid_ram_en testbench.top_u.dut.cache_subsystem_u.data_cache_mesi_u.valid_ram_rw testbench.top_u.dut.cache_subsystem_u.data_cache_mesi_u.reqIndex testbench.top_u.dut.cache_subsystem_u.data_cache_mesi_u.valid_ram_qout testbench.top_u.dut.cache_subsystem_u.data_cache_mesi_u.valid_ram_qout_selected testbench.top_u.dut.cache_subsystem_u.data_cache_mesi_u.valid_ram_rd_valid_selected testbench.top_u.dut.cache_subsystem_u.data_cache_mesi_u.l2_wb_en_o_last testbench.top_u.dut.cache_subsystem_u.data_cache_mesi_u.wb_rd_en_last testbench.top_u.dut.cache_subsystem_u.data_cache_mesi_u.wb_rd_en testbench.top_u.dut.cache_subsystem_u.data_cache_mesi_u.data_ram_rd_valid testbench.top_u.dut.cache_subsystem_u.data_cache_mesi_u.wb_wyid testbench.top_u.dut.cache_subsystem_u.data_cache_mesi_u.valid_ram_rd_valid testbench.top_u.dut.cache_subsystem_u.dcache_fence_i testbench.top_u.dut.cache_subsystem_u.l2_wb_en testbench.top_u.dut.cache_subsystem_u.l2_rm_en }
 
-set _session_group_634 ex2wb
-gui_sg_create "$_session_group_634"
-set ex2wb "$_session_group_634"
+set _session_group_719 ex2wb
+gui_sg_create "$_session_group_719"
+set ex2wb "$_session_group_719"
 
-gui_sg_addsignal -group "$_session_group_634" { testbench.top_u.dut.ex_stage_u.ex2wb_o }
+gui_sg_addsignal -group "$_session_group_719" { testbench.top_u.dut.ex_stage_u.ex2wb_o }
 
-set _session_group_635 csr
-gui_sg_create "$_session_group_635"
-set csr "$_session_group_635"
+set _session_group_720 csr
+gui_sg_create "$_session_group_720"
+set csr "$_session_group_720"
 
-gui_sg_addsignal -group "$_session_group_635" { testbench.top_u.dut.ex_stage_u.is_entry_i.ex testbench.top_u.dut.ex_stage_u.csr_data testbench.top_u.dut.csr_regfile_u.mstatus_q testbench.top_u.dut.csr_regfile_u.csr_rdata testbench.top_u.dut.csr_regfile_u.epc_o testbench.top_u.dut.csr_regfile_u.eret_o testbench.top_u.dut.csr_regfile_u.cycle_q }
+gui_sg_addsignal -group "$_session_group_720" { testbench.top_u.dut.ex_stage_u.is_entry_i.ex testbench.top_u.dut.ex_stage_u.csr_data testbench.top_u.dut.csr_regfile_u.mstatus_q testbench.top_u.dut.csr_regfile_u.csr_rdata testbench.top_u.dut.csr_regfile_u.epc_o testbench.top_u.dut.csr_regfile_u.eret_o testbench.top_u.dut.csr_regfile_u.cycle_q }
 
-set _session_group_636 control
-gui_sg_create "$_session_group_636"
-set control "$_session_group_636"
+set _session_group_721 control
+gui_sg_create "$_session_group_721"
+set control "$_session_group_721"
 
-gui_sg_addsignal -group "$_session_group_636" { testbench.top_u.dut.control_u.resolved_branch_valid_i testbench.top_u.dut.control_u.resolved_branch_i testbench.top_u.dut.control_u.flush_o testbench.top_u.dut.control_u.flush_pc_o }
+gui_sg_addsignal -group "$_session_group_721" { testbench.top_u.dut.control_u.resolved_branch_valid_i testbench.top_u.dut.control_u.resolved_branch_i testbench.top_u.dut.control_u.flush_o testbench.top_u.dut.control_u.flush_pc_o }
 
-set _session_group_637 regfile
-gui_sg_create "$_session_group_637"
-set regfile "$_session_group_637"
+set _session_group_722 regfile
+gui_sg_create "$_session_group_722"
+set regfile "$_session_group_722"
 
-gui_sg_addsignal -group "$_session_group_637" { testbench.top_u.dut.is_stage_u.issue_u.regfile_u.mem }
+gui_sg_addsignal -group "$_session_group_722" { testbench.top_u.dut.is_stage_u.issue_u.regfile_u.mem }
 
-set _session_group_638 printf
-gui_sg_create "$_session_group_638"
-set printf "$_session_group_638"
+set _session_group_723 printf
+gui_sg_create "$_session_group_723"
+set printf "$_session_group_723"
 
-gui_sg_addsignal -group "$_session_group_638" { testbench.top_u.dut.rom_ideal_u.a1 testbench.top_u.dut.rom_ideal_u.a2 testbench.top_u.dut.rom_ideal_u.a12_q testbench.top_u.dut.rom_ideal_u.cc2mem_i testbench.top_u.dut.cache_subsystem_u.l1_ld_rd_en testbench.top_u.dut.cache_subsystem_u.dcache_req_data testbench.top_u.dut.cache_subsystem_u.l1_to_l2 testbench.top_u.dut.cache_subsystem_u.l2_to_l1 testbench.top_u.dut.cache_subsystem_u.l2_cache_mesi_u.readMiss_o testbench.top_u.dut.cache_subsystem_u.l2_cache_mesi_u.MemR_en_i testbench.top_u.dut.cache_subsystem_u.l2_cache_mesi_u.uncached_addr_range_en testbench.top_u.dut.cache_subsystem_u.l2_cache_mesi_u.readHit testbench.top_u.dut.cache_subsystem_u.l2_cache_mesi_u.l2_rm_in_valid testbench.top_u.dut.cache_subsystem_u.l2_cache_mesi_u.read_same_line_en testbench.top_u.dut.cache_subsystem_u.l2_rm_en testbench.top_u.dut.cache_subsystem_u.l2_to_l1.ready testbench.top_u.dut.cache_subsystem_u.l2_cache_mesi_u.reqIndex testbench.top_u.dut.cache_subsystem_u.l1_to_l2_in_handshake_q testbench.top_u.dut.cache_subsystem_u.l2_hand_shaked_q testbench.top_u.dut.cache_subsystem_u.l1_to_l2_in_handshake_q testbench.top_u.dut.cache_subsystem_u.l1_to_l2_in_func testbench.top_u.dut.cache_subsystem_u.l2_read_same_line_en testbench.top_u.dut.cache_subsystem_u.l2_hand_shaked_d testbench.top_u.dut.cache_subsystem_u.l2_hand_shaked_q testbench.top_u.dut.cache_subsystem_u.l2_to_l1.ready testbench.top_u.dut.cache_subsystem_u.l1_to_l2_in_handshake_q testbench.top_u.dut.cache_subsystem_u.l1_to_l2 testbench.top_u.dut.cache_subsystem_u.a_test testbench.top_u.dut.cache_subsystem_u.l1_to_l2_in_handshake_q testbench.top_u.dut.cache_subsystem_u.l1_to_l2_in_handshake_d testbench.top_u.dut.cache_subsystem_u.data_cache_mesi_u.TagHit testbench.top_u.dut.cache_subsystem_u.data_cache_mesi_u.cacheInvalid testbench.top_u.dut.cache_subsystem_u.data_cache_mesi_u.valid_ram_en testbench.top_u.dut.cache_subsystem_u.data_cache_mesi_u.valid_ram_rw testbench.top_u.dut.cache_subsystem_u.data_cache_mesi_u.valid_ram_qout testbench.top_u.dut.cache_subsystem_u.data_cache_mesi_u.valid_ram_rd_valid_selected testbench.top_u.dut.cache_subsystem_u.data_cache_mesi_u.valid_ram_rd_valid testbench.top_u.dut.cache_subsystem_u.data_cache_mesi_u.resp_valid testbench.top_u.dut.cache_subsystem_u.data_cache_mesi_u.dc_new_inst_en testbench.top_u.dut.cache_subsystem_u.inst_cache_mesi_u.l2_rm_en_o testbench.top_u.dut.cache_subsystem_u.inst_cache_mesi_u.TagHit testbench.top_u.dut.cache_subsystem_u.inst_cache_mesi_u.cacheInvalid testbench.top_u.dut.cache_subsystem_u.inst_cache_mesi_u.l2_wb_en_o_last_finished testbench.top_u.dut.cache_subsystem_u.inst_cache_mesi_u.l2_rm_en_o_last testbench.top_u.dut.cache_subsystem_u.inst_cache_mesi_u.l2_ready_i_last testbench.top_u.dut.cache_subsystem_u.l1_to_l2_in_func testbench.top_u.dut.cache_subsystem_u.l2_to_l1.ready testbench.top_u.dut.cache_subsystem_u.rst_ni testbench.top_u.dut.cache_subsystem_u.l1_to_l2.valid testbench.top_u.dut.cache_subsystem_u.l2_to_l1.ready testbench.top_u.dut.cache_subsystem_u.dcache_req_data testbench.top_u.dut.cache_subsystem_u.l1_st_wt_en testbench.top_u.dut.rom_ideal_u.struct_addr testbench.top_u.dut.rom_ideal_u.addr testbench.top_u.dut.cache_subsystem_u.l2_cache_mesi_u.MemR_en_i testbench.top_u.dut.cache_subsystem_u.l2_cache_mesi_u.readMiss_o testbench.top_u.dut.cache_subsystem_u.l2_inst_finish_en testbench.top_u.dut.cache_subsystem_u.l2_cache_mesi_u.write_same_line_en testbench.top_u.dut.cache_subsystem_u.l2_cache_mesi_u.read_same_line_en }
+gui_sg_addsignal -group "$_session_group_723" { testbench.top_u.dut.rom_ideal_u.a1 testbench.top_u.dut.rom_ideal_u.a2 testbench.top_u.dut.rom_ideal_u.a12_q testbench.top_u.dut.rom_ideal_u.cc2mem_i testbench.top_u.dut.cache_subsystem_u.l1_ld_rd_en testbench.top_u.dut.cache_subsystem_u.dcache_req_data testbench.top_u.dut.cache_subsystem_u.l1_to_l2 testbench.top_u.dut.cache_subsystem_u.l2_to_l1 testbench.top_u.dut.cache_subsystem_u.l2_cache_mesi_u.readMiss_o testbench.top_u.dut.cache_subsystem_u.l2_cache_mesi_u.MemR_en_i testbench.top_u.dut.cache_subsystem_u.l2_cache_mesi_u.uncached_addr_range_en testbench.top_u.dut.cache_subsystem_u.l2_cache_mesi_u.readHit testbench.top_u.dut.cache_subsystem_u.l2_cache_mesi_u.l2_rm_in_valid testbench.top_u.dut.cache_subsystem_u.l2_cache_mesi_u.read_same_line_en testbench.top_u.dut.cache_subsystem_u.l2_rm_en testbench.top_u.dut.cache_subsystem_u.l2_to_l1.ready testbench.top_u.dut.cache_subsystem_u.l2_cache_mesi_u.reqIndex testbench.top_u.dut.cache_subsystem_u.l1_to_l2_in_handshake_q testbench.top_u.dut.cache_subsystem_u.l2_hand_shaked_q testbench.top_u.dut.cache_subsystem_u.l1_to_l2_in_handshake_q testbench.top_u.dut.cache_subsystem_u.l1_to_l2_in_func testbench.top_u.dut.cache_subsystem_u.l2_read_same_line_en testbench.top_u.dut.cache_subsystem_u.dc_req_l2_valid testbench.top_u.dut.cache_subsystem_u.ic_req_l2_valid testbench.top_u.dut.cache_subsystem_u.l2_cache_mesi_u.reqAddr testbench.top_u.dut.cache_subsystem_u.l2_cache_mesi_u.MemR_en_i testbench.top_u.dut.cache_subsystem_u.l2_cache_mesi_u.l2_inst_finish_en testbench.top_u.dut.cache_subsystem_u.l2_cache_mesi_u.cacheModified testbench.top_u.dut.cache_subsystem_u.l2_cache_mesi_u.cacheExclusive testbench.top_u.dut.cache_subsystem_u.l2_cache_mesi_u.cacheShared testbench.top_u.dut.cache_subsystem_u.l2_cache_mesi_u.cacheInvalid testbench.top_u.dut.cache_subsystem_u.l2_cache_mesi_u.readMiss_o testbench.top_u.dut.cache_subsystem_u.l2_cache_mesi_u.readHit testbench.top_u.dut.cache_subsystem_u.l2_cache_mesi_u.l2_rm_in_valid testbench.top_u.dut.cache_subsystem_u.l2_cache_mesi_u.read_same_line_en testbench.top_u.dut.cache_subsystem_u.l2_cache_mesi_u.tag_index_hit testbench.top_u.dut.cache_subsystem_u.l2_cache_mesi_u.reqTag testbench.top_u.dut.cache_subsystem_u.l2_cache_mesi_u.reqIndex testbench.top_u.dut.cache_subsystem_u.l2_hand_shaked_d testbench.top_u.dut.cache_subsystem_u.l2_hand_shaked_q testbench.top_u.dut.cache_subsystem_u.l2_to_l1.ready testbench.top_u.dut.cache_subsystem_u.l1_to_l2_in_handshake_q testbench.top_u.dut.cache_subsystem_u.l1_to_l2 testbench.top_u.dut.cache_subsystem_u.a_test testbench.top_u.dut.cache_subsystem_u.l1_to_l2_in_handshake_q testbench.top_u.dut.cache_subsystem_u.l1_to_l2_in_handshake_d testbench.top_u.dut.cache_subsystem_u.data_cache_mesi_u.TagHit testbench.top_u.dut.cache_subsystem_u.data_cache_mesi_u.cacheInvalid testbench.top_u.dut.cache_subsystem_u.data_cache_mesi_u.valid_ram_en testbench.top_u.dut.cache_subsystem_u.data_cache_mesi_u.valid_ram_rw testbench.top_u.dut.cache_subsystem_u.data_cache_mesi_u.valid_ram_qout testbench.top_u.dut.cache_subsystem_u.data_cache_mesi_u.valid_ram_rd_valid_selected testbench.top_u.dut.cache_subsystem_u.data_cache_mesi_u.valid_ram_rd_valid testbench.top_u.dut.cache_subsystem_u.data_cache_mesi_u.resp_valid testbench.top_u.dut.cache_subsystem_u.data_cache_mesi_u.dc_new_inst_en testbench.top_u.dut.cache_subsystem_u.inst_cache_mesi_u.l2_rm_en_o testbench.top_u.dut.cache_subsystem_u.inst_cache_mesi_u.TagHit testbench.top_u.dut.cache_subsystem_u.inst_cache_mesi_u.cacheInvalid testbench.top_u.dut.cache_subsystem_u.inst_cache_mesi_u.l2_wb_en_o_last_finished testbench.top_u.dut.cache_subsystem_u.inst_cache_mesi_u.l2_rm_en_o_last testbench.top_u.dut.cache_subsystem_u.inst_cache_mesi_u.l2_ready_i_last testbench.top_u.dut.cache_subsystem_u.l1_to_l2_in_func testbench.top_u.dut.cache_subsystem_u.l2_to_l1.ready testbench.top_u.dut.cache_subsystem_u.rst_ni testbench.top_u.dut.cache_subsystem_u.l1_to_l2.valid testbench.top_u.dut.cache_subsystem_u.l2_to_l1.ready }
+gui_sg_addsignal -group "$_session_group_723" { testbench.top_u.dut.cache_subsystem_u.dcache_req_data testbench.top_u.dut.cache_subsystem_u.l1_st_wt_en testbench.top_u.dut.rom_ideal_u.struct_addr testbench.top_u.dut.rom_ideal_u.addr testbench.top_u.dut.cache_subsystem_u.l2_cache_mesi_u.MemR_en_i testbench.top_u.dut.cache_subsystem_u.l2_cache_mesi_u.readMiss_o testbench.top_u.dut.cache_subsystem_u.l2_inst_finish_en testbench.top_u.dut.cache_subsystem_u.l2_cache_mesi_u.write_same_line_en testbench.top_u.dut.cache_subsystem_u.l2_cache_mesi_u.read_same_line_en }
 
-set _session_group_639 fence
-gui_sg_create "$_session_group_639"
-set fence "$_session_group_639"
+set _session_group_724 fence
+gui_sg_create "$_session_group_724"
+set fence "$_session_group_724"
 
-gui_sg_addsignal -group "$_session_group_639" { testbench.top_u.dut.cache_subsystem_u.in_fence_en testbench.top_u.dut.cache_subsystem_u.l2_in_fence_en testbench.top_u.dut.cache_subsystem_u.l2_wb_en testbench.top_u.dut.cache_subsystem_u.l2_to_l1.ready testbench.top_u.dut.cache_subsystem_u.finish_fence_en testbench.top_u.dut.cache_subsystem_u.data_cache_mesi_u.wb_rd_en testbench.top_u.dut.cache_subsystem_u.data_cache_mesi_u.data_ram_rd_valid testbench.top_u.dut.cache_subsystem_u.data_cache_mesi_u.wb_wyid testbench.top_u.dut.cache_subsystem_u.data_cache_mesi_u.in_fence testbench.top_u.dut.cache_subsystem_u.data_cache_mesi_u.cacheModified testbench.top_u.dut.cache_subsystem_u.data_cache_mesi_u.valid_ram_en testbench.top_u.dut.cache_subsystem_u.data_cache_mesi_u.valid_ram_rw testbench.top_u.dut.cache_subsystem_u.data_cache_mesi_u.reqIndex testbench.top_u.dut.cache_subsystem_u.data_cache_mesi_u.valid_ram_qout testbench.top_u.dut.cache_subsystem_u.data_cache_mesi_u.valid_ram_rd_valid_selected testbench.top_u.dut.cache_subsystem_u.data_cache_mesi_u.cacheModified testbench.top_u.dut.cache_subsystem_u.data_cache_mesi_u.valid_ram_qout_selected testbench.top_u.dut.cache_subsystem_u.data_cache_mesi_u.TagHit testbench.top_u.dut.cache_subsystem_u.data_cache_mesi_u.replace_wyid testbench.top_u.dut.cache_subsystem_u.l2_cache_mesi_u.l2_wb_en_o testbench.top_u.dut.cache_subsystem_u.cc2mem_o testbench.top_u.dut.cache_subsystem_u.l2_cache_mesi_u.valid_ram_en testbench.top_u.dut.cache_subsystem_u.l2_cache_mesi_u.valid_ram_rw testbench.top_u.dut.cache_subsystem_u.l2_cache_mesi_u.cacheLineValid_next testbench.top_u.dut.cache_subsystem_u.l2_cache_mesi_u.wb_wyid testbench.top_u.dut.cache_subsystem_u.l2_cache_mesi_u.write_same_line_en testbench.top_u.dut.cache_subsystem_u.l2_cache_mesi_u.valid_ram_rw testbench.top_u.dut.cache_subsystem_u.l2_cache_mesi_u.TagHit testbench.top_u.dut.cache_subsystem_u.l2_cache_mesi_u.replace_wyid testbench.top_u.dut.cache_subsystem_u.l2_cache_mesi_u.cacheModified testbench.top_u.dut.cache_subsystem_u.l2_cache_mesi_u.cacheExclusive testbench.top_u.dut.cache_subsystem_u.l2_cache_mesi_u.cacheShared testbench.top_u.dut.cache_subsystem_u.l2_cache_mesi_u.cacheInvalid testbench.top_u.dut.cache_subsystem_u.l2_cache_mesi_u.fence_rd_index testbench.top_u.dut.cache_subsystem_u.l2_cache_mesi_u.atMESstage }
+gui_sg_addsignal -group "$_session_group_724" { testbench.top_u.dut.cache_subsystem_u.in_fence_en testbench.top_u.dut.cache_subsystem_u.l2_in_fence_en testbench.top_u.dut.cache_subsystem_u.l2_wb_en testbench.top_u.dut.cache_subsystem_u.l2_to_l1.ready testbench.top_u.dut.cache_subsystem_u.finish_fence_en testbench.top_u.dut.cache_subsystem_u.data_cache_mesi_u.wb_rd_en testbench.top_u.dut.cache_subsystem_u.data_cache_mesi_u.data_ram_rd_valid testbench.top_u.dut.cache_subsystem_u.data_cache_mesi_u.wb_wyid testbench.top_u.dut.cache_subsystem_u.data_cache_mesi_u.in_fence testbench.top_u.dut.cache_subsystem_u.data_cache_mesi_u.cacheModified testbench.top_u.dut.cache_subsystem_u.data_cache_mesi_u.valid_ram_en testbench.top_u.dut.cache_subsystem_u.data_cache_mesi_u.valid_ram_rw testbench.top_u.dut.cache_subsystem_u.data_cache_mesi_u.reqIndex testbench.top_u.dut.cache_subsystem_u.data_cache_mesi_u.valid_ram_qout testbench.top_u.dut.cache_subsystem_u.data_cache_mesi_u.valid_ram_rd_valid_selected testbench.top_u.dut.cache_subsystem_u.data_cache_mesi_u.cacheModified testbench.top_u.dut.cache_subsystem_u.data_cache_mesi_u.valid_ram_qout_selected testbench.top_u.dut.cache_subsystem_u.data_cache_mesi_u.TagHit testbench.top_u.dut.cache_subsystem_u.data_cache_mesi_u.replace_wyid testbench.top_u.dut.cache_subsystem_u.l2_cache_mesi_u.l2_wb_en_o testbench.top_u.dut.cache_subsystem_u.cc2mem_o testbench.top_u.dut.cache_subsystem_u.l2_cache_mesi_u.valid_ram_en testbench.top_u.dut.cache_subsystem_u.l2_cache_mesi_u.valid_ram_rw testbench.top_u.dut.cache_subsystem_u.l2_cache_mesi_u.cacheLineValid_next testbench.top_u.dut.cache_subsystem_u.l2_cache_mesi_u.wb_wyid testbench.top_u.dut.cache_subsystem_u.l2_cache_mesi_u.write_same_line_en testbench.top_u.dut.cache_subsystem_u.l2_cache_mesi_u.valid_ram_rw testbench.top_u.dut.cache_subsystem_u.l2_cache_mesi_u.TagHit testbench.top_u.dut.cache_subsystem_u.l2_cache_mesi_u.replace_wyid testbench.top_u.dut.cache_subsystem_u.l2_cache_mesi_u.cacheModified testbench.top_u.dut.cache_subsystem_u.l2_cache_mesi_u.cacheExclusive testbench.top_u.dut.cache_subsystem_u.l2_cache_mesi_u.cacheShared testbench.top_u.dut.cache_subsystem_u.l2_cache_mesi_u.cacheInvalid testbench.top_u.dut.cache_subsystem_u.l2_cache_mesi_u.fence_rd_index testbench.top_u.dut.cache_subsystem_u.l2_cache_mesi_u.atMESstage }
 
-set _session_group_640 Group1
-gui_sg_create "$_session_group_640"
-set Group1 "$_session_group_640"
+set _session_group_725 Group1
+gui_sg_create "$_session_group_725"
+set Group1 "$_session_group_725"
 
 
 # Global: Highlighting
@@ -393,7 +394,7 @@ gui_change_stack_mode -mode list
 # Post database loading setting...
 
 # Restore C1 time
-gui_set_time -C1_only 11635000
+gui_set_time -C1_only 5653235000
 
 
 
@@ -421,14 +422,15 @@ gui_change_design -id ${Hier.1} -design V1
 catch {gui_list_expand -id ${Hier.1} testbench}
 catch {gui_list_expand -id ${Hier.1} testbench.top_u}
 catch {gui_list_expand -id ${Hier.1} testbench.top_u.dut}
-catch {gui_list_select -id ${Hier.1} {testbench.top_u.dut.cache_subsystem_u}}
+catch {gui_list_expand -id ${Hier.1} testbench.top_u.dut.cache_subsystem_u}
+catch {gui_list_select -id ${Hier.1} {testbench.top_u.dut.cache_subsystem_u.l2_cache_mesi_u}}
 gui_view_scroll -id ${Hier.1} -vertical -set 0
 gui_view_scroll -id ${Hier.1} -horizontal -set 0
 
 # Data 'Data.1'
 gui_list_set_filter -id ${Data.1} -list { {Buffer 1} {Input 1} {Others 1} {Linkage 1} {Output 1} {LowPower 1} {Parameter 1} {All 1} {Aggregate 1} {LibBaseMember 1} {Event 1} {Assertion 1} {Constant 1} {Interface 1} {BaseMembers 1} {Signal 1} {$unit 1} {Inout 1} {Variable 1} }
 gui_list_set_filter -id ${Data.1} -text {*}
-gui_list_show_data -id ${Data.1} {testbench.top_u.dut.cache_subsystem_u}
+gui_list_show_data -id ${Data.1} {testbench.top_u.dut.cache_subsystem_u.l2_cache_mesi_u}
 gui_view_scroll -id ${Data.1} -vertical -set 0
 gui_view_scroll -id ${Data.1} -horizontal -set 0
 gui_view_scroll -id ${Hier.1} -vertical -set 0
@@ -458,8 +460,8 @@ gui_get_drivers -session -id ${DriverLoad.1} -signal testbench.top_u.dut.cache_s
 # Source 'Source.1'
 gui_src_value_annotate -id ${Source.1} -switch false
 gui_set_env TOGGLE::VALUEANNOTATE 0
-gui_open_source -id ${Source.1}  -replace -active testbench.top_u.dut.cache_subsystem_u ../src/cache_subsystem/cache_subsystem.sv
-gui_view_scroll -id ${Source.1} -vertical -set 6570
+gui_open_source -id ${Source.1}  -replace -active testbench.top_u.dut.cache_subsystem_u.l2_cache_mesi_u ../src/cache_subsystem/l2_cache_mesi.sv
+gui_view_scroll -id ${Source.1} -vertical -set 5400
 gui_src_set_reusable -id ${Source.1}
 
 # View 'Wave.1'
@@ -471,7 +473,7 @@ gui_list_set_height -id Wave -height 25
 set origGroupCreationState [gui_list_create_group_when_add -wave]
 gui_list_create_group_when_add -wave -disable
 gui_marker_set_ref -id ${Wave.1}  C1
-gui_wv_zoom_timerange -id ${Wave.1} 11601310 11869647
+gui_wv_zoom_timerange -id ${Wave.1} 5653133288 5653401625
 gui_list_add_group -id ${Wave.1} -after {New Group} {global}
 gui_list_add_group -id ${Wave.1} -after {New Group} {id}
 gui_list_add_group -id ${Wave.1} -after {New Group} {id2is_fifo}
@@ -513,11 +515,10 @@ gui_list_expand -id ${Wave.1} testbench.top_u.dut.cache_subsystem_u.dcache_req_d
 gui_list_expand -id ${Wave.1} testbench.top_u.dut.cache_subsystem_u.l1_to_l2
 gui_list_expand -id ${Wave.1} testbench.top_u.dut.cache_subsystem_u.l2_to_l1
 gui_list_expand -id ${Wave.1} testbench.top_u.dut.cache_subsystem_u.l1_to_l2_in_handshake_q
-gui_list_expand -id ${Wave.1} testbench.top_u.dut.cache_subsystem_u.l1_to_l2_in_func
 gui_list_expand -id ${Wave.1} testbench.top_u.dut.cache_subsystem_u.l1_to_l2_in_handshake_d
 gui_list_expand -id ${Wave.1} testbench.top_u.dut.cache_subsystem_u.l2_cache_mesi_u.valid_ram_en
 gui_list_expand -id ${Wave.1} testbench.top_u.dut.cache_subsystem_u.l2_cache_mesi_u.replace_wyid
-gui_list_select -id ${Wave.1} {testbench.top_u.dut.csr_regfile_u.cycle_q testbench.top_u.dut.cache_subsystem_u.l1_to_l2.paddr testbench.top_u.dut.cache_subsystem_u.l2_to_l1.ready testbench.top_u.dut.cache_subsystem_u.l2_to_l1.valid testbench.top_u.dut.cache_subsystem_u.l2_to_l1.paddr testbench.top_u.dut.cache_subsystem_u.l1_to_l2_in_handshake_q testbench.top_u.dut.cache_subsystem_u.l1_to_l2_in_handshake_q.paddr testbench.top_u.dut.cache_subsystem_u.l2_hand_shaked_q testbench.top_u.dut.cache_subsystem_u.l1_to_l2_in_func testbench.top_u.dut.cache_subsystem_u.l1_to_l2_in_func.valid testbench.top_u.dut.cache_subsystem_u.l2_read_same_line_en testbench.top_u.dut.cache_subsystem_u.l1_to_l2_in_handshake_d.paddr }
+gui_list_select -id ${Wave.1} {testbench.top_u.dut.csr_regfile_u.cycle_q testbench.top_u.dut.control_u.flush_o testbench.top_u.dut.cache_subsystem_u.l1_to_l2.paddr testbench.top_u.dut.cache_subsystem_u.l2_to_l1.ready testbench.top_u.dut.cache_subsystem_u.l2_to_l1.valid testbench.top_u.dut.cache_subsystem_u.l2_to_l1.paddr testbench.top_u.dut.cache_subsystem_u.l2_cache_mesi_u.readMiss_o testbench.top_u.dut.cache_subsystem_u.l2_cache_mesi_u.read_same_line_en testbench.top_u.dut.cache_subsystem_u.l1_to_l2_in_handshake_q testbench.top_u.dut.cache_subsystem_u.l1_to_l2_in_handshake_q.paddr testbench.top_u.dut.cache_subsystem_u.l2_hand_shaked_q testbench.top_u.dut.cache_subsystem_u.l1_to_l2_in_func testbench.top_u.dut.cache_subsystem_u.l2_read_same_line_en testbench.top_u.dut.cache_subsystem_u.l2_cache_mesi_u.l2_inst_finish_en testbench.top_u.dut.cache_subsystem_u.l1_to_l2_in_handshake_d.paddr }
 gui_set_radix -radix enum_toggle -signal testbench.top_u.dut.is_stage_u.issue_u.is2ex_o.fu
 gui_set_radix -radix enum_toggle -signal testbench.top_u.dut.is_stage_u.issue_u.is2ex_o.operator
 gui_set_radix -radix binary -signal testbench.top_u.dut.cache_subsystem_u.dcache_req_data.data_be
@@ -536,10 +537,10 @@ if { $groupExD } {
 }
 gui_list_set_filter -id ${Wave.1} -list { {Buffer 1} {Input 1} {Others 1} {Linkage 1} {Output 1} {Parameter 1} {All 1} {Aggregate 1} {LibBaseMember 1} {Event 1} {Assertion 1} {Constant 1} {Interface 1} {BaseMembers 1} {Signal 1} {$unit 1} {Inout 1} {Variable 1} }
 gui_list_set_filter -id ${Wave.1} -text {*}
-gui_list_set_insertion_bar  -id ${Wave.1} -group printf  -item testbench.top_u.dut.cache_subsystem_u.l2_read_same_line_en -position below
+gui_list_set_insertion_bar  -id ${Wave.1} -group printf  -item {testbench.top_u.dut.cache_subsystem_u.l2_cache_mesi_u.reqIndex[9:0]} -position below
 
-gui_marker_move -id ${Wave.1} {C1} 11635000
-gui_view_scroll -id ${Wave.1} -vertical -set 5550
+gui_marker_move -id ${Wave.1} {C1} 5653235000
+gui_view_scroll -id ${Wave.1} -vertical -set 6075
 gui_show_grid -id ${Wave.1} -enable false
 # Restore toplevel window zorder
 # The toplevel window could be closed if it has no view/pane
