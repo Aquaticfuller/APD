@@ -10,6 +10,10 @@ module frontend import apd_pkg::*; #(
     // global input
     input  logic [riscv_pkg::VLEN-1:0]      boot_addr_i,
 
+    // To MMU
+    output icache_req_f2mmu_t               f2mmu_o,
+    input  icache_req_mmu2f_t               mmu2f_i,
+
     // Instruction Fetch
     output icache_req_f2ic_t                f2ic_o,
     input  icache_req_ic2f_t                ic2f_i,
@@ -56,7 +60,7 @@ module frontend import apd_pkg::*; #(
             fetch_addr_d    = fetch_addr_q;
         end
         
-        if(if_ready & ic_line_req) begin
+        if(if_ready & f2ic_o.req) begin
             fetch_addr_d    = fetch_addr_d + apd_pkg::BYTE_PER_LINE; // pc + 8 for next cache line
         end
     end
@@ -65,7 +69,7 @@ module frontend import apd_pkg::*; #(
         if(!rst_ni) begin
             npc_rst_en_q <= 1'b1;
             npc_q        <= '0;
-            fetch_addr_q <= '0;
+            fetch_addr_q <= boot_addr_i;
         end else begin
             if(flush_i) begin
                 npc_rst_en_q <= 1'b0;
@@ -97,7 +101,7 @@ module frontend import apd_pkg::*; #(
         // following: TODO
        .stall_i         ( '0            ),                         //pipeline stall
        .line_i          ( ic2f_i.data   ),     //instruction in
-       .line_addr_i     ( ic2f_i.vaddr  ),
+       .line_addr_i     ( fetch_addr_q  ),
        .line_ready_i    ( ic2f_i.ready  ),  //memory system is ready
        .line_valid_i    ( ic2f_i.valid  ),
    
@@ -119,12 +123,25 @@ module frontend import apd_pkg::*; #(
     // FR to ID output
     // ---------------------
     assign inst_entry_f2d_o = inst_from_ib;
+    
+    // ---------------------
+    // Address translation
+    // ---------------------
+    assign f2mmu_o = '{
+        fetch_req  : ic_line_req,
+        fetch_vaddr: fetch_addr_q
+    };
+
     // ---------------------
     // Instr Fetch
     // ---------------------
-    assign f2ic_o.vaddr = fetch_addr_q;
-    assign f2ic_o.req   = ic_line_req;
-    
+    // assign f2ic_o.paddr = fetch_addr_q;
+    // assign f2ic_o.req   = ic_line_req;
+    assign f2ic_o = '{
+        paddr   : mmu2f_i.fetch_paddr,
+        req     : ic_line_req && mmu2f_i.fetch_valid
+    }; // TODO, exception from mmu
+
     // ---------------------
     // BTB
     // ---------------------

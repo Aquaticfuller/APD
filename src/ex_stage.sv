@@ -236,7 +236,7 @@ import apd_pkg::*;
     // CSR 
     // --------
     fu_data_t csr_data;
-    assign csr_data     = is_entry_i.fu_valid.csr_valid && is_entry_valid_i ? is_entry_i  : '0;
+    assign csr_data     = is_entry_i.fu_valid.csr_valid && is_entry_valid_i && ex_ready_o ? is_entry_i  : '0;
     assign csr_data_o   = csr_data;
     assign csr_result   = csr_result_i;
 

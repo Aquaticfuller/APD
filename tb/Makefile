@@ -7,9 +7,10 @@ RTL_IDSTAGE_PATH    = $(RTL_ROOT)/id_stage
 RTL_ISSTAGE_PATH    = $(RTL_ROOT)/is_stage
 RTL_EXSTAGE_PATH    = $(RTL_ROOT)/ex_stage
 RTL_LSU_PATH    	= $(RTL_ROOT)/load_store_unit
+RTL_MMU_PATH    	= $(RTL_ROOT)/mmu
 RTL_LIB_PATH        = ../include
 
-BIN_PATH = riscv-tests/isa/rv64ui-p-beq#../64elfs/sample6430_elf64#test_program/isa_2/isa_verilator/rv64mi-p-illegal#test_program/benchmarks/dhrystone
+BIN_PATH = riscv-tests/isa/rv64ui-v-add#../64elfs/sample6430_elf64#test_program/isa_2/isa_verilator/rv64mi-p-illegal#test_program/benchmarks/dhrystone
 
 # verilator spike cosim
 SPIKE_LIB_PATH = ../mine_spike/riscv-isa-sim/build
@@ -35,6 +36,7 @@ RTL_FILES         = $(wildcard $(RTL_COMMONCELL_PATH)/*.sv) \
                     $(wildcard $(RTL_ISSTAGE_PATH)/*.sv) \
                     $(wildcard $(RTL_EXSTAGE_PATH)/*.sv) \
 					$(wildcard $(RTL_LSU_PATH)/*.sv) \
+					$(wildcard $(RTL_MMU_PATH)/*.sv) \
 					$(wildcard $(RTL_ROOT)/*.sv)
 
 VERILATOR_FILES =   testbench.sv $(LIB_FILES)  \

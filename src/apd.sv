@@ -43,6 +43,15 @@ import apd_pkg::*;
     dcache_req_cc2mem_t cc2mem;
     dcache_req_mem2cc_t mem2cc;
 
+    icache_req_f2mmu_t fr2mmu;
+    icache_req_mmu2f_t mmu2fr;
+
+    lsu_req_lsu2mmu_t  lsu2mmu;
+    lsu_req_mmu2lsu_t  mmu2lsu;
+    
+    mmu_req_mem2mmu_t  mem2mmu;
+    mmu_req_mmu2mem_t  mmu2mem;
+
     // ---------------------
     // Front End
     // ---------------------
@@ -59,10 +68,14 @@ import apd_pkg::*;
         .flush_bp_i     ( '0),// TODO
         // global input
         .boot_addr_i    ( boot_addr_i       ),
-    
+
+        // To MMU
+        .f2mmu_o        ( fr2mmu            ),
+        .mmu2f_i        ( mmu2fr            ),
+
         // Instruction Fetch
-        .f2ic_o         ( fr2ic              ),
-        .ic2f_i         ( ic2fr              ),
+        .f2ic_o         ( fr2ic             ),
+        .ic2f_i         ( ic2fr             ),
         
         // to ID 
         .inst_entry_f2d_o ( fr2id               ),
@@ -79,8 +92,8 @@ import apd_pkg::*;
         .clk_i          ( clk_i          ),
         .rst_ni         ( rst_ni         ),
         .flush_i        ( flush          ),       // TODO
-        .fr2ic_i        ( '0          ),        // TODO
-        .ic2fr_o        (             ),
+        .mmu2mem_i      ( mmu2mem        ),        // TODO
+        .mem2mmu_o      ( mem2mmu        ),
         .cc2mem_i       ( cc2mem         ), //TODO
         .mem2cc_o       ( mem2cc         ) //TODO
     );
@@ -366,4 +379,53 @@ import apd_pkg::*;
         .flush_pc_o ( flush_pc  )
     );
     
+    // ---------
+    // mmu
+    // ---------
+    logic              itlb_miss;
+    logic              dtlb_miss;
+    assign lsu2mmu = '0; // TODO, work around
+    mmu #(
+      .INSTR_TLB_ENTRIES(16),
+      .DATA_TLB_ENTRIES (16),
+      .ASID_WIDTH       (ASID_WIDTH)
+    ) mmu_t (
+      .clk_i                            ( clk_i           ),
+      .rst_ni                           ( rst_ni          ),
+      .flush_i                          ( '0              ), // TODO, SFENCE.VMA
+      .enable_translation_i             ( en_translation_csr ), // TODO, csr
+      .en_ld_st_translation_i           ( en_ld_st_translation_csr ), // TODO, csr
+      // IF interface
+      .icache_areq_i                    ( fr2mmu          ),
+      .icache_areq_o                    ( mmu2fr          ),
+      // LSU interface
+      .misaligned_ex_i                  ( lsu2mmu.misaligned_ex ),
+      .lsu_req_i                        ( lsu2mmu.lsu_req       ),
+      .lsu_vaddr_i                      ( lsu2mmu.lsu_vaddr     ),
+      .lsu_is_store_i                   ( lsu2mmu.lsu_is_store  ),
+      .lsu_dtlb_hit_o                   ( mmu2lsu.lsu_dtlb_hit  ),
+      .lsu_dtlb_ppn_o                   ( mmu2lsu.lsu_dtlb_ppn  ),
+      .lsu_valid_o                      ( mmu2lsu.lsu_valid     ),
+      .lsu_paddr_o                      ( mmu2lsu.lsu_paddr     ),
+      .lsu_exception_o                  ( mmu2lsu.lsu_exception ),
+      // General control signals from csr
+      .priv_lvl_i                       ( priv_lvl_csr          ),
+      .ld_st_priv_lvl_i                 ( ld_st_priv_lvl_csr    ),
+      .sum_i                            ( sum_csr               ),
+      .mxr_i                            ( mxr_csr               ),
+      .satp_ppn_i                       ( satp_ppn_csr          ),
+      .asid_i                           ( asid_csr              ),
+      .asid_to_be_flushed_i             ( '0        ), // TODO, SFENCE_VMA
+      .vaddr_to_be_flushed_i            ( '0        ), // TODO, SFENCE_VMA
+      .flush_tlb_i                      ( '0        ), // TODO, SFENCE_VMA
+      // Performance counters
+      .itlb_miss_o                      ( itlb_miss             ), // TODO
+      .dtlb_miss_o                      ( dtlb_miss             ), // TODO
+      // PTW memory interface
+      .req_port_i                       ( mem2mmu               ),
+      .req_port_o                       ( mmu2mem               )//,
+//      .pmpcfg_i                         ( '0  ), // TODO, pmp
+//      .pmpaddr_i                        ( '0  ) // TODO, pmp
+    );
+
 endmodule

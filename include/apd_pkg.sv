@@ -59,6 +59,7 @@ package apd_pkg;
     localparam bit ENABLE_CYCLE_COUNT = 1'b1;
     localparam bit ENABLE_WFI = 1'b0;
     localparam bit ZERO_TVAL = 1'b0;
+    localparam ASID_WIDTH    = (riscv_pkg::XLEN == 64) ? 16 : 1;
     
     // read mask for SSTATUS over MMSTATUS
     localparam logic [63:0] SMODE_STATUS_READ_MASK = riscv_pkg::SSTATUS_UIE
@@ -137,7 +138,12 @@ package apd_pkg;
         logic [riscv_pkg::VLEN-1:0] target_address;
     } btb_output_t;
 
-
+    typedef struct packed {
+         riscv_pkg::xlen_t       cause; // cause of exception
+         riscv_pkg::xlen_t       tval;  // additional information of causing exception (e.g.: instruction causing it),
+                             // address of LD/ST fault
+         logic        valid;
+    } exception_t;
 
 
     // -------------------
@@ -146,15 +152,49 @@ package apd_pkg;
     // I$ data requests
     typedef struct packed {
         logic                       req;                    // request a new line
-        logic [riscv_pkg::VLEN-1:0] vaddr;                  
+        logic [riscv_pkg::PLEN-1:0] paddr;                  
     } icache_req_f2ic_t;
 
     typedef struct packed {
         logic                       ready;                  // icache is ready
         logic                       valid;                  // the data is valid
         logic [FETCH_WIDTH-1:0]     data;                   
-        logic [riscv_pkg::VLEN-1:0] vaddr;                  // virtual address out
+        logic [riscv_pkg::PLEN-1:0] paddr;                  // physical address out
     } icache_req_ic2f_t;
+    
+    // ------------------
+    // Icache to mmu
+    // ------------------
+    typedef struct packed {
+        logic                     fetch_valid;     // address translation valid
+        logic [riscv_pkg::PLEN-1:0]   fetch_paddr;     // physical address in
+        exception_t               fetch_exception; // exception occurred during fetch
+    } icache_req_mmu2f_t;
+
+    typedef struct packed {
+        logic                     fetch_req;       // address translation request
+        logic [riscv_pkg::VLEN-1:0]   fetch_vaddr;     // virtual address out
+    } icache_req_f2mmu_t;
+    
+    // ------------------
+    // LSU to mmu
+    // ------------------
+    typedef struct packed {
+        // Cycle 0
+        logic                       lsu_dtlb_hit;
+        logic [riscv_pkg::PPNW-1:0] lsu_dtlb_ppn; // ppn (send same cycle as hit)
+        // Cycle 1
+        logic                       lsu_valid;     // address translation valid
+        logic [riscv_pkg::PLEN-1:0] lsu_paddr;     // physical address in
+        exception_t                 lsu_exception; // exception occurred during fetch
+    } lsu_req_mmu2lsu_t;
+
+    typedef struct packed {
+        exception_t               misaligned_ex;
+        logic                     lsu_req;       // address translation request
+        logic [riscv_pkg::VLEN-1:0]   lsu_vaddr;     // virtual address out
+        logic                     lsu_is_store;  // the translation is requested by a store, for pmp check
+    } lsu_req_lsu2mmu_t;
 
     // -------------------
     // Dcache to lsu
@@ -183,7 +223,7 @@ package apd_pkg;
     typedef struct packed {
         logic                       rw_req;                 // 0 read, 1 write
         logic                       valid;
-        logic [riscv_pkg::VLEN-1:0] paddr;
+        logic [riscv_pkg::PLEN-1:0] paddr;
         cc_data_t                   data;                   // line to store    
         cc_byte_mask_t              byte_mask;            // byte mask for data to store                
         logic                       uncached_en;        // TODO
@@ -195,9 +235,26 @@ package apd_pkg;
         logic                       ready;                  // dcache is ready
         logic                       valid;                  // the loaded data is valid
         cc_data_t                   data;                   
-        logic [riscv_pkg::VLEN-1:0] paddr;                  // physical address out
+        logic [riscv_pkg::PLEN-1:0] paddr;                  // physical address out
         logic                       dc_ic;   // 0: dc, 1: ic
     } dcache_req_mem2cc_t;
+    
+    // -------------------
+    // MMU to memory
+    // -------------------
+    typedef struct packed {
+        logic [riscv_pkg::PLEN-1:0]    paddr; // TODO, change it to physically addressed
+        riscv_pkg::xlen_t              data_wdata;
+        logic                          data_req;
+        logic                          data_we; // 0:read, 1:write
+        logic [7:0]                    data_be; // byte enable
+    } mmu_req_mmu2mem_t;
+
+    typedef struct packed {
+        logic                          data_gnt;
+        logic                          data_rvalid;
+        logic [DCACHE_LINE_WIDTH-1:0]  data_rdata;
+    } mmu_req_mem2mmu_t;
     
     // -------------------
     // Frontend to ID
@@ -262,12 +319,6 @@ package apd_pkg;
         logic [riscv_pkg::VLEN-1:0] predict_address; // target address at which to jump, or not
     } branchpredict_sbe_t; // TODO
     
-    typedef struct packed {
-         riscv_pkg::xlen_t       cause; // cause of exception
-         riscv_pkg::xlen_t       tval;  // additional information of causing exception (e.g.: instruction causing it),
-                             // address of LD/ST fault
-         logic        valid;
-    } exception_t;
     
     
     localparam NR_SB_ENTRIES = 8; // number of scoreboard entries
@@ -415,7 +466,7 @@ package apd_pkg;
     // ----------------
     // D$ data requests
     typedef struct packed {
-        logic [riscv_pkg::VLEN-1:0]    address; // TODO, change it to physically addressed
+        logic [riscv_pkg::PLEN-1:0]    address; // TODO, change it to physically addressed
         riscv_pkg::xlen_t              data_wdata;
         logic                          req_valid;
         logic                          data_we; // 0:read, 1:write
@@ -428,5 +479,19 @@ package apd_pkg;
         logic [DCACHE_LINE_WIDTH-1:0]                   data_rdata;
         logic [riscv_pkg::VLEN-1:0]    vaddr; 
     } dcache_req_o_t;
+
+
+    // ----------
+    // MMU
+    // ----------
+    typedef struct packed {
+        logic                  valid;      // valid flag
+        logic                  is_2M;      //
+        logic                  is_1G;      //
+        logic [26:0]           vpn;
+        logic [ASID_WIDTH-1:0] asid;
+        riscv_pkg::pte_t           content;
+    } tlb_update_t;
+
 
 endpackage // apd_pkg

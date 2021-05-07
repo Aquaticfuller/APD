@@ -243,7 +243,7 @@ module cache_subsystem
     .clk_i                          ( clk_i                  ),
     .rst_ni                         ( rst_ni                 ),
     .ic_inst_finish_en              ( ic_inst_finish_en      ),
-    .data_addr_i                    ( icache_req_i.vaddr     ), // TODO, the vaddr from cpu need to be translated to paddr
+    .data_addr_i                    ( icache_req_i.paddr     ), // TODO, the vaddr from cpu need to be translated to paddr
     .store_data_i                   ( '0                     ), // TODO, now icache no need to write
     .load_data_o                    ( ic_load_data           ),
     .CS                             ( icache_enable_i        ),
@@ -278,7 +278,7 @@ module cache_subsystem
       ready : ic_ready,
       valid : icache_req_i.req & !ic_rd_miss,
       data  : ic_load_data,
-      vaddr : icache_req_i.vaddr
+      paddr : icache_req_i.paddr
   };
 
 

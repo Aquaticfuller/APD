@@ -12,14 +12,14 @@ module rom_ideal
   input  logic              rst_ni,
   input  logic              flush_i,
   
-  // inst reqs
-  input  icache_req_f2ic_t    fr2ic_i,
-  output icache_req_ic2f_t    ic2fr_o,
+  // mmu ptw
+  input  mmu_req_mmu2mem_t    mmu2mem_i,
+  output mmu_req_mem2mmu_t    mem2mmu_o,
   
   // data reqs
-  input  dcache_req_cc2mem_t     cc2mem_i,
-  output dcache_req_mem2cc_t     mem2cc_o // its paddr not used yet
-  
+  input  dcache_req_cc2mem_t  cc2mem_i,
+  output dcache_req_mem2cc_t  mem2cc_o // its paddr not used yet
+    
 );
 
     logic[ROM_LINE_WIDTH-1:0] rom_q[bit[36-1:0]];
@@ -30,7 +30,7 @@ module rom_ideal
     
     logic                     lsu_read_en; // frontend and lsu can only one read per time
     logic                     lsu_write_en;
-    logic                     fr_read_en; 
+    logic                     mmu_read_en; 
 
 
    // -----------
@@ -58,13 +58,13 @@ module rom_ideal
     
     assign lsu_read_en    = cc2mem_i.valid && !cc2mem_i.rw_req;
     assign lsu_write_en   = cc2mem_i.valid && cc2mem_i.rw_req;
-    assign fr_read_en     = fr2ic_i.req;
-    assign rom_read_index = lsu_read_en ? cc2mem_i.paddr : (fr_read_en ? fr2ic_i.vaddr : '0);
+    assign mmu_read_en     = mmu2mem_i.data_req;
+    assign rom_read_index = lsu_read_en ? cc2mem_i.paddr : (mmu_read_en ? mmu2mem_i.paddr : '0);
     
     // always @(*) begin
     //     $display("rom_read_index = %h", rom_read_index);
     //     $display("lsu_read_en = %h,  cc2mem_i.valid = %h, cc2mem_i.rw_req = %h", lsu_read_en,  cc2mem_i.valid, cc2mem_i.rw_req);
-    //     $display("cc2mem_i.paddr = %h; fr2ic_i.vaddr = %h", cc2mem_i.paddr, fr2ic_i.vaddr);
+    //     $display("cc2mem_i.paddr = %h; mmu2mem_i.paddr = %h", cc2mem_i.paddr, mmu2mem_i.paddr);
     // end
     
     always_comb begin : read_rom_comb
@@ -78,11 +78,11 @@ module rom_ideal
         // rom_output = '0;
     end
     
-    // ic2frontend
-    assign ic2fr_o.data  = rom_output;
-    assign ic2fr_o.valid = rom_valid_q && fr2ic_i.req && !lsu_read_en;
-    assign ic2fr_o.ready = rom_ready_q && !lsu_read_en; // wordaround, TODO
-    assign ic2fr_o.vaddr = {fr2ic_i.vaddr[riscv_pkg::VLEN-1:apd_pkg::LOG_BYTE_PER_LINE], {apd_pkg::LOG_BYTE_PER_LINE{1'b0}}}; 
+    // mem2mmu
+    assign mem2mmu_o.data_rdata  = rom_output;
+    assign mem2mmu_o.data_rvalid = rom_valid_q && mmu2mem_i.data_req && !lsu_read_en;
+    assign mem2mmu_o.data_gnt    = rom_ready_q && !lsu_read_en; // wordaround, TODO
+    // assign mem2mmu_o.vaddr = {mmu2mem_i.paddr[riscv_pkg::PLEN-1:apd_pkg::LOG_BYTE_PER_LINE], {apd_pkg::LOG_BYTE_PER_LINE{1'b0}}}; 
     
     // dc2lsu
     dcache_req_mem2cc_t mem2cc_q;
