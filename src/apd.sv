@@ -319,7 +319,7 @@ import apd_pkg::*;
        .time_irq_i      ( '0                ), 
        .flush_o         ( flush_csr           ), // TODO
        .halt_csr_o      ( halt_csr        ), // TODO, wfi
-       .commit_ack_i    ( commit_valid_csr    ),
+       .commit_ack_i    ( commit_valid    ),
        .boot_addr_i     ( boot_addr_i       ),
        .hart_id_i       ( hart_id_i         ),
        .ex_i            ( csr_data.ex       ), 

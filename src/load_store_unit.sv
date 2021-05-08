@@ -81,6 +81,10 @@ import apd_pkg::*;
     assign lsu2dc_o.byte_mask = byte_enable;// & {$bits(lsu2dc_o.byte_mask){rst_ni}};
     assign lsu2dc_o.fence  = lsu_data_in_fun.fence;
     
+    logic a_lsu_80004000, a_lsu_pt;
+    assign a_lsu_80004000 = lsu2dc_o.valid && (lsu2dc_o.vaddr == 'h80007000) && lsu2dc_o.rw_req;
+    assign a_lsu_pt = lsu2dc_o.valid && (lsu2dc_o.vaddr >= 'h80007000 && lsu2dc_o.vaddr < 'h80007040) && lsu2dc_o.rw_req;
+    // assign a_lsu_pt = lsu2dc_o.valid && (lsu2dc_o.vaddr >= 'h80004000 && lsu2dc_o.vaddr <= 'h800083ee) && lsu2dc_o.rw_req;
     
 //    assign lsu2dc_o.rw_req = '0;
 //    assign lsu2dc_o.valid  = '0;

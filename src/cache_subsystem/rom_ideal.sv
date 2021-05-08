@@ -71,7 +71,7 @@ module rom_ideal
         rom_output = '0;
         if(!rst_ni) begin
             rom_output = '0;
-        end else if(rom_valid_q && lsu_read_en) begin
+        end else if(rom_valid_q && (lsu_read_en || mmu_read_en)) begin
             // $display("rom_read_index = %h", rom_read_index);
             rom_output =  rom_q[(rom_read_index >> apd_pkg::LOG_BYTE_PER_LINE)];
         end
@@ -80,8 +80,8 @@ module rom_ideal
     
     // mem2mmu
     assign mem2mmu_o.data_rdata  = rom_output;
-    assign mem2mmu_o.data_rvalid = rom_valid_q && mmu2mem_i.data_req && !lsu_read_en;
-    assign mem2mmu_o.data_gnt    = rom_ready_q && !lsu_read_en; // wordaround, TODO
+    assign mem2mmu_o.data_rvalid = rom_valid_q && mmu2mem_i.data_req && !lsu_read_en    && !cc2mem_i.l1_fence_en && !cc2mem_i.l2_fence_en;
+    assign mem2mmu_o.data_gnt    = rom_ready_q && !lsu_read_en                          && !cc2mem_i.l1_fence_en && !cc2mem_i.l2_fence_en; // wordaround, TODO
     // assign mem2mmu_o.vaddr = {mmu2mem_i.paddr[riscv_pkg::PLEN-1:apd_pkg::LOG_BYTE_PER_LINE], {apd_pkg::LOG_BYTE_PER_LINE{1'b0}}}; 
     
     // dc2lsu
@@ -131,7 +131,7 @@ module rom_ideal
     assign a1 = (cc2mem_i.paddr == TOHOST_ADDR) || (cc2mem_i.paddr == 32'h80003000); // for rv64uc-p-rvc, whose tohost is 80003000
     assign a2 = ((|cc2mem_i.data[31:0]) == 1'b1);
     always_ff @(posedge clk_i)begin
-        a12_q <= a1 & a2 & !cc2mem_i.fence_en;
+        a12_q <= a1 & a2 & !cc2mem_i.l2_fence_en;
     end
 
 `ifdef LAB_TEST
@@ -191,7 +191,7 @@ module rom_ideal
 
             end
             // print
-            else if(!a12_q && !cc2mem_i.fence_en) begin
+            else if(!a12_q && !cc2mem_i.l2_fence_en) begin
                 if(rom_q[struct_addr >> apd_pkg::LOG_BYTE_PER_LINE][8*8-1:0] == 64'd64) begin
                     // addr        = rom_q[(struct_addr+32'd16) >> apd_pkg::LOG_BYTE_PER_LINE];
                     // len         = rom_q[(struct_addr+32'd24) >> apd_pkg::LOG_BYTE_PER_LINE];

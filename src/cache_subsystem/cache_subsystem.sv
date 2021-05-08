@@ -215,7 +215,11 @@ module cache_subsystem
     assign dcache_req_ports_o[1].vaddr        = dcache_req_data.address; // TODO
      
 
-
+  logic a_l1d_80004000, a_l1d_pt;
+    assign a_l1d_80004000 = l2_wb_en && (l2_wb_addr == 'h80007000);
+    assign a_l1d_pt = l2_wb_en && (l2_wb_addr >= 'h80007000 && l2_wb_addr < 'h80007040);
+    // assign a_l1d_pt = l2_wb_en && (l2_wb_addr >= 'h80004000 && l2_wb_addr <= 'h800083ee);
+    
 
 
   // -----------
@@ -350,7 +354,7 @@ module cache_subsystem
   assign l1_to_l2.rw_req    = dc_req_l2_valid || !ic_req_l2_valid ? (l2_wb_en || (cpu_st_en && uncached_addr_range_en)) : 0;
   assign l1_to_l2.valid     = (dc_req_l2_valid || ic_req_l2_valid) && !flush_i; // TODO, ic req
   assign l1_to_l2.uncached_en = uncached_addr_range_en;
-  assign l1_to_l2.fence_en  = in_fence_en;
+  assign l1_to_l2.l1_fence_en = in_fence_en;
   assign l1_to_l2.dc_ic     = !dc_req_l2_valid && ic_req_l2_valid;
 
   // to mem interface
@@ -411,6 +415,11 @@ module cache_subsystem
       dc_ic : l1_to_l2_select.dc_ic
   };
 
+
+    logic a_l2_80004000, a_l2_pt;
+    assign a_l2_80004000 = mem_wb_en && (mem_wb_addr == 'h80007000);
+    // assign a_l2_pt = mem_wb_en && (mem_wb_addr >= 'h80004000 && mem_wb_addr <= 'h800083ee);
+    assign a_l2_pt = mem_wb_en && (mem_wb_addr >= 'h80007000 && mem_wb_addr < 'h80007040);
   // ----------------------
   // to memery interface
   // ----------------------
@@ -422,7 +431,8 @@ module cache_subsystem
     assign cc2mem_o.rw_req    = mem_wb_en || (cpu_st_en && uncached_addr_range_en);
     assign cc2mem_o.valid     = mem_wb_en || mem_rm_en || ((cpu_ld_en || cpu_st_en) && uncached_addr_range_en);
     assign cc2mem_o.uncached_en = uncached_addr_range_en;
-    assign cc2mem_o.fence_en  = l2_in_fence_en;
+    assign cc2mem_o.l1_fence_en = in_fence_en;
+    assign cc2mem_o.l2_fence_en = l2_in_fence_en;
     assign cc2mem_o.dc_ic     = '1; //TODO
     // always @(*) begin
     //     $display("time: %d, flush = %h, clk = %h, rst = %h, cc2mem_o.rw_req = %h, l2_wb_en = %h,  cpu_st_en = %h, uncached_addr_range_en = %h, dcache_req_data.address = %h, l1_ld_rd_en = %h", 

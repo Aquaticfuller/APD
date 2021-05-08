@@ -97,6 +97,12 @@ package apd_pkg;
     // -------------------
     // Fetch stage
     // -------------------
+    typedef struct packed {
+         riscv_pkg::xlen_t       cause; // cause of exception
+         riscv_pkg::xlen_t       tval;  // additional information of causing exception (e.g.: instruction causing it),
+                             // address of LD/ST fault
+         logic        valid;
+    } exception_t;
     // ib
     localparam IB_FIFO_DEPTH    = 64;
     localparam FETCH_WIDTH      = ICACHE_LINE_WIDTH;
@@ -110,6 +116,7 @@ package apd_pkg;
     typedef struct packed {
         logic [15:0]                entry;
         logic [riscv_pkg::VLEN-1:0] addr;             // update at PC
+        exception_t                 exception;
     } ib_entry_t;
 
     function logic is_inst_rvc(logic [1:0] inst_msb);
@@ -137,13 +144,6 @@ package apd_pkg;
         logic                       valid;
         logic [riscv_pkg::VLEN-1:0] target_address;
     } btb_output_t;
-
-    typedef struct packed {
-         riscv_pkg::xlen_t       cause; // cause of exception
-         riscv_pkg::xlen_t       tval;  // additional information of causing exception (e.g.: instruction causing it),
-                             // address of LD/ST fault
-         logic        valid;
-    } exception_t;
 
 
     // -------------------
@@ -227,7 +227,8 @@ package apd_pkg;
         cc_data_t                   data;                   // line to store    
         cc_byte_mask_t              byte_mask;            // byte mask for data to store                
         logic                       uncached_en;        // TODO
-        logic                       fence_en;
+        logic                       l1_fence_en;
+        logic                       l2_fence_en;
         logic                       dc_ic;   // 0: dc, 1: ic
     } dcache_req_cc2mem_t;
 
@@ -264,6 +265,7 @@ package apd_pkg;
         logic [31:0]                inst;    // instruction word
         logic                       valid;
         logic                       is_rvc;
+        exception_t                 ex;
     } inst_per_issue_t;
     
     typedef struct packed {

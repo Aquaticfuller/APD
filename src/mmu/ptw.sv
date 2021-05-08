@@ -54,7 +54,7 @@ module ptw import apd_pkg::*; #(
 );
     // input registers
     logic data_rvalid_q;
-    logic [63:0] data_rdata_q;
+    logic [63:0] data_rdata_q, data_rdata_d;
 
     riscv_pkg::pte_t pte;
     assign pte = riscv_pkg::pte_t'(data_rdata_q);
@@ -91,7 +91,7 @@ module ptw import apd_pkg::*; #(
     assign ptw_active_o    = (state_q != IDLE);
     assign walking_instr_o = is_instr_ptw_q;
     // directly output the correct physical address
-    assign req_port_o.paddr = {ptw_pptr_q, {apd_pkg::LOG_BYTE_PER_LINE{1'b0}}};
+    assign req_port_o.paddr = ptw_pptr_q; //{ptw_pptr_q, {apd_pkg::LOG_BYTE_PER_LINE{1'b0}}};
 //    assign req_port_o.address_index = ptw_pptr_q[DCACHE_INDEX_WIDTH-1:0];
 //    assign req_port_o.address_tag   = ptw_pptr_q[DCACHE_INDEX_WIDTH+DCACHE_TAG_WIDTH-1:DCACHE_INDEX_WIDTH];
     // we are never going to kill this request
@@ -382,9 +382,23 @@ module ptw import apd_pkg::*; #(
             tlb_update_asid_q  <= tlb_update_asid_n;
             vaddr_q            <= vaddr_n;
             global_mapping_q   <= global_mapping_n;
-            data_rdata_q       <= req_port_i.data_rdata;
+            data_rdata_q       <= data_rdata_d;
             data_rvalid_q      <= req_port_i.data_rvalid;
         end
+    end
+
+    always_comb begin: mmu_load_result
+        unique case(req_port_o.paddr[6-1:3]) // lsb 3 are always 0
+            3'd0: data_rdata_d = req_port_i.data_rdata[64*0 +: 64];
+            3'd1: data_rdata_d = req_port_i.data_rdata[64*1 +: 64];
+            3'd2: data_rdata_d = req_port_i.data_rdata[64*2 +: 64];
+            3'd3: data_rdata_d = req_port_i.data_rdata[64*3 +: 64];
+            3'd4: data_rdata_d = req_port_i.data_rdata[64*4 +: 64];
+            3'd5: data_rdata_d = req_port_i.data_rdata[64*5 +: 64];
+            3'd6: data_rdata_d = req_port_i.data_rdata[64*6 +: 64];
+            3'd7: data_rdata_d = req_port_i.data_rdata[64*7 +: 64];
+            default:; // TODO, misalign exception
+        endcase
     end
 
 endmodule

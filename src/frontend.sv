@@ -61,7 +61,7 @@ module frontend import apd_pkg::*; #(
         end
         
         if(if_ready & f2ic_o.req) begin
-            fetch_addr_d    = fetch_addr_d + apd_pkg::BYTE_PER_LINE; // pc + 8 for next cache line
+            fetch_addr_d    = fetch_addr_d + apd_pkg::BYTE_PER_LINE; // pc + 64 for next cache line
         end
     end
 
@@ -83,11 +83,55 @@ module frontend import apd_pkg::*; #(
         end
     end
 
+    // ----------
+    // vm logic
+    // ----------
+    logic                   mmu_valid_d, mmu_valid_q;
+    icache_req_mmu2f_t      mmu2f_d, mmu2f_q;
+    icache_req_mmu2f_t      mmu2f_in_fuc;
+    assign mmu2f_in_fuc = mmu_valid_q ? mmu2f_q : mmu2f_i;
+
+    always_comb begin : mmu_valid_comb
+        mmu_valid_d     = mmu_valid_q;
+        mmu2f_d         = mmu2f_q;
+
+        if(mmu2f_i.fetch_valid) begin
+            mmu2f_d         = mmu2f_i;
+            mmu_valid_d     = '1;
+        end
+        
+        if(if_ready & f2ic_o.req) begin // new vaddr
+            mmu2f_d         = '0;
+            mmu_valid_d     = '0;
+        end
+    end
+
+    always_ff @(posedge clk_i or negedge rst_ni) begin : mmu_valid_ff
+        if(!rst_ni) begin
+            mmu_valid_q  <= '0;
+            mmu2f_q      <= '0;
+        end else begin
+            if(flush_i) begin
+                mmu_valid_q  <= '0;
+                mmu2f_q      <= '0;
+            end else begin
+                mmu_valid_q  <= mmu_valid_d;
+                mmu2f_q      <= mmu2f_d;
+            end
+        end
+    end
+
     // ---------------------
     // Instruction Buffer
     // ---------------------
     inst_f2d_t              inst_from_ib;
     logic                   inst_valid; // 1 valid inst can make it valid
+    exception_t             fetch_exception;
+    assign fetch_exception = '{
+        cause   : mmu2f_in_fuc.fetch_exception.cause,
+        tval    : mmu2f_in_fuc.fetch_exception.tval,
+        valid   : mmu2f_in_fuc.fetch_exception.valid && mmu2f_in_fuc.fetch_valid
+    };
 
     inst_buffer #(
         .DEPTH      (apd_pkg::IB_FIFO_DEPTH ), 
@@ -100,7 +144,8 @@ module frontend import apd_pkg::*; #(
         .flush_order_i  ( flush_pc_i[$clog2(ENTRIESPERLINE):1]  ),
         // following: TODO
        .stall_i         ( '0            ),                         //pipeline stall
-       .line_i          ( ic2f_i.data   ),     //instruction in
+       .line_i          ( fetch_exception.valid ? '0 : ic2f_i.data   ),     //instruction in
+       .ex_i            ( fetch_exception ),
        .line_addr_i     ( fetch_addr_q  ),
        .line_ready_i    ( ic2f_i.ready  ),  //memory system is ready
        .line_valid_i    ( ic2f_i.valid  ),
@@ -138,8 +183,8 @@ module frontend import apd_pkg::*; #(
     // assign f2ic_o.paddr = fetch_addr_q;
     // assign f2ic_o.req   = ic_line_req;
     assign f2ic_o = '{
-        paddr   : mmu2f_i.fetch_paddr,
-        req     : ic_line_req && mmu2f_i.fetch_valid
+        paddr   : mmu2f_in_fuc.fetch_paddr,
+        req     : ic_line_req && mmu2f_in_fuc.fetch_valid
     }; // TODO, exception from mmu
 
     // ---------------------

@@ -890,6 +890,8 @@ import apd_pkg::*;
         end
     end
 
+    riscv_pkg::status_rv_t    sstatus_q;
+    assign sstatus_q = mstatus_extended & apd_pkg::SMODE_STATUS_READ_MASK[riscv_pkg::XLEN-1:0];
     //-------------
     // Assertions
     //-------------

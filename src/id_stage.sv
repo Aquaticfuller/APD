@@ -48,7 +48,7 @@ module id_stage import apd_pkg::*; #(
                 .is_illegal_i       ( is_illegal_c2i[i]                         ),
                 .instruction_i      ( inst_c2i[i]                               ),
                 .branch_predict_i   ( '0                                        ), // TODO
-                .ex_i               ( '0                                        ), // TODO
+                .ex_i               ( inst_entry_f2d_i.issue_inst[i].ex         ), // TODO
                 .irq_i              ( '0                                        ), // TODO
                 .irq_ctrl_i         ( irq_ctrl_i                                ), 
                 .priv_lvl_i         ( priv_lvl_i                                ), 
