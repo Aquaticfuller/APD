@@ -202,7 +202,7 @@ package apd_pkg;
     typedef struct packed {
         logic                       rw_req;                 // 0 read, 1 write
         logic                       valid;
-        logic [riscv_pkg::VLEN-1:0] vaddr;
+        logic [riscv_pkg::PLEN-1:0] paddr;
         logic [riscv_pkg::XLEN-1:0] data;                   // data to store    
         logic [riscv_pkg::XLEN/8-1:0] byte_mask;            // byte mask for data to store                
         logic                       fence;
@@ -212,7 +212,7 @@ package apd_pkg;
         logic                       ready;                  // dcache is ready
         logic                       valid;                  // the loaded data is valid
         logic [DCACHE_LINE_WIDTH-1:0] data;                   
-        logic [riscv_pkg::VLEN-1:0] vaddr;                  // virtual address out
+        logic [riscv_pkg::PLEN-1:0] paddr;                  // physical address out
     } dcache_req_dc2lsu_t;
     
     // ------------------
@@ -446,7 +446,7 @@ package apd_pkg;
         ls_length_t             req_length;   // L8, L16, L32, L64
         logic                   load_signed;   //0: unsigned ext,1: sext
         logic [riscv_pkg::VLEN-1:0]  dm_addr;   // data mem w/r address
-        logic [ApdDefaultConfig.DCacheWidth-1:0]   data;    // data to mem
+        riscv_pkg::xlen_t       data;    // data to mem
         logic                   fence;
     } lsu_data_t;
 

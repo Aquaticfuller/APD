@@ -35,10 +35,12 @@ import apd_pkg::*;
     exception_t           csr_exception_csr; // attempts to access a CSR without appropriate privilege
     logic [riscv_pkg::VLEN-1:0] csr_flush_pc;
     irq_ctrl_t             irq_ctrl_csr; // interrupt management to id stage
+    logic                  tvm_csr; // trap virtual memory
     logic [riscv_pkg::VLEN-1:0] flush_pc;
     dcache_req_dc2lsu_t dc2lsu;
     dcache_req_lsu2dc_t lsu2dc;
     logic dcache_fence;
+    logic sfence_vma_en;
 
     dcache_req_cc2mem_t cc2mem;
     dcache_req_mem2cc_t mem2cc;
@@ -115,7 +117,8 @@ import apd_pkg::*;
 
         // from CSR
         .priv_lvl_i             ( priv_lvl_csr            ),
-        .irq_ctrl_i             ( irq_ctrl_csr            )
+        .irq_ctrl_i             ( irq_ctrl_csr            ),
+        .tvm_i                  ( tvm_csr                 )
     );
 
 
@@ -201,6 +204,11 @@ import apd_pkg::*;
         .resolved_branch_o  ( resolved_branch       ),
         .resolved_branch_valid_o ( resolved_branch_valid ),
         
+        // mmu interface
+        .lsu2mmu_o          ( lsu2mmu               ),
+        .mmu2lsu_i          ( mmu2lsu               ),
+        .sfence_vma_en_o    ( sfence_vma_en         ),
+
         // to/from memory
         .lsu2dc_o           ( lsu2dc                ),
         .dc_fence_o         ( dcache_fence          ),
@@ -222,7 +230,7 @@ import apd_pkg::*;
     generate
       for(i = 0; i < 2; i++) begin
         assign lsu2dc_mid[i] = '{
-          address:    lsu2dc.vaddr,
+          address:    lsu2dc.paddr,
           data_wdata: lsu2dc.data,
           req_valid:  lsu2dc.valid,
           data_we:    lsu2dc.rw_req,
@@ -237,7 +245,7 @@ import apd_pkg::*;
       ready:    dcache_ready,
       valid:    dcache_req_ports[0].data_rvalid || dcache_req_ports[1].data_wgrant,
       data:     dcache_req_ports[0].data_rdata,
-      vaddr:    dcache_req_ports[1].data_wgrant ? dcache_req_ports[1].vaddr : dcache_req_ports[0].vaddr
+      paddr:    dcache_req_ports[1].data_wgrant ? dcache_req_ports[1].vaddr : dcache_req_ports[0].vaddr
     };
     
     cache_subsystem #(
@@ -261,7 +269,7 @@ import apd_pkg::*;
       .icache_fence_i     ( '0                  ),   // TODO, fence.i
       .icache_req_i       ( fr2ic               ),
       .icache_req_o       ( ic2fr               ),
-
+     // mem interface
       .cc2mem_o           ( cc2mem              ),
       .mem2cc_i           ( mem2cc              )
     );
@@ -293,7 +301,6 @@ import apd_pkg::*;
     logic[riscv_pkg::PPNW-1:0] satp_ppn_csr;
     logic [16-1:0] asid_csr;
     // Virtualization Support
-    logic                  tvm_csr; // trap virtual memory
     logic                  tw_csr; // timeout wait
     logic                  tsr_csr; // trap sret
     // Caches
@@ -384,7 +391,7 @@ import apd_pkg::*;
     // ---------
     logic              itlb_miss;
     logic              dtlb_miss;
-    assign lsu2mmu = '0; // TODO, work around
+    
     mmu #(
       .INSTR_TLB_ENTRIES(16),
       .DATA_TLB_ENTRIES (16),
@@ -392,7 +399,7 @@ import apd_pkg::*;
     ) mmu_t (
       .clk_i                            ( clk_i           ),
       .rst_ni                           ( rst_ni          ),
-      .flush_i                          ( '0              ), // TODO, SFENCE.VMA
+      .pipeline_flush_i                 ( flush           ), // pipeline flush, not flush tlb
       .enable_translation_i             ( en_translation_csr ), // TODO, csr
       .en_ld_st_translation_i           ( en_ld_st_translation_csr ), // TODO, csr
       // IF interface
@@ -415,9 +422,9 @@ import apd_pkg::*;
       .mxr_i                            ( mxr_csr               ),
       .satp_ppn_i                       ( satp_ppn_csr          ),
       .asid_i                           ( asid_csr              ),
-      .asid_to_be_flushed_i             ( '0        ), // TODO, SFENCE_VMA
-      .vaddr_to_be_flushed_i            ( '0        ), // TODO, SFENCE_VMA
-      .flush_tlb_i                      ( '0        ), // TODO, SFENCE_VMA
+      .asid_to_be_flushed_i             ( '0),//csr_data.operand_b    ), // TODO, SFENCE_VMA
+      .vaddr_to_be_flushed_i            ( '0),//csr_data.operand_a    ), // TODO, SFENCE_VMA
+      .flush_tlb_i                      ( sfence_vma_en         ), // TODO, SFENCE_VMA
       // Performance counters
       .itlb_miss_o                      ( itlb_miss             ), // TODO
       .dtlb_miss_o                      ( dtlb_miss             ), // TODO

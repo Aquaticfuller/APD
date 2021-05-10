@@ -215,7 +215,8 @@ module decoder import apd_pkg::*; (
                         3'b001: begin
                             if (instr.instr[31:20] != '0)
                                 illegal_instr = 1'b1;
-                            instruction_o.op  = apd_pkg::FENCE_I;
+                            instruction_o.op  = apd_pkg::FENCE;
+                            // instruction_o.op  = apd_pkg::FENCE_I;
                         end
                         default: illegal_instr = 1'b1;
                     endcase

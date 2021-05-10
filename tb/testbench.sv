@@ -41,11 +41,11 @@ module testbench
     assign debug_o_wb_csr[0]      = ISA_CODE;                           // misa
     assign debug_o_wb_csr[1]      = top_u.dut.csr_regfile_u.hart_id_i;  // mhartid
     assign debug_o_wb_csr[2]      = top_u.dut.csr_regfile_u.sstatus_q;  // mstatus
-    assign debug_o_wb_csr[3]      = top_u.dut.csr_regfile_u.mtvec_q;    // mtvec
+    assign debug_o_wb_csr[3]      = top_u.dut.csr_regfile_u.stvec_q;    // mtvec
     assign debug_o_wb_csr[4]      = top_u.dut.csr_regfile_u.sscratch_q; // mscratch
-    assign debug_o_wb_csr[5]      = top_u.dut.csr_regfile_u.mepc_q;     // mepc
-    assign debug_o_wb_csr[6]      = top_u.dut.csr_regfile_u.mcause_q;   // mcause
-    assign debug_o_wb_csr[7]      = top_u.dut.csr_regfile_u.mtval_q;    // mtval
+    assign debug_o_wb_csr[5]      = top_u.dut.csr_regfile_u.sepc_q;     // mepc
+    assign debug_o_wb_csr[6]      = top_u.dut.csr_regfile_u.scause_q;   // mcause
+    assign debug_o_wb_csr[7]      = top_u.dut.csr_regfile_u.stval_q;    // mtval
     assign debug_o_wb_csr[8]      = top_u.dut.csr_regfile_u.cycle_q;    // mcycle
 `endif
 

@@ -242,7 +242,7 @@ judge_t run(
             printf("Normally exited   ");
             break;
         }
-        if(local_time > 10000)
+        if(local_time > 1000000)
         {
             printf("Failed, Timeout error   ");
             judge.test_result = FAILED_TIMEOUT;
@@ -486,7 +486,7 @@ int cosim_compare(std::vector<state_t> &reg_record, std::vector<insn_t>  &inst_r
 
         // if( top->debug_o_wb_pc != (reg_record.begin()+step_num-1)->pc)  // only compare pc
         // {
-        if(top->debug_o_wb_pc > 0x8000003c) // reg reset finished
+        // if(top->debug_o_wb_pc > 0x8000003c) // reg reset finished
         {
             for ( r = 0; r < NXPR; ++r)
             {
@@ -495,12 +495,15 @@ int cosim_compare(std::vector<state_t> &reg_record, std::vector<insn_t>  &inst_r
                 if((temp_gpr) != ((reg_record.begin()+step_num)->XPR[r])
                 )
                 {
-                    if( !(r == 11 && ((reg_record.begin()+step_num)->XPR[r]) == 0x1020) )
+                    if( 1 )
                     {
                         fprintf(stderr, "inconsistency found, reg:%-4s\nprocessor:0x%016llx\nspike    :0x%016llx\n",
                                 xpr_name[r], temp_gpr, unsigned((reg_record.begin()+step_num)->XPR[r]) );
                         //err = 1;
-                        getchar();
+                        if( !(r == 1 || r == 17 || r == 5) )
+                        {
+                            getchar();
+                        }
                     }
                 }
                 if(unsigned(top->debug_o_wb_pc) != unsigned((reg_record.begin()+step_num-1)->pc))  // add comparing pc

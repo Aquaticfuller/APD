@@ -17,7 +17,8 @@ module inst_buffer import apd_pkg::*;
     input  apd_pkg::exception_t     ex_i,
     input  logic [riscv_pkg::VLEN-1:0]  line_addr_i,
     input  logic                    line_ready_i,  //memory system is ready
-    input  logic                    line_valid_i,  
+    input  logic                    line_valid_i, 
+    input  logic                    mmu_valid_i,
 
     output logic                    line_req_o,     //prefetch a line (split transaction)
     
@@ -130,7 +131,7 @@ module inst_buffer import apd_pkg::*;
         line_req_o = ib_notfull & ~flush_i & ~stall_i & rst_ni & inst_wr_i;
         
         //buffer credit calculation
-        wr_will_take_space_en = line_req_o & line_ready_i & ib_ready_o;
+        wr_will_take_space_en = line_req_o & line_ready_i & ib_ready_o & mmu_valid_i;
         next_free_cnt = rff_free_cnt - (wr_will_take_space_en ? ENTRIESPERLINE : 0) + flush_order_nextcnt
                                      + ((inst_valid_o & id_ready_i) ? incr_rd_ptr : 0 );
             

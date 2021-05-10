@@ -149,6 +149,7 @@ module frontend import apd_pkg::*; #(
        .line_addr_i     ( fetch_addr_q  ),
        .line_ready_i    ( ic2f_i.ready  ),  //memory system is ready
        .line_valid_i    ( ic2f_i.valid  ),
+       .mmu_valid_i     ( mmu2f_in_fuc.fetch_valid ),
    
        .line_req_o      ( ic_line_req   ),     //prefetch a line (split transaction)
        .inst_ib2d_o     ( inst_from_ib  ),

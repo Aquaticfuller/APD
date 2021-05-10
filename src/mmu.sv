@@ -14,7 +14,7 @@ import riscv_pkg::*;
 ) (
     input  logic                            clk_i,
     input  logic                            rst_ni,
-    input  logic                            flush_i,
+    input  logic                            pipeline_flush_i,
     input  logic                            enable_translation_i,
     input  logic                            en_ld_st_translation_i,   // enable virtual memory translation for load/stores
     // IF interface
@@ -136,6 +136,8 @@ import riscv_pkg::*;
     ) i_ptw (
         .clk_i                  ( clk_i                 ),
         .rst_ni                 ( rst_ni                ),
+        .flush_i                ( pipeline_flush_i      ),
+
         .ptw_active_o           ( ptw_active            ),
         .walking_instr_o        ( walking_instr         ),
         .ptw_error_o            ( ptw_error             ),
@@ -311,6 +313,12 @@ import riscv_pkg::*;
         lsu_valid_o           = lsu_req_q;
         lsu_exception_o       = misaligned_ex_q;
         pmp_access_type       = lsu_is_store_q ? riscv_pkg::ACCESS_WRITE : riscv_pkg::ACCESS_READ;
+
+        // MMU disabled: just pass through
+        if(!en_ld_st_translation_i) begin
+            lsu_valid_o = lsu_req_n;
+            lsu_paddr_o = lsu_vaddr_n[riscv_pkg::PLEN-1:0];
+        end
 
         // mute misaligned exceptions if there is no request otherwise they will throw accidental exceptions
         misaligned_ex_n.valid = misaligned_ex_i.valid & lsu_req_i;

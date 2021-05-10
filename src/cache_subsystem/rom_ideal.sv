@@ -169,11 +169,12 @@ module rom_ideal
             
             struct_addr = cc2mem_i.data[31:0];
             // exit
-            if (cc2mem_i.data[0:0] == 1'b1) begin
 `ifndef LAB_TEST
+            if (cc2mem_i.data[31:0] == 32'b1) begin
                  $display("receive exit code: %x", cc2mem_i.data[63:0]);
                  $display("pc = %x", top_u.dut.is_stage_u.issue_u.wb_pc);
 `else
+            if (cc2mem_i.data[0:0] == 1'b1) begin
                  $fwrite(fdebug, "%x\n", cc2mem_i.data[63:0]);
                  $fwrite(fdebug, "Latency = %d cycles\n\n", top_u.dut.csr_regfile_u.cycle_q);
 `endif

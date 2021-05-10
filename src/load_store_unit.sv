@@ -21,9 +21,13 @@ import apd_pkg::*;
         input  logic                   fence_en_i,
         
         output logic [DATAWIDTH-1:0]   result_o,  //data to regfile 
+        output exception_t             lsu_exception_o,
         output logic                   load_finish_o,
         output logic                   lsu_ready_o,
         
+        // mmu interface
+        output lsu_req_lsu2mmu_t       lsu2mmu_o,
+        input  lsu_req_mmu2lsu_t       mmu2lsu_i,
 
         // to / from mem
         output dcache_req_lsu2dc_t     lsu2dc_o,
@@ -36,6 +40,7 @@ import apd_pkg::*;
     
     // to control simplified
     logic lsu_ready_q;
+    logic same_vaddr_en;
     always_ff @( posedge clk_i or negedge rst_ni ) begin
         if(!rst_ni)
             lsu_ready_q <= '0;
@@ -43,7 +48,7 @@ import apd_pkg::*;
             lsu_ready_q <= dc2lsu_i.ready;
     end
     assign load_finish_o  = dc2lsu_i.valid;
-    assign lsu_ready_o    = lsu_ready_q; 
+    assign lsu_ready_o    = lsu_ready_q && (lsu2mmu_o.lsu_req ? mmu2lsu_i.lsu_valid && same_vaddr_en : 1); 
 
     lsu_data_t lsu_data_d, lsu_data_q, lsu_data_in_fun;
     assign lsu_data_d = '{
@@ -67,23 +72,54 @@ import apd_pkg::*;
     assign lsu_data_in_fun = lsu_ready_q ? lsu_data_d : lsu_data_q;
     /////////////
     
-    
+    // ----------
+    // lsu2mmu
+    // ----------
+    assign lsu2mmu_o = '{
+            misaligned_ex   : '0, // TODO
+            lsu_req         : lsu_data_in_fun.req_valid,
+            lsu_vaddr       : { lsu_data_in_fun.dm_addr[VADDRWIDTH-1:LOG2REGOFFSET], {LOG2REGOFFSET{1'b0}} },
+            lsu_is_store    : lsu_data_in_fun.rw_en
+    };
+        
+    always_comb begin : lsu_exception_comb
+        lsu_exception_o       = mmu2lsu_i.lsu_exception;
+        lsu_exception_o.valid = mmu2lsu_i.lsu_exception.valid && mmu2lsu_i.lsu_valid;
+    end
     // ----------
     // lsu2dc_o
     // ----------
     logic [DATAWIDTH-1:0]   store_data;
     logic [DATAWIDTH/8-1:0] byte_enable;
-    
-    assign lsu2dc_o.rw_req = lsu_data_in_fun.rw_en;// & rst_ni;
-    assign lsu2dc_o.valid  = lsu_data_in_fun.req_valid;// & rst_ni;
-    assign lsu2dc_o.vaddr  = { lsu_data_in_fun.dm_addr[VADDRWIDTH-1:LOG2REGOFFSET], {LOG2REGOFFSET{1'b0}} } & {$bits(lsu2dc_o.vaddr){rst_ni}} & 39'hffffffff; // TODO, 0xffffffff to mask high 32 bit ffffffff...
-    assign lsu2dc_o.data   = store_data;// & {$bits(lsu2dc_o.data){rst_ni}};
-    assign lsu2dc_o.byte_mask = byte_enable;// & {$bits(lsu2dc_o.byte_mask){rst_ni}};
-    assign lsu2dc_o.fence  = lsu_data_in_fun.fence;
+    logic [riscv_pkg::VLEN-1:0] vaddr_req_q;
+
+    assign same_vaddr_en = lsu2mmu_o.lsu_vaddr == vaddr_req_q;
+    always_ff @(posedge clk_i or negedge rst_ni) begin
+        if(!rst_ni) begin
+            vaddr_req_q <= '0;
+        end else if(req_valid_i) begin
+            vaddr_req_q <= lsu2mmu_o.lsu_vaddr;
+        end
+    end
+
+    assign lsu2dc_o = '{
+        rw_req      : lsu_data_in_fun.rw_en,
+        valid       : lsu_data_in_fun.req_valid && mmu2lsu_i.lsu_valid && same_vaddr_en && !mmu2lsu_i.lsu_exception.valid,
+        paddr       : mmu2lsu_i.lsu_paddr,
+        data        : store_data,
+        byte_mask   : byte_enable,
+        fence       : lsu_data_in_fun.fence
+    };
+    // assign lsu2dc_o.rw_req = lsu_data_in_fun.rw_en;// & rst_ni;
+    // assign lsu2dc_o.valid  = lsu_data_in_fun.req_valid;// & rst_ni;
+    // assign lsu2dc_o.vaddr  = { lsu_data_in_fun.dm_addr[VADDRWIDTH-1:LOG2REGOFFSET], {LOG2REGOFFSET{1'b0}} } /*& {$bits(lsu2dc_o.vaddr){rst_ni}}*//* & 39'hffffffff*/; // TODO, 0xffffffff to mask high 32 bit ffffffff...
+    // assign lsu2dc_o.data   = store_data;// & {$bits(lsu2dc_o.data){rst_ni}};
+    // assign lsu2dc_o.byte_mask = byte_enable;// & {$bits(lsu2dc_o.byte_mask){rst_ni}};
+    // assign lsu2dc_o.fence  = lsu_data_in_fun.fence;
     
     logic a_lsu_80004000, a_lsu_pt;
-    assign a_lsu_80004000 = lsu2dc_o.valid && (lsu2dc_o.vaddr == 'h80007000) && lsu2dc_o.rw_req;
-    assign a_lsu_pt = lsu2dc_o.valid && (lsu2dc_o.vaddr >= 'h80007000 && lsu2dc_o.vaddr < 'h80007040) && lsu2dc_o.rw_req;
+    assign a_lsu_80004000 = lsu2dc_o.valid && (lsu2dc_o.paddr == 'h80060ae8) && lsu2dc_o.rw_req;
+    assign a_lsu_pt = lsu2dc_o.valid && (lsu2dc_o.paddr >= 'h80060000 && lsu2dc_o.paddr < 'h80070000) && lsu2dc_o.rw_req;
     // assign a_lsu_pt = lsu2dc_o.valid && (lsu2dc_o.vaddr >= 'h80004000 && lsu2dc_o.vaddr <= 'h800083ee) && lsu2dc_o.rw_req;
     
 //    assign lsu2dc_o.rw_req = '0;
@@ -120,51 +156,6 @@ import apd_pkg::*;
     end
 
 
-    //load
-    // always_comb begin: load_result
-    //     unique case(req_length_i)
-        //    L8: begin
-        //        result_o = { {(DATAWIDTH-8){lsu_data_in_fun.load_signed&dc2lsu_i.data[lsu_data_in_fun.dm_addr[2:0]<<3 + 7]} }, dc2lsu_i.data[lsu_data_in_fun.dm_addr[2:0]<<3 +: 8]  };
-        //    end
-        //    L16: begin 
-        //        result_o = { {(DATAWIDTH-16){lsu_data_in_fun.load_signed&dc2lsu_i.data[lsu_data_in_fun.dm_addr[2:0]<<3 + 15]} }, dc2lsu_i.data[lsu_data_in_fun.dm_addr[2:0]<<3 +: 16]  };
-        //    end //TODO load half exception
-
-            // L8: unique case(lsu_data_in_fun.dm_addr[LOG2DCLOFFSET-1:0]) // lb, L8
-            //         3'b000: result_o = { {(DATAWIDTH-8){lsu_data_in_fun.load_signed&dc2lsu_i.data[7]} }, dc2lsu_i.data[7:0]  };
-            //         3'b001: result_o = { {(DATAWIDTH-8){lsu_data_in_fun.load_signed&dc2lsu_i.data[15]}}, dc2lsu_i.data[15:8] };
-            //         3'b010: result_o = { {(DATAWIDTH-8){lsu_data_in_fun.load_signed&dc2lsu_i.data[23]}}, dc2lsu_i.data[23:16]};
-            //         3'b011: result_o = { {(DATAWIDTH-8){lsu_data_in_fun.load_signed&dc2lsu_i.data[31]}}, dc2lsu_i.data[31:24]};
-            //         3'b100: result_o = { {(DATAWIDTH-8){lsu_data_in_fun.load_signed&dc2lsu_i.data[7+32]} }, dc2lsu_i.data[7+32:0+32]  };
-            //         3'b101: result_o = { {(DATAWIDTH-8){lsu_data_in_fun.load_signed&dc2lsu_i.data[15+32]}}, dc2lsu_i.data[15+32:8+32] };
-            //         3'b110: result_o = { {(DATAWIDTH-8){lsu_data_in_fun.load_signed&dc2lsu_i.data[23+32]}}, dc2lsu_i.data[23+32:16+32]};
-            //         default: result_o = { {(DATAWIDTH-8){lsu_data_in_fun.load_signed&dc2lsu_i.data[31+32]}}, dc2lsu_i.data[31+32:24+32]};
-            //     endcase
-            // L16: unique case(lsu_data_in_fun.dm_addr[LOG2DCLOFFSET-1:0]) //lh, L16
-            //         3'b000: result_o = { {(DATAWIDTH-16){lsu_data_in_fun.load_signed&dc2lsu_i.data[2*8-1]}}, dc2lsu_i.data[2*8-1-:16] };
-            //         3'b001: result_o = { {(DATAWIDTH-16){lsu_data_in_fun.load_signed&dc2lsu_i.data[3*8-1]}}, dc2lsu_i.data[3*8-1-:16] };
-            //         3'b010: result_o = { {(DATAWIDTH-16){lsu_data_in_fun.load_signed&dc2lsu_i.data[4*8-1]}}, dc2lsu_i.data[4*8-1-:16]};
-            //         3'b011: result_o = { {(DATAWIDTH-16){lsu_data_in_fun.load_signed&dc2lsu_i.data[5*8-1]}}, dc2lsu_i.data[5*8-1-:16]};
-            //         3'b100: result_o = { {(DATAWIDTH-16){lsu_data_in_fun.load_signed&dc2lsu_i.data[6*8-1]}}, dc2lsu_i.data[6*8-1-:16] };
-            //         3'b101: result_o = { {(DATAWIDTH-16){lsu_data_in_fun.load_signed&dc2lsu_i.data[7*8-1]}}, dc2lsu_i.data[7*8-1-:16] };
-            //         3'b110: result_o = { {(DATAWIDTH-16){lsu_data_in_fun.load_signed&dc2lsu_i.data[8*8-1]}}, dc2lsu_i.data[8*8-1-:16]};
-            //         default:; //TODO load half exception
-            //     endcase
-            // L32: unique case(lsu_data_in_fun.dm_addr[LOG2DCLOFFSET-1:0]) //lw, L32
-            //         3'b000: result_o = { {(DATAWIDTH-32){lsu_data_in_fun.load_signed&dc2lsu_i.data[4*8-1]}}, dc2lsu_i.data[4*8-1-:32] };
-            //         3'b001: result_o = { {(DATAWIDTH-32){lsu_data_in_fun.load_signed&dc2lsu_i.data[5*8-1]}}, dc2lsu_i.data[5*8-1-:32] };
-            //         3'b010: result_o = { {(DATAWIDTH-32){lsu_data_in_fun.load_signed&dc2lsu_i.data[6*8-1]}}, dc2lsu_i.data[6*8-1-:32] };
-            //         3'b011: result_o = { {(DATAWIDTH-32){lsu_data_in_fun.load_signed&dc2lsu_i.data[7*8-1]}}, dc2lsu_i.data[7*8-1-:32] };
-            //         3'b100: result_o = { {(DATAWIDTH-32){lsu_data_in_fun.load_signed&dc2lsu_i.data[8*8-1]}}, dc2lsu_i.data[8*8-1-:32] };
-            //         default:; //TODO load word exception
-            //     endcase
-            // default: unique case(lsu_data_in_fun.dm_addr[LOG2DCLOFFSET-1:0]) //ld, L64
-            //         3'b000: result_o = { {(DATAWIDTH-64){lsu_data_in_fun.load_signed&dc2lsu_i.data[8*8-1]}}, dc2lsu_i.data[8*8-1-:64] };
-            //         default:; //TODO load word exception
-            //     endcase
-    //     endcase
-    // end
-    
     // -------------------------------------------
     // auto generated mux by lsu_load_store_gen.c
     // -------------------------------------------

@@ -31,6 +31,11 @@ import apd_pkg::*;
     output bp_resolve_t         resolved_branch_o,
     output logic                resolved_branch_valid_o,
     
+    // mmu interface
+    output lsu_req_lsu2mmu_t    lsu2mmu_o,
+    input  lsu_req_mmu2lsu_t    mmu2lsu_i,
+    output logic                sfence_vma_en_o,
+
     // to/from memory
     output dcache_req_lsu2dc_t     lsu2dc_o,
     output logic                   dc_fence_o,
@@ -80,8 +85,9 @@ import apd_pkg::*;
     
     assign commit_valid_o = !flush_i && (
                                             ex_entry_in_fun.fu inside { MULT } ? mult_valid :
-                                            ex_entry_in_fun.fu inside { LOAD } ? lsu_valid  : is_entry_valid_i
-                                        );
+                                            ex_entry_in_fun.fu inside { LOAD } ? (lsu_valid || lsu_exception.valid) : is_entry_valid_i
+                                        )
+                                     && !(ex_entry_in_fun.fu inside { NONE } && (|ex_entry_in_fun.fu_valid == 0) && ex_entry_in_fun.ex.valid == 0);
 
     assign ex2wb_o.wb_valid = need_wb && commit_valid_o && ex_entry_in_fun.rd_en;
     assign ex2wb_o.wb_rd    = ex_entry_in_fun.rd;
@@ -124,7 +130,7 @@ import apd_pkg::*;
     // ALU latency 1 cycle, all combinational
     // --------------------------------------
     fu_data_t alu_data;
-    assign alu_data = (is_entry_i.fu_valid.alu_valid || is_entry_i.fu_valid.branch_valid) && is_entry_valid_i ? is_entry_i  : '0;
+    assign alu_data = (ex_entry_in_fun.fu_valid.alu_valid || ex_entry_in_fun.fu_valid.branch_valid) && is_entry_valid_i ? ex_entry_in_fun  : '0;
     alu alu_u (
         .clk_i,
         .rst_ni,
@@ -144,7 +150,7 @@ import apd_pkg::*;
         .flush_i    ( flush_i           ),
         .fu_data_i  ( mult_data         ),
         .mult_valid_i( is_entry_i.fu_valid.mult_valid ),
-        .result_o   ( mult_result),
+        .result_o   ( mult_result       ),
         .mult_valid_o( mult_valid       ),
         .mult_ready_o( mult_ready       )
     );
@@ -189,7 +195,8 @@ import apd_pkg::*;
     logic       lsu_valid_en;
     ls_length_t lsu_req_length;
     logic       lsu_load_signed_en;
-    logic       fence_en;
+    logic       fence_en, sfence_vma_en;
+    exception_t lsu_exception;
     
     assign lsu_rw_en    = (lsu_data.fu == STORE);
     assign lsu_valid_en = lsu_data.fu_valid.lsu_valid;
@@ -218,15 +225,19 @@ import apd_pkg::*;
         .rst_ni             ( rst_ni                ),
         // to / from ex
         .rw_en_i            ( lsu_rw_en             ),
-        .req_valid_i         ( lsu_valid_en          ),
+        .req_valid_i        ( lsu_valid_en          ),
         .req_length_i       ( lsu_req_length        ), // L8, L16, L32, L64
         .load_signed_i      ( lsu_load_signed_en    ),
         .dm_addr_i          ( lsu_vaddr             ),
         .data_i             ( lsu_data.operand_b    ),
         .fence_en_i         ( fence_en              ),
         .result_o           ( lsu_result            ),
+        .lsu_exception_o    ( lsu_exception         ),
         .load_finish_o      ( lsu_valid             ),
         .lsu_ready_o        ( lsu_ready             ),
+        // mmu interface
+        .lsu2mmu_o          ( lsu2mmu_o             ),
+        .mmu2lsu_i          ( mmu2lsu_i             ),
         // to / from mem
         .lsu2dc_o           ( lsu2dc_o              ),
         .dc2lsu_i           ( dc2lsu_i              )
@@ -236,11 +247,14 @@ import apd_pkg::*;
     // CSR 
     // --------
     fu_data_t csr_data;
-    assign csr_data     = is_entry_i.fu_valid.csr_valid && is_entry_valid_i && ex_ready_o ? is_entry_i  : '0;
+    assign csr_data     = lsu_exception.valid ? '{fu_valid: '{csr_valid: 1'b1, default: '0}, ex: lsu_exception, pc: lsu_data.pc, default: '0} 
+                        : (is_entry_i.fu_valid.csr_valid && is_entry_valid_i && ex_ready_o ? is_entry_i  : '0);
     assign csr_data_o   = csr_data;
     assign csr_result   = csr_result_i;
 
-    assign fence_en     = csr_data.operator inside {FENCE};
+    assign fence_en      = csr_data.operator inside {FENCE};
+    assign sfence_vma_en = csr_data.operator inside {SFENCE_VMA};
+    assign sfence_vma_en_o = sfence_vma_en;
 //    logic [63:0] mcycle;
 //    always_ff @(posedge clk_i or negedge rst_ni) begin
 //       if(!rst_ni) begin
