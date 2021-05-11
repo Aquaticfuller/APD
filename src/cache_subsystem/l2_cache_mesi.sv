@@ -440,7 +440,9 @@ module l2_cache_mesi
          assign valid_ram_en[i] = ~uncached_addr_range_en & (resp_valid & (  
                                                                             ( dc_new_inst_en & ~write_same_line_en )
                                                                           | ( write_same_line_en & tag_match_last[i] )
-                                                                          | ( valid_ram_rw[i] & ( TagHit ? tag_match[i] : (i==wb_wyid) & ~write_same_line_en ) ) 
+                                                                          | ( valid_ram_rw[i] & ( TagHit ? tag_match[i]&((valid_ram_qout[i]==Exclusive)|(valid_ram_qout[i]==Modified))
+                                                                                                         : (i==wb_wyid) & ~write_same_line_en )
+                                                                            ) 
                                                                           ) 
                                                         || (in_fence && (i==wb_wyid)) );
         assign valid_ram_rw[i] = ~uncached_addr_range_en & ( writeHit_EtoM   // E -> M // shift silently
@@ -502,7 +504,7 @@ module l2_cache_mesi
       for(genvar i=0; i<N_DCACHE_WAY; i++) begin 
         assign data_ram_en[i]        = ~uncached_addr_range_en & ( 
                                               ( MemW_en_i & ( 
-                                                    (writeHit & tag_match[i])                         // store with write hit
+                                                    (writeHit & tag_match[i] & ((valid_ram_qout[i]==Exclusive)|(valid_ram_qout[i]==Modified)))                         // store with write hit
                                                   | (l2_wb_en_o_last_finished & (i==wb_wyid))    // in write, after a write back, need to write new data into the cache line
                                                   | (dc_new_inst_en & ~write_same_line_en)                  // read data at the first cycle of a inst if it does not hit to the same line as last one
                                                   | (write_same_line_en & tag_match_last[i])

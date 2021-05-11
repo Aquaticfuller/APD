@@ -215,9 +215,9 @@ module cache_subsystem
     assign dcache_req_ports_o[1].vaddr        = dcache_req_data.address; // TODO
      
 
-  logic a_l1d_80004000, a_l1d_pt;
-    assign a_l1d_80004000 = l2_wb_en && (l2_wb_addr == 'h80060ae8);
-    assign a_l1d_pt = l2_wb_en && (l2_wb_addr >= 'h80060000 && l2_wb_addr < 'h8007000);
+  logic a_l1d_80007010, a_l1d_pt;
+    assign a_l1d_80007010 = l2_wb_en && (l2_wb_addr == 'h80007010);
+    assign a_l1d_pt = l2_wb_en && (l2_wb_addr >= 'h80007000 && l2_wb_addr < 'h80007040);
     // assign a_l1d_pt = l2_wb_en && (l2_wb_addr >= 'h80004000 && l2_wb_addr <= 'h800083ee);
     
 
@@ -416,8 +416,8 @@ module cache_subsystem
   };
 
 
-    logic a_l2_80004000, a_l2_pt;
-    assign a_l2_80004000 = mem_wb_en && (mem_wb_addr == 'h80060ae8);
+    logic a_l2_80007010, a_l2_pt;
+    assign a_l2_80007010 = mem_wb_en && (mem_wb_addr == 'h80007010);
     // assign a_l2_pt = mem_wb_en && (mem_wb_addr >= 'h80060000 && mem_wb_addr <= 'h80070000);
     assign a_l2_pt = mem_wb_en && (mem_wb_addr >= 'h80007000 && mem_wb_addr < 'h80007040);
   // ----------------------
