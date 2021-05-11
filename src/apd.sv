@@ -50,6 +50,7 @@ import apd_pkg::*;
 
     lsu_req_lsu2mmu_t  lsu2mmu;
     lsu_req_mmu2lsu_t  mmu2lsu;
+    logic              en_ld_st_translation_csr; // enable VA translation for load and stores
     
     mmu_req_mem2mmu_t  mem2mmu;
     mmu_req_mmu2mem_t  mmu2mem;
@@ -208,6 +209,7 @@ import apd_pkg::*;
         .lsu2mmu_o          ( lsu2mmu               ),
         .mmu2lsu_i          ( mmu2lsu               ),
         .sfence_vma_en_o    ( sfence_vma_en         ),
+        .en_ld_st_translation_i ( en_ld_st_translation_csr ),
 
         // to/from memory
         .lsu2dc_o           ( lsu2dc                ),
@@ -294,7 +296,6 @@ import apd_pkg::*;
 
     // MMU
     logic                  en_translation_csr; // enable VA translation
-    logic                  en_ld_st_translation_csr; // enable VA translation for load and stores
     riscv_pkg::priv_lvl_t      ld_st_priv_lvl_csr; // Privilege level at which load and stores should happen
     logic                  sum_csr;
     logic                  mxr_csr;

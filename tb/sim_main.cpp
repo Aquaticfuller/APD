@@ -242,7 +242,7 @@ judge_t run(
             printf("Normally exited   ");
             break;
         }
-        if(local_time > 1000000)
+        if(local_time > 500000)
         {
             printf("Failed, Timeout error   ");
             judge.test_result = FAILED_TIMEOUT;

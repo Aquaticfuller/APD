@@ -28,6 +28,7 @@ import apd_pkg::*;
         // mmu interface
         output lsu_req_lsu2mmu_t       lsu2mmu_o,
         input  lsu_req_mmu2lsu_t       mmu2lsu_i,
+        input  logic                   en_ld_st_translation_i,
 
         // to / from mem
         output dcache_req_lsu2dc_t     lsu2dc_o,
@@ -77,14 +78,14 @@ import apd_pkg::*;
     // ----------
     assign lsu2mmu_o = '{
             misaligned_ex   : '0, // TODO
-            lsu_req         : lsu_data_in_fun.req_valid,
+            lsu_req         : lsu_data_in_fun.req_valid && en_ld_st_translation_i,
             lsu_vaddr       : { lsu_data_in_fun.dm_addr[VADDRWIDTH-1:LOG2REGOFFSET], {LOG2REGOFFSET{1'b0}} },
             lsu_is_store    : lsu_data_in_fun.rw_en
     };
         
     always_comb begin : lsu_exception_comb
         lsu_exception_o       = mmu2lsu_i.lsu_exception;
-        lsu_exception_o.valid = mmu2lsu_i.lsu_exception.valid && mmu2lsu_i.lsu_valid;
+        lsu_exception_o.valid = mmu2lsu_i.lsu_exception.valid && mmu2lsu_i.lsu_valid && en_ld_st_translation_i;
     end
     // ----------
     // lsu2dc_o
@@ -104,8 +105,8 @@ import apd_pkg::*;
 
     assign lsu2dc_o = '{
         rw_req      : lsu_data_in_fun.rw_en,
-        valid       : lsu_data_in_fun.req_valid && mmu2lsu_i.lsu_valid && same_vaddr_en && !mmu2lsu_i.lsu_exception.valid,
-        paddr       : mmu2lsu_i.lsu_paddr,
+        valid       : lsu_data_in_fun.req_valid && (en_ld_st_translation_i ? mmu2lsu_i.lsu_valid && same_vaddr_en && !mmu2lsu_i.lsu_exception.valid : 1),
+        paddr       : en_ld_st_translation_i ? mmu2lsu_i.lsu_paddr : { lsu_data_in_fun.dm_addr[VADDRWIDTH-1:LOG2REGOFFSET], {LOG2REGOFFSET{1'b0}} },
         data        : store_data,
         byte_mask   : byte_enable,
         fence       : lsu_data_in_fun.fence

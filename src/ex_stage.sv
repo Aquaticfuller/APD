@@ -35,6 +35,7 @@ import apd_pkg::*;
     output lsu_req_lsu2mmu_t    lsu2mmu_o,
     input  lsu_req_mmu2lsu_t    mmu2lsu_i,
     output logic                sfence_vma_en_o,
+    input  logic                en_ld_st_translation_i,
 
     // to/from memory
     output dcache_req_lsu2dc_t     lsu2dc_o,
@@ -88,6 +89,7 @@ import apd_pkg::*;
                                             ex_entry_in_fun.fu inside { LOAD } ? (lsu_valid || lsu_exception.valid) : is_entry_valid_i
                                         )
                                      && !(ex_entry_in_fun.fu inside { NONE } && (|ex_entry_in_fun.fu_valid == 0) && ex_entry_in_fun.ex.valid == 0);
+                                    //  && !(ex_entry_in_fun.fu inside { NONE } && ex_entry_in_fun.fu_valid.csr_valid && ex_entry_in_fun.ex.valid && (ex_entry_in_fun.rd == 5'b0) && ex_entry_in_fun.rd_en && is_entry_valid_i && (ex_entry_in_fun.pc == 'h5002));
 
     assign ex2wb_o.wb_valid = need_wb && commit_valid_o && ex_entry_in_fun.rd_en;
     assign ex2wb_o.wb_rd    = ex_entry_in_fun.rd;
@@ -238,6 +240,7 @@ import apd_pkg::*;
         // mmu interface
         .lsu2mmu_o          ( lsu2mmu_o             ),
         .mmu2lsu_i          ( mmu2lsu_i             ),
+        .en_ld_st_translation_i ( en_ld_st_translation_i ),
         // to / from mem
         .lsu2dc_o           ( lsu2dc_o              ),
         .dc2lsu_i           ( dc2lsu_i              )
