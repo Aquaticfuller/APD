@@ -484,7 +484,8 @@ module inst_cache_mesi
     always_comb begin
       for(int i=0; i<N_DCACHE_WAY; i++)begin
         // data_ram_qout_matched[i] = {$bits(logic[DATA_WIDTH-1:0]){tag_match[i]}} & data_ram_qout[i];
-        data_ram_qout_matched[i] = {DATA_WIDTH{tag_match[i]}} & data_ram_qout[i];
+        data_ram_qout_matched[i] = {DATA_WIDTH{tag_match[i]&(valid_ram_qout[i][0]|valid_ram_qout[i][1])}} & data_ram_qout[i];
+        // data_ram_qout_matched[i] = {DATA_WIDTH{tag_match[i]}} & data_ram_qout[i];
       end
     end
 

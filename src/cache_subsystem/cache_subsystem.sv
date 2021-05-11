@@ -83,7 +83,7 @@ module cache_subsystem
     assign dc_req_valid       = l1_ld_rd_en || l1_st_wt_en;
     assign dc_inst_finish_en  = (dc_req_valid ? (dcache_req_ports_o[0].data_rvalid || dcache_req_ports_o[1].data_wgrant) : '1);// || (top_u.dut.csr_regfile_u.cycle_q == 'h8a04e);
     assign ic_inst_finish_en  = icache_req_i.req ? icache_req_o.valid : '1;
-    assign l2_inst_finish_en  = l1_to_l2.valid ? l2_to_l1.valid : '1;
+    assign l2_inst_finish_en  = l1_to_l2.valid ? (l1_to_l2.rw_req ? l2_to_l1.ready : l2_to_l1.valid) : '1;
 
     logic  l1_hit_en;
     logic  l1_hit_en_last;

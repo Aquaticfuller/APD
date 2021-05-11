@@ -502,7 +502,7 @@ int cosim_compare(std::vector<state_t> &reg_record, std::vector<insn_t>  &inst_r
                         //err = 1;
                         if( !(r == 1 || r == 17 || r == 5) )
                         {
-                            getchar();
+                            // getchar();
                         }
                     }
                 }

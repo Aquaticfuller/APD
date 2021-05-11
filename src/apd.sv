@@ -243,7 +243,7 @@ import apd_pkg::*;
 
     assign dc2lsu_mid = '{
       ready:    dcache_ready,
-      valid:    dcache_req_ports[0].data_rvalid || dcache_req_ports[1].data_wgrant,
+      valid:    dcache_req_ports[0].data_rvalid,// || dcache_req_ports[1].data_wgrant,
       data:     dcache_req_ports[0].data_rdata,
       paddr:    dcache_req_ports[1].data_wgrant ? dcache_req_ports[1].vaddr : dcache_req_ports[0].vaddr
     };
