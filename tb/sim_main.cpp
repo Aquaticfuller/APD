@@ -6,6 +6,7 @@
 #include <verilated.h>          // Defines common routines
 #include <stdio.h>
 #include "Vtestbench.h"               // From Verilating "top.v"
+#include <time.h>
 
 #ifdef SPIKE_DEBUG    
 #include <stdlib.h>
@@ -25,6 +26,11 @@
 #define STEP 0
 #define SPIKE_STEP_NUM 1000000
 #define SPIKE_DEBUG_CSR
+#endif
+
+#ifdef LAB_TEST2
+#define NXPR 32
+#define CSRNUM 9
 #endif
 
 // If "verilator --trace" is used, include the tracing class
@@ -72,6 +78,8 @@ int cosim_spike(std::vector<state_t> &reg_record, std::vector<insn_t>  &inst_rec
 int cosim_compare(std::vector<state_t> &reg_record, std::vector<insn_t>  &inst_record, Vtop *top, int &step_num);
 #endif
 
+int reg_print(Vtop *top);
+
 double sc_time_stamp ()         // Called by $time in Verilog
 {
     return main_time;           // converts to double, to match
@@ -80,10 +88,14 @@ double sc_time_stamp ()         // Called by $time in Verilog
 
 int main(int argc, char** argv) 
 {
+    clock_t start, stop;
+    double duration;
+
     int ret = 0;
     Verilated::commandArgs(argc, argv);   // Remember args
     int loop;// = 29;
     judge_t judge[TEST_NUM];
+    start = clock();
     for(loop = 0; loop < TEST_NUM; loop++)
     {
         judge[loop].test_result = BLANK;
@@ -109,7 +121,9 @@ int main(int argc, char** argv)
             // break;
         }
     }
-
+    stop = clock();
+    duration = ((double)(stop - start)) / CLOCKS_PER_SEC;
+    printf("Real run time = %.2f seconds\n", duration);
 #ifdef U_TEST
     FILE *fp;
     if((fp = fopen("../logs/utestlog.dump", "wb+")) == NULL)
@@ -242,7 +256,7 @@ judge_t run(
             printf("Normally exited   ");
             break;
         }
-        if(local_time > 500000)
+        if(local_time > 6000000)
         {
             printf("Failed, Timeout error   ");
             judge.test_result = FAILED_TIMEOUT;
@@ -262,6 +276,28 @@ judge_t run(
     }
 #endif
 
+#ifdef LAB_TEST2
+    // reg_print(top);
+    if(top->exit_verilator == 1)
+    {
+        judge.test_result = NORMAL_EXIT;
+        judge.exit_code   = top->exit_verilator;
+        break;
+    }
+    // if(top->debug_o_wb_pc == 0x105d0) // hit_under_hit:1035a, bfs:105d0, scatter: 102d6
+    // {
+    //     long temp_gpr_a3, temp_gpr_a4;
+    //     static long last_gpr_a4 = 0;
+
+    //     temp_gpr_a4 = (long)(top->debug_o_wb_gpr[2*14]) + ((long)(top->debug_o_wb_gpr[2*14+1]) << 32);
+    //     if(temp_gpr_a4 - last_gpr_a4 >= 0x10000)
+    //     {   
+    //         temp_gpr_a3 = (long)(top->debug_o_wb_gpr[2*13]) + ((long)(top->debug_o_wb_gpr[2*13+1]) << 32);
+    //         printf("a3=0x%lx, a4=0x%lx, memset: a4/a3=%f\n", temp_gpr_a3, temp_gpr_a4, (float)temp_gpr_a4/(float)temp_gpr_a3*100.0);
+    //         last_gpr_a4 = temp_gpr_a4;
+    //     }
+    // }
+#endif
 
 #if VM_TRACE
         // Dump trace data for this cycle
@@ -338,7 +374,9 @@ judge_t loop_run(int loop, int argc, char** argv)
     char str1[100];// = argv[1]; //"../test_program/isa_2/isa_verilator/rv64um-p-mul.bin";  // "../test_program/benchmarks/dhrystone.bin";
     strcpy(str1, argv[1]);
   #ifndef LAB_TEST
+  #ifndef LAB_TEST2
     strcat(str1, ".bin");
+  #endif
   #endif
 #endif
     printf("%s\n",str1);
@@ -539,4 +577,87 @@ int cosim_compare(std::vector<state_t> &reg_record, std::vector<insn_t>  &inst_r
     return err;
 }
 
+#endif
+
+#ifdef LAB_TEST2
+int reg_print(Vtop *top)
+{
+    static long pc_last   = 0;
+    int err = 0;
+
+    char csrNames[CSRNUM][50]=
+    {
+        "misa",
+        "mhartid",
+        "mstatus",
+        "mtvec",
+        "mscratch",
+        "mepc",
+        "mcause",
+        "mtval",
+        "mcycle"
+    };
+
+    unsigned long long csrValues[CSRNUM];
+    for (int i = 0; i < CSRNUM; i++)
+    {
+        unsigned long temp_csr = 0;
+        temp_csr = (long)(top->debug_o_wb_csr[2*i]) + ((long)(top->debug_o_wb_csr[2*i+1]) << 32);
+        csrValues[i] = temp_csr;
+    }
+
+
+    if( (pc_last != top->debug_o_wb_pc) && top->rstn == 1 && pc_last != 0)
+    {
+        int r;
+        unsigned long temp_gpr = 0;
+        
+        
+        fprintf(stderr, "\n\n%-4s: 0x%08x\n", "pc", top->debug_o_wb_pc);//pc from processor
+
+
+        //processor
+
+        // fprintf(stderr, "processor: 0x%016" PRIx64 " (0x%016" PRIx64 ") %s\n",
+        //          pc_last, inst_last, disassembler->disassemble(inst_last).c_str());
+        fprintf(stderr, "processor: 0x%016" PRIx64 "\n", top->debug_o_wb_pc);
+
+        for ( r = 0; r < NXPR; ++r)
+        {
+            temp_gpr = (long)(top->debug_o_wb_gpr[2*r]) + ((long)(top->debug_o_wb_gpr[2*r+1]) << 32);
+            fprintf(stderr, "%-4d: 0x%016" PRIx64 "  ", r, temp_gpr);
+            if ((r + 1) % 4 == 0)
+            {
+                fprintf(stderr, "\n");
+            }
+        }
+
+        for ( r = 0; r < CSRNUM; ++r)
+        {
+            fprintf(stderr, "%-4s: 0x%016" PRIx64 "  ", csrNames[r], csrValues[r]);
+            if ((r + 1) % 4 == 0)
+            {
+                fprintf(stderr, "\n");
+            }
+        }
+
+        fprintf(stderr, "\n");
+        printf("privilege level %d (0=user, 1=superviser, 2=hyperviser, 3=machine)\n", top->priv_lvl_ver);
+
+
+
+        pc_last = top->debug_o_wb_pc;
+       
+    }
+
+    if(pc_last == 0)
+    {
+        pc_last = top->debug_o_wb_pc;
+    }
+
+#if STEP
+    getchar();
+#endif
+    return err;
+}
 #endif

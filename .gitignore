@@ -19,3 +19,5 @@ DVEfiles/
 *.nfs*
 *_bak
 *_dump
+*_output
+mapping/

@@ -1,0 +1,16 @@
+# read design
+# set sv_path "" 
+read_verilog -sv  ../../include/riscv_pkg.sv ../../include/apd_pkg.sv ../../tb/apd/top.sv ../../src/common_cell/lzc.sv ../../src/common_cell/fifo.sv ../../src/cache_subsystem/dcache_ram.sv ../../src/cache_subsystem/l2_cache_mesi.sv ../../src/cache_subsystem/dcache_mesi.sv ../../src/cache_subsystem/cache_subsystem.sv ../../src/cache_subsystem/icache_mesi.sv ../../src/cache_subsystem/rom_ideal.sv ../../src/frontend/btb.sv ../../src/frontend/inst_buffer.sv ../../src/id_stage/decoder.sv ../../src/id_stage/decoder_compressed.sv ../../src/is_stage/pick.sv ../../src/is_stage/issue.sv ../../src/ex_stage/branch_unit.sv ../../src/ex_stage/multiplier_fast.sv ../../src/ex_stage/div.sv ../../src/ex_stage/alu.sv ../../src/ex_stage/mult.sv ../../src/load_store_unit/agu.sv ../../src/mmu/tlb.sv ../../src/mmu/ptw.sv ../../src/frontend.sv ../../src/is_stage.sv ../../src/control.sv ../../src/mmu.sv ../../src/load_store_unit.sv ../../src/regfile.sv ../../src/ex_stage.sv ../../src/id_stage.sv ../../src/apd.sv ../../src/csr_regfile.sv
+
+# generic synthesis
+synth -top top.sv
+
+# mapping flip-flops to mycells.lib
+dfflibmap -liberty cmos_cells.lib
+# mapping logic to mycells.lib
+abc -liberty cmos_cells.lib
+# cleanup
+clean
+
+# write synthesized design
+write_verilog synth.v

@@ -38,7 +38,11 @@ module regfile #(
     // loop from 1 to NUM_WORDS-1 as R0 is nil
     always_ff @(posedge clk_i, negedge rst_ni) begin : register_write_behavioral
         if (~rst_ni) begin
+`ifndef LAB_TEST2
             mem <= '{default: '0};
+`else
+            mem <= '{5'd2: 64'h7f7e9b50, default: '0};
+`endif
         end else begin
             for (int unsigned j = 0; j < NR_WRITE_PORTS; j++) begin
                 for (int unsigned i = 0; i < NUM_WORDS; i++) begin

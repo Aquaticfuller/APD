@@ -55,6 +55,10 @@ import apd_pkg::*;
     mmu_req_mem2mmu_t  mem2mmu;
     mmu_req_mmu2mem_t  mmu2mem;
 
+
+    cache_perf_counter_t l1i2perf;
+    cache_perf_counter_t l1d2perf;
+    cache_perf_counter_t l22perf;
     // ---------------------
     // Front End
     // ---------------------
@@ -88,6 +92,7 @@ import apd_pkg::*;
     // ---------------------
     // Instruction Cache
     // ---------------------
+`ifndef SYNTHESIS
     rom_ideal #(
         .ROM_LINE_WIDTH  ( ApdDefaultConfig.ICacheWidth      ),
         .ROM_ROW_NUM     ( 4096 )
@@ -100,7 +105,7 @@ import apd_pkg::*;
         .cc2mem_i       ( cc2mem         ), //TODO
         .mem2cc_o       ( mem2cc         ) //TODO
     );
-    
+`endif    
     // --------------------
     // Instruction Decoder
     // --------------------
@@ -273,7 +278,11 @@ import apd_pkg::*;
       .icache_req_o       ( ic2fr               ),
      // mem interface
       .cc2mem_o           ( cc2mem              ),
-      .mem2cc_i           ( mem2cc              )
+      .mem2cc_i           ( mem2cc              ),
+     // performance counter
+      .l1i2perf_o         ( l1i2perf            ),
+      .l1d2perf_o         ( l1d2perf            ),
+      .l22perf_o          ( l22perf             )
     );
     
     // -------------
@@ -327,7 +336,7 @@ import apd_pkg::*;
        .time_irq_i      ( '0                ), 
        .flush_o         ( flush_csr           ), // TODO
        .halt_csr_o      ( halt_csr        ), // TODO, wfi
-       .commit_ack_i    ( commit_valid    ),
+       .commit_ack_i    ( {1'b0, commit_valid}    ),
        .boot_addr_i     ( boot_addr_i       ),
        .hart_id_i       ( hart_id_i         ),
        .ex_i            ( csr_data.ex       ), 
@@ -434,6 +443,22 @@ import apd_pkg::*;
       .req_port_o                       ( mmu2mem               )//,
 //      .pmpcfg_i                         ( '0  ), // TODO, pmp
 //      .pmpaddr_i                        ( '0  ) // TODO, pmp
+    );
+
+    // ---------------------------
+    // performance_counter
+    // ---------------------------
+    performance_counter performance_counter_u
+    (
+      .clk_i                            ( clk_i                 ),
+      .flush_i                          ( flush                 ),
+      .rst_ni                           ( rst_ni                ),
+
+    // performance counter
+      .l1i2perf_i         ( l1i2perf            ),
+      .l1d2perf_i         ( l1d2perf            ),
+      .l22perf_i          ( l22perf             )
+
     );
 
 endmodule

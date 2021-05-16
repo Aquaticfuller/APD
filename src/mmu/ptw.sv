@@ -401,5 +401,11 @@ module ptw import apd_pkg::*; #(
         endcase
     end
 
+    always @(*) begin
+        if(state_q == PROPAGATE_ERROR) begin
+            $display("PAGE_FAULT, ptw_lvl_q = %x, ptw_pptr_q = 0x%x", ptw_lvl_q, ptw_pptr_q);
+        end
+    end
+
 endmodule
 /* verilator lint_on WIDTH */

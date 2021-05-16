@@ -1,12 +1,16 @@
 package apd_pkg;
     import riscv_pkg::*;
-
     // -------------------
     // Global Configure
     // -------------------
 `ifdef LAB_TEST
     parameter BOOT_ADDR     = 'h80001000;
     parameter TOHOST_ADDR   = 'h80000000;
+`endif
+
+`ifdef LAB_TEST2
+    parameter BOOT_ADDR     = 'h100c2;
+    parameter TOHOST_ADDR   = 'h80001000;
 `else
     parameter BOOT_ADDR     = 'h80000000;
     parameter TOHOST_ADDR   = 'h80001000;
@@ -38,7 +42,7 @@ package apd_pkg;
       // D$
       DCacheWidth: 512
     };
-    
+
     localparam ISSUE_NUM = 2;
     localparam BACK_END_ISSUE_NUM = 1;
     
@@ -119,7 +123,7 @@ package apd_pkg;
         exception_t                 exception;
     } ib_entry_t;
 
-    function logic is_inst_rvc(logic [1:0] inst_msb);
+    function automatic logic is_inst_rvc(logic [1:0] inst_msb);
         return (inst_msb != 2'b11);
     endfunction
 
@@ -349,7 +353,7 @@ package apd_pkg;
     
     typedef struct packed {
         logic                           valid;
-        apd_pkg::scoreboard_entry_t     sbe;
+        scoreboard_entry_t     sbe;
         logic                           is_ctrl_flow;
     } id_per_issue_t;
     typedef struct packed {
@@ -494,6 +498,79 @@ package apd_pkg;
         logic [ASID_WIDTH-1:0] asid;
         riscv_pkg::pte_t           content;
     } tlb_update_t;
+
+
+    // ------------------------
+    // performance counter
+    // ------------------------
+
+    typedef struct packed {
+        logic                         read_req;
+        logic                         write_req;
+        logic                         read_miss;
+        logic                         write_miss;
+
+        logic                         inst_finish;
+
+        logic                         rm_en;
+        logic                         wb_en;
+        
+        logic                         in_fence_en;
+    } cache_perf_counter_t;    
+    
+    function automatic logic cache_rw_req_counter_update 
+    (
+        input  cache_perf_counter_t perf_i,
+        input  cache_perf_counter_t perf_q_i,
+        input  logic [XLEN-1:0]  read_req_q_i,
+        input  logic [XLEN-1:0]  write_req_q_i,
+        input  logic [XLEN-1:0]  read_miss_q_i,
+        input  logic [XLEN-1:0]  write_miss_q_i,
+        input  logic [XLEN-1:0]  hit_cycles_q_i,
+        input  logic [XLEN-1:0]  miss_cycles_q_i,
+        input  logic [XLEN-1:0]  this_cycles_q_i,
+
+        output logic [XLEN-1:0]  read_req_d_o,
+        output logic [XLEN-1:0]  write_req_d_o,
+        output logic [XLEN-1:0]  read_miss_d_o,
+        output logic [XLEN-1:0]  write_miss_d_o,
+        output logic [XLEN-1:0]  hit_cycles_d_o,
+        output logic [XLEN-1:0]  miss_cycles_d_o
+    );
+        read_req_d_o    = read_req_q_i;
+        write_req_d_o   = write_req_q_i;
+        read_miss_d_o   = read_miss_q_i;
+        write_miss_d_o  = write_miss_q_i;
+        hit_cycles_d_o  = hit_cycles_q_i;
+        miss_cycles_d_o = miss_cycles_q_i;
+
+        if(perf_i.inst_finish && !perf_i.in_fence_en) begin
+            if(perf_i.read_req) begin
+                read_req_d_o  = read_req_q_i  + 1;
+                if(perf_q_i.rm_en && perf_q_i.read_miss) begin
+                    read_miss_d_o = read_miss_q_i + 1;
+                end
+                
+                if(perf_q_i.rm_en) begin
+                    miss_cycles_d_o = miss_cycles_q_i + this_cycles_q_i;
+                end else begin
+                    hit_cycles_d_o  = hit_cycles_q_i + this_cycles_q_i;
+                end
+
+            end else if(perf_i.write_req && !perf_i.in_fence_en) begin
+                write_req_d_o = write_req_q_i + 1;
+                if(perf_q_i.rm_en && perf_q_i.write_miss) begin
+                    write_miss_d_o = write_miss_q_i + 1;
+                end
+
+                if(perf_q_i.rm_en) begin
+                    miss_cycles_d_o = miss_cycles_q_i + this_cycles_q_i;
+                end else begin
+                    hit_cycles_d_o  = hit_cycles_q_i + this_cycles_q_i;
+                end
+            end
+        end
+    endfunction
 
 
 endpackage // apd_pkg

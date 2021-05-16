@@ -58,6 +58,7 @@ import apd_pkg::*;
     logic lsu_ready;
     logic [riscv_pkg::VLEN-1:0] branch_result_rd; 
     logic need_wb;
+    exception_t lsu_exception;  
     
     // pipeline register
     fu_data_t  ex_entry_d, ex_entry_q, ex_entry_in_fun;
@@ -198,7 +199,6 @@ import apd_pkg::*;
     ls_length_t lsu_req_length;
     logic       lsu_load_signed_en;
     logic       fence_en, sfence_vma_en;
-    exception_t lsu_exception;
     
     assign lsu_rw_en    = (lsu_data.fu == STORE);
     assign lsu_valid_en = lsu_data.fu_valid.lsu_valid;
@@ -258,6 +258,19 @@ import apd_pkg::*;
     assign fence_en      = csr_data.operator inside {FENCE};
     assign sfence_vma_en = csr_data.operator inside {SFENCE_VMA};
     assign sfence_vma_en_o = sfence_vma_en;
+
+
+    // always @(*) begin
+    //     if(csr_data.ex.valid && csr_data.ex.cause == INSTR_PAGE_FAULT)begin
+    //         $display("INSTR_PAGE_FAULT, pc: 0x%x", csr_data.pc);
+    //     end
+    //     if(csr_data.ex.valid && csr_data.ex.cause == LOAD_PAGE_FAULT)begin
+    //         $display("LOAD_PAGE_FAULT, pc: 0x%x", csr_data.pc);
+    //     end
+    //     if(csr_data.ex.valid && csr_data.ex.cause == STORE_PAGE_FAULT)begin
+    //         $display("STORE_PAGE_FAULT, pc: 0x%x", csr_data.pc);
+    //     end
+    // end
 //    logic [63:0] mcycle;
 //    always_ff @(posedge clk_i or negedge rst_ni) begin
 //       if(!rst_ni) begin

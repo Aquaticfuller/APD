@@ -46,8 +46,13 @@ module cache_subsystem
   // memory side // TODO axi interfice
 //   output apd_axi_pkg::req_t             axi_req_o,
 //   input  apd_axi_pkg::resp_t            axi_resp_i
-    output dcache_req_cc2mem_t           cc2mem_o,
-    input  dcache_req_mem2cc_t           mem2cc_i
+  output dcache_req_cc2mem_t           cc2mem_o,
+  input  dcache_req_mem2cc_t           mem2cc_i,
+
+  // performance counter
+  output cache_perf_counter_t l1i2perf_o,
+  output cache_perf_counter_t l1d2perf_o,
+  output cache_perf_counter_t l22perf_o
 );
 
     // to l2 interface
@@ -75,7 +80,9 @@ module cache_subsystem
     logic  dc_req_valid;
     logic  dc_inst_finish_en, ic_inst_finish_en, l2_inst_finish_en;
     logic  dc_req_l2_valid, ic_req_l2_valid;
-    
+    dcache_req_cc2mem_t l1_to_l2, l1_to_l2_q, l1_to_l2_select;
+    dcache_req_mem2cc_t l2_to_l1;
+
     assign cpu_ld_en          = dcache_req_ports_i[0].req_valid && !dcache_req_ports_i[0].data_we && !dcache_fence_i;
     assign cpu_st_en          = dcache_req_ports_i[1].req_valid &&  dcache_req_ports_i[1].data_we && !dcache_fence_i;
     assign l1_ld_rd_en        = cpu_ld_en && !uncached_addr_range_en;
@@ -156,8 +163,8 @@ module cache_subsystem
     data_cache_mesi #(
       .ADDR_SIZE(ADDR_SIZE), 
       .LINE_BYTE(LINE_BYTE),
-      .MEM_DEPTH(512),
-      .N_DCACHE_WAY(2)
+      .MEM_DEPTH(2048),
+      .N_DCACHE_WAY(4)
     ) data_cache_mesi_u(
     .clk_i                          ( clk_i                  ),
     .rst_ni                         ( rst_ni                 ),
@@ -241,8 +248,8 @@ module cache_subsystem
     inst_cache_mesi #(
       .ADDR_SIZE(ADDR_SIZE), 
       .LINE_BYTE(LINE_BYTE),
-      .MEM_DEPTH(512),
-      .N_DCACHE_WAY(2)
+      .MEM_DEPTH(2048),
+      .N_DCACHE_WAY(4)
     ) inst_cache_mesi_u(
     .clk_i                          ( clk_i                  ),
     .rst_ni                         ( rst_ni                 ),
@@ -290,9 +297,7 @@ module cache_subsystem
   // L2 cache
   // -----------
   // to l2 interface
-  dcache_req_cc2mem_t l1_to_l2, l1_to_l2_q, l1_to_l2_select;
   dcache_req_cc2mem_t l1_to_l2_in_func, l1_to_l2_in_handshake_d, l1_to_l2_in_handshake_q, l1_to_l2_in_func_test;
-  dcache_req_mem2cc_t l2_to_l1;
   logic l2_hand_shaked_d, l2_hand_shaked_q, l2_hand_shaked_q_q;
   cc_data_t l2_load_data;
   logic l2_ld_rd_en, l2_st_wt_en;
@@ -367,8 +372,8 @@ module cache_subsystem
   l2_cache_mesi #(
       .ADDR_SIZE(ADDR_SIZE), 
       .LINE_BYTE(LINE_BYTE),
-      .MEM_DEPTH(1024),
-      .N_DCACHE_WAY(4)
+      .MEM_DEPTH(8192),
+      .N_DCACHE_WAY(8)
     ) l2_cache_mesi_u(
     .clk_i                          ( clk_i                  ),
     .rst_ni                         ( rst_ni                 ),
@@ -404,6 +409,46 @@ module cache_subsystem
     .uncached_addr_range_en         ( uncached_addr_range_en ),
     .l2_mask_i                      ( '1                     ) // TODO
   );
+  //   l2_cache_mesi #(
+  //     .ADDR_SIZE(ADDR_SIZE), 
+  //     .LINE_BYTE(LINE_BYTE),
+  //     .MEM_DEPTH(8192),
+  //     .N_DCACHE_WAY(8)
+  //   ) l2_cache_mesi_u(
+  //   .clk_i                          ( clk_i                  ),
+  //   .rst_ni                         ( rst_ni                 ),
+  //   .l2_inst_finish_en              ( l2_inst_finish_en      ),
+  //   .data_addr_i                    ( l1_to_l2_in_func.paddr         ), // TODO, the vaddr from cpu need to be translated to paddr
+  //   .store_data_i                   ( l1_to_l2_in_func.data          ), 
+  //   .load_data_o                    ( l2_load_data           ),
+  //   .CS                             ( '1                     ), // TODO
+  //   .MemR_en_i                      ( l2_ld_rd_en            ), 
+  //   .MemW_en_i                      ( l2_st_wt_en            ),
+  //   .byte_enable_i                  ( l1_to_l2_in_func.byte_mask     ),
+  //   .fence_en_i                     ( finish_fence_en && !uncached_addr_range_en ), // TODO
+
+  //   .readMiss_o                     ( l2_rd_miss_en          ),    // read miss
+  //   .writeMiss_o                    ( l2_wt_miss_en          ),     // write miss
+  //   .ready_o                        ( l2_ready               ),
+  //   .read_same_line_en_o            ( l2_read_same_line_en   ),
+  //   .in_fence_en_o                  ( l2_in_fence_en         ),
+  //   // mem
+  //   // L2 signals
+  //   .l2_ready_i                     ( mem2cc_i.ready         ),
+  //   // write back
+  //   .l2_wb_en_o                     ( mem_wb_en              ),
+  //   .l2_wb_addr_o                   ( mem_wb_addr            ),
+  //   .l2_wb_data_o                   ( mem_wb_data            ),
+  //   // read miss
+  //   .l2_rm_en_o                     ( mem_rm_en              ),
+  //   .l2_rm_addr_o                   ( mem_rm_addr            ),
+  //   .l2_valid_en_i                  ( mem2cc_i.valid         ),
+  //   .l2_addr_i                      ( mem2cc_i.paddr         ),
+  //   .l2_data_i                      ( mem2cc_i.data          ),
+  //   // uncached
+  //   .uncached_addr_range_en         ( uncached_addr_range_en ),
+  //   .l2_mask_i                      ( '1                     ) // TODO
+  // );
 
     // to l1 interface
   assign l1_to_l2_select = l2_read_same_line_en ? l1_to_l2 : l1_to_l2_q;
@@ -439,6 +484,51 @@ module cache_subsystem
     //     $time(), top_u.dut.flush, clk_i, rst_ni, cc2mem_o.rw_req, l2_wb_en,  cpu_st_en, uncached_addr_range_en, dcache_req_data.address, l1_ld_rd_en);
     // end
     
-    
+
+    // --------------------
+    // performance counter
+    // --------------------
+    assign l1i2perf_o = '{
+        read_req   : icache_req_i.req,
+        write_req  : '0,
+        read_miss  : ic_rd_miss,
+        write_miss : ic_wt_miss,
+
+        inst_finish: ic_inst_finish_en,
+
+        rm_en      : ic_l2_rm_en,
+        wb_en      : '0,
+
+        in_fence_en: in_fencei_en
+    };
+
+    assign l1d2perf_o = '{
+        read_req   : l1_ld_rd_en,
+        write_req  : l1_st_wt_en,
+        read_miss  : l1_rd_miss_en,
+        write_miss : l1_wt_miss_en,
+
+        inst_finish: dc_inst_finish_en,
+
+        rm_en      : l2_rm_en,
+        wb_en      : l2_wb_en,
+
+        in_fence_en: in_fence_en
+    };
+
+    assign l22perf_o = '{
+        read_req   : l2_ld_rd_en,
+        write_req  : l2_st_wt_en,
+        read_miss  : l2_rd_miss_en,
+        write_miss : l2_wt_miss_en,
+
+        inst_finish: l2_inst_finish_en,
+
+        rm_en      : mem_rm_en,
+        wb_en      : mem_wb_en,
+
+        in_fence_en: l2_in_fence_en
+    };
+  
 
 endmodule

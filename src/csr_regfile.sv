@@ -290,11 +290,12 @@ import apd_pkg::*;
         // reset assignment to mtvec_d, even though
         // boot_addr_i will be assigned a constant
         // on the top-level.
-        if (mtvec_rst_load_q) begin
-            mtvec_d             = {{riscv_pkg::XLEN-riscv_pkg::VLEN{1'b0}}, boot_addr_i} + 'h40;
-        end else begin
-            mtvec_d             = mtvec_q;
-        end
+        // if (mtvec_rst_load_q) begin
+        //     mtvec_d             = {{riscv_pkg::XLEN-riscv_pkg::VLEN{1'b0}}, boot_addr_i} + 'h40;
+        // end else begin
+        //     mtvec_d             = mtvec_q;
+        // end
+        mtvec_d                 = mtvec_q;
 
         medeleg_d               = medeleg_q;
         mideleg_d               = mideleg_q;
@@ -629,6 +630,9 @@ import apd_pkg::*;
             mstatus_d.spie = 1'b1;
         end
 
+`ifdef LAB_TEST2
+        satp_d = satp_q;
+`endif
     end
 
     // ---------------------------
@@ -785,7 +789,12 @@ import apd_pkg::*;
     end
 
     // in debug mode we execute with privilege level M
+`ifndef LAB_TEST2
     assign priv_lvl_o       = priv_lvl_q;
+`else
+    assign priv_lvl_o       = riscv_pkg::PRIV_LVL_U;
+`endif
+
     // MMU outputs
     assign satp_ppn_o       = satp_q.ppn;
     assign asid_o           = satp_q.asid[AsidWidth-1:0];
@@ -833,7 +842,12 @@ import apd_pkg::*;
             scounteren_q           <= {riscv_pkg::XLEN{1'b0}};
             sscratch_q             <= {riscv_pkg::XLEN{1'b0}};
             stval_q                <= {riscv_pkg::XLEN{1'b0}};
+
+`ifndef LAB_TEST2
             satp_q                 <= {riscv_pkg::XLEN{1'b0}};
+`else
+            satp_q                 <= 64'h8000000000080016;
+`endif
             // timer and counters
             cycle_q                <= {riscv_pkg::XLEN{1'b0}};
             instret_q              <= {riscv_pkg::XLEN{1'b0}};

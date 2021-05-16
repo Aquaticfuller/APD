@@ -25,6 +25,10 @@ parameter BIT_PER_LINE = $clog2(ICACHE_LINE_WIDTH / 8);
 `ifdef VCS
   int        report_f;
 `endif
+`ifdef LAB_TEST2
+  logic [63:0] 		lab2_data;
+	logic [63:0]    lab2_addr;
+`endif
   string     image_f;
   initial begin
     int        f;
@@ -59,9 +63,39 @@ parameter BIT_PER_LINE = $clog2(ICACHE_LINE_WIDTH / 8);
         report_f = 0;
 `endif
 
+
+`ifdef LAB_TEST2
+      
+      // dut.rom_ideal_u.rom_q['h802276b8 >> BIT_PER_LINE] = '0;
+      // dut.rom_ideal_u.rom_q['h808276b8 >> BIT_PER_LINE] = '0;
+      for(image_addr='h80000000; image_addr<'hffffffff; image_addr+='d256)begin
+        dut.rom_ideal_u.rom_q[image_addr >> BIT_PER_LINE] = '0;
+        dut.rom_ideal_u.rom_q[(image_addr+'d64) >> BIT_PER_LINE] = '0;
+        dut.rom_ideal_u.rom_q[(image_addr+'d128) >> BIT_PER_LINE] = '0;
+        dut.rom_ideal_u.rom_q[(image_addr+'d192) >> BIT_PER_LINE] = '0;
+      end
+      f = $fopen(image_f, "r");
+      if (f == 0)
+        $display("TOP", $sformatf("Unable to open %s for read", image_f));
+
+      num_byte = $fscanf(f, "%x %x", lab2_addr, lab2_data);
+      while (num_byte > 0) begin
+
+				for (int i=0; i < 64; i++) begin
+					if (lab2_addr[i] === 1'bx) begin
+						lab2_addr[i] = 1'b0;
+          end
+        end
+        oneline_count = lab2_addr[5:3];
+				dut.rom_ideal_u.rom_q[lab2_addr >> BIT_PER_LINE][oneline_count*64 +: 64]  = lab2_data[63:0];
+        // $display("Address: 0x%h, Data: 0x%h", lab2_addr, dut.rom_ideal_u.rom_q[lab2_addr >> BIT_PER_LINE]);
+				num_byte = $fscanf(f, "%x %x", lab2_addr, lab2_data);
+			end
+`else
       f = $fopen(image_f, "rb");
       if (f == 0)
-        $display("TOP", $sformatf("Unable to open %s.hex for read", image_f));
+        $display("TOP", $sformatf("Unable to open %s for read", image_f));
+
       image_addr ='h80000000; 
       num_byte = $fread(bdata, f);
       oneline_count = 0;
@@ -103,6 +137,8 @@ parameter BIT_PER_LINE = $clog2(ICACHE_LINE_WIDTH / 8);
         oneline_count = oneline_count + 1;
 
       end
+
+
       // $display("Address: 0x%h, Data: 0x%h", image_addr, dut.rom_ideal_u.rom_q[image_addr >> BIT_PER_LINE]);
       // while (image_addr < 'h8002ffff)
 `ifdef U_TEST
@@ -115,6 +151,8 @@ parameter BIT_PER_LINE = $clog2(ICACHE_LINE_WIDTH / 8);
         oneline_count = oneline_count + 1;
         image_addr += 4;
       end
+`endif
+
       $display("%t Done Loading Image from backdoor. addr range: %h", $time, image_addr);
     end
 `ifdef VCS

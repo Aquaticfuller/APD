@@ -220,7 +220,7 @@ module l2_cache_mesi
     assign reqAddrInLine = /*l2_rm_out_valid & ~uncached_addr_range_en ? '0 :*/ { reqOffset[OFFSET_WIDTH-1 : 3], 6'b0 };
 
     logic dc_new_inst_en;
-    always_ff @(posedge clk_i or negedge rst_ni) begin
+    always_ff @(posedge clk_i) begin
       // if(!rst_ni)
       //   dc_new_inst_en <= '0;
       // else
@@ -391,6 +391,7 @@ module l2_cache_mesi
 
     generate
       for(genvar i=0; i<N_DCACHE_WAY; i++) begin
+`ifndef SYNTHESIS
         dcache_ram #(
           .DEPTH (MEM_DEPTH),
           .WIDTH (TAG_WIDTH)
@@ -405,6 +406,25 @@ module l2_cache_mesi
           .din        ( reqTag                      ), 
           .qout       ( tag_ram_qout[i]             )
         );
+`else
+        sram_wrapper #(
+          .DATA_WIDTH_PER_UNIT  ( TAG_WIDTH   ), // 1-256 max
+          .DATA_DEPTH_PER_UNIT  ( 256         ), // 2-256 max
+
+          .DATA_WIDTH           ( TAG_WIDTH   ),
+          .DATA_DEPTH           ( MEM_DEPTH   )
+        ) TAG_RAM
+        (   
+          .clk_i      ( clk_i                       ),
+          .rst_ni     ( rst_ni                      ),
+          .en         ( tag_ram_en[i]               ),
+          .rw         ( tag_ram_rw[i]               ),  // rw=0 (read), rw=1 (write)
+          .addr       ( reqIndex                    ), 
+          .din        ( reqTag                      ), 
+          .qout       ( tag_ram_qout[i]             )
+        );
+
+`endif
       end
     endgenerate
 
@@ -458,6 +478,7 @@ module l2_cache_mesi
     
     generate
       for(genvar i=0; i<N_DCACHE_WAY; i++) begin
+`ifndef SYNTHESIS        
         dcache_ram #(
           .DEPTH (MEM_DEPTH),
           .WIDTH (2)
@@ -472,6 +493,25 @@ module l2_cache_mesi
           .din        ( cacheLineValid_next         ), 
           .qout       ( valid_ram_qout[i]           )
         );
+`else
+        sram_wrapper #(
+          .DATA_WIDTH_PER_UNIT  ( 2           ), // 1-256 max
+          .DATA_DEPTH_PER_UNIT  ( 256         ), // 2-256 max
+
+          .DATA_WIDTH           ( 2           ),
+          .DATA_DEPTH           ( MEM_DEPTH   )
+        ) VALID_RAM
+        (   
+          .clk_i      ( clk_i                       ),
+          .rst_ni     ( rst_ni                      ),
+          .en         ( valid_ram_en[i]             ),
+          .rw         ( valid_ram_rw[i]             ),  // rw=0 (read), rw=1 (write)
+          .addr       ( reqIndex                    ), 
+          .din        ( cacheLineValid_next         ), 
+          .qout       ( valid_ram_qout[i]           )
+        );
+
+`endif
       end
     endgenerate
 
@@ -542,6 +582,7 @@ module l2_cache_mesi
                                        : store_data_i;
     generate
       for(genvar i=0; i<N_DCACHE_WAY; i++) begin
+`ifndef SYNTHESIS
         dcache_ram #(
           .DEPTH (MEM_DEPTH),
           .WIDTH (DATA_WIDTH)
@@ -556,6 +597,25 @@ module l2_cache_mesi
           .din        ( store_data                  ), 
           .qout       ( data_ram_qout[i]            )
         );
+`else
+        sram_wrapper #(
+          .DATA_WIDTH_PER_UNIT  ( 256         ), // 1-256 max
+          .DATA_DEPTH_PER_UNIT  ( 256         ), // 2-256 max
+
+          .DATA_WIDTH           ( DATA_WIDTH  ),
+          .DATA_DEPTH           ( MEM_DEPTH   )
+        ) DATA_RAM
+        (   
+          .clk_i      ( clk_i                       ),
+          .rst_ni     ( rst_ni                      ),
+          .en         ( data_ram_en[i]              ),
+          .rw         ( data_ram_rw[i]              ),  // rw=0 (read), rw=1 (write)
+          .addr       ( reqIndex                    ), 
+          .din        ( store_data                  ), 
+          .qout       ( data_ram_qout[i]            )
+        );
+    
+`endif
       end
     endgenerate
 

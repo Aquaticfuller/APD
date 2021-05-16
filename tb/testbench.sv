@@ -22,7 +22,17 @@ module testbench
 `ifdef SPIKE_DEBUG
     ,
     output logic [32-1:0][64-1:0]   debug_o_wb_gpr,
-    output logic [9-1:0][64-1:0]    debug_o_wb_csr
+    output logic [9-1:0][64-1:0]    debug_o_wb_csr,
+    output logic [1:0]              priv_lvl_ver
+`endif
+
+`ifndef VCS
+    `ifdef LAB_TEST2
+    ,
+    output logic [32-1:0][64-1:0]   debug_o_wb_gpr,
+    output logic [9-1:0][64-1:0]    debug_o_wb_csr,
+    output logic [1:0]              priv_lvl_ver
+    `endif
 `endif
 );
     // logic [9-1:0][64-1:0]    debug_o_wb_csr;
@@ -47,6 +57,139 @@ module testbench
     assign debug_o_wb_csr[6]      = top_u.dut.csr_regfile_u.scause_q;   // mcause
     assign debug_o_wb_csr[7]      = top_u.dut.csr_regfile_u.stval_q;    // mtval
     assign debug_o_wb_csr[8]      = top_u.dut.csr_regfile_u.cycle_q;    // mcycle
+
+    assign priv_lvl_ver           = top_u.dut.csr_regfile_u.priv_lvl_o;
+`endif
+
+`ifndef VCS
+    `ifdef LAB_TEST2
+    assign debug_o_wb_gpr[32-1:1] = top_u.dut.is_stage_u.issue_u.regfile_u.mem[32-1:1];
+    assign debug_o_wb_gpr[0]      = '0;
+    assign debug_o_wb_csr[0]      = ISA_CODE;                           // misa
+    assign debug_o_wb_csr[1]      = top_u.dut.csr_regfile_u.hart_id_i;  // mhartid
+    assign debug_o_wb_csr[2]      = top_u.dut.csr_regfile_u.sstatus_q;  // mstatus
+    assign debug_o_wb_csr[3]      = top_u.dut.csr_regfile_u.stvec_q;    // mtvec
+    assign debug_o_wb_csr[4]      = top_u.dut.csr_regfile_u.sscratch_q; // mscratch
+    assign debug_o_wb_csr[5]      = top_u.dut.csr_regfile_u.sepc_q;     // mepc
+    assign debug_o_wb_csr[6]      = top_u.dut.csr_regfile_u.scause_q;   // mcause
+    assign debug_o_wb_csr[7]      = top_u.dut.csr_regfile_u.stval_q;    // mtval
+    assign debug_o_wb_csr[8]      = top_u.dut.csr_regfile_u.cycle_q;    // mcycle
+
+    assign priv_lvl_ver           = top_u.dut.csr_regfile_u.priv_lvl_o;
+    `endif
+`endif
+
+
+`ifdef LAB_TEST2
+    always @(*) begin
+        exit_verilator = 0;
+        if(top_u.dut.ex_stage_u.csr_data.ex.valid 
+            && top_u.dut.ex_stage_u.csr_data.ex.cause == 8) begin
+            $display("receive ecall\n");
+            $display("\nRun cycle = %d cycles", top_u.dut.csr_regfile_u.cycle_q);
+            $display("Total load store Latency = %d cycles", 
+                                top_u.dut.performance_counter_u.l1i_hit_cycles_q 
+                            +   top_u.dut.performance_counter_u.l1i_miss_cycles_q
+                            +   top_u.dut.performance_counter_u.l1d_hit_cycles_q
+                            +   top_u.dut.performance_counter_u.l1d_miss_cycles_q
+                        );
+            $display("Cache Hit rate = %f%s", 
+                        (1.0 - ( 
+                        //   top_u.dut.performance_counter_u.l1i_read_miss_q
+                        // + top_u.dut.performance_counter_u.l1i_write_miss_q
+                        // + top_u.dut.performance_counter_u.l1d_read_miss_q
+                        // + top_u.dut.performance_counter_u.l1d_write_miss_q
+                        top_u.dut.performance_counter_u.l2_read_miss_q * 1.0
+                        + top_u.dut.performance_counter_u.l2_write_miss_q * 1.0
+                        )
+                        /
+                        (
+                        top_u.dut.performance_counter_u.l1i_read_req_q * 1.0
+                        + top_u.dut.performance_counter_u.l1i_write_req_q * 1.0
+                        + top_u.dut.performance_counter_u.l1d_read_req_q * 1.0
+                        + top_u.dut.performance_counter_u.l1d_write_req_q * 1.0
+                        //   top_u.dut.performance_counter_u.l2_read_req_q
+                        // + top_u.dut.performance_counter_u.l2_write_req_q
+                        )) * 100.0,
+                        "%"
+                    );
+            $display("Cache Miss rate = %f%s", 
+                (( 
+                //   top_u.dut.performance_counter_u.l1i_read_miss_q
+                // + top_u.dut.performance_counter_u.l1i_write_miss_q
+                // + top_u.dut.performance_counter_u.l1d_read_miss_q
+                // + top_u.dut.performance_counter_u.l1d_write_miss_q
+                    top_u.dut.performance_counter_u.l2_read_miss_q * 1.0
+                + top_u.dut.performance_counter_u.l2_write_miss_q *1.0
+                )
+                /
+                (
+                    top_u.dut.performance_counter_u.l1i_read_req_q * 1.0
+                + top_u.dut.performance_counter_u.l1i_write_req_q * 1.0
+                + top_u.dut.performance_counter_u.l1d_read_req_q * 1.0
+                + top_u.dut.performance_counter_u.l1d_write_req_q * 1.0
+                //   top_u.dut.performance_counter_u.l2_read_req_q
+                // + top_u.dut.performance_counter_u.l2_write_req_q
+                )) * 100.0,
+                "%"
+            );
+            $display("Cache Hit Latency = %f cycles", 
+                ( 
+                    top_u.dut.performance_counter_u.l1i_hit_cycles_q * 1.0
+                +   top_u.dut.performance_counter_u.l1d_hit_cycles_q * 1.0
+                )
+                /
+                (
+                    top_u.dut.performance_counter_u.l1i_read_req_q * 1.0
+                + top_u.dut.performance_counter_u.l1i_write_req_q * 1.0
+                + top_u.dut.performance_counter_u.l1d_read_req_q * 1.0
+                + top_u.dut.performance_counter_u.l1d_write_req_q * 1.0
+                //   top_u.dut.performance_counter_u.l2_read_req_q
+                // + top_u.dut.performance_counter_u.l2_write_req_q
+                )
+            );
+            $display("Cache Miss Latency = %f cycles", 
+                ( 
+                    top_u.dut.performance_counter_u.l1i_miss_cycles_q * 1.0
+                +   top_u.dut.performance_counter_u.l1d_miss_cycles_q * 1.0
+                )
+                /
+                (
+                //     top_u.dut.performance_counter_u.l1i_read_req_q * 1.0
+                // + top_u.dut.performance_counter_u.l1i_write_req_q * 1.0
+                // + top_u.dut.performance_counter_u.l1d_read_req_q * 1.0
+                // + top_u.dut.performance_counter_u.l1d_write_req_q * 1.0
+                top_u.dut.performance_counter_u.l2_read_req_q * 1.0
+                // + top_u.dut.performance_counter_u.l2_write_req_q * 1.0
+                )
+            );
+            $display("\nl1i_read_req_q = %d,", top_u.dut.performance_counter_u.l1i_read_req_q );
+            $display("l1i_write_req_q = %d,", top_u.dut.performance_counter_u.l1i_write_req_q );
+            $display("l1d_read_req_q = %d,", top_u.dut.performance_counter_u.l1d_read_req_q );
+            $display("l1d_write_req_q = %d,", top_u.dut.performance_counter_u.l1d_write_req_q );
+            $display("l2_read_req_q = %d,", top_u.dut.performance_counter_u.l2_read_req_q );
+            $display("l2_write_req_q = %d,\n", top_u.dut.performance_counter_u.l2_write_req_q );
+
+            $display("l1i_read_miss_q = %d,", top_u.dut.performance_counter_u.l1i_read_miss_q );
+            $display("l1i_write_miss_q = %d,", top_u.dut.performance_counter_u.l1i_write_miss_q );
+            $display("l1d_read_miss_q = %d,", top_u.dut.performance_counter_u.l1d_read_miss_q );
+            $display("l1d_write_miss_q = %d,", top_u.dut.performance_counter_u.l1d_write_miss_q );
+            $display("l2_read_miss_q = %d,", top_u.dut.performance_counter_u.l2_read_miss_q );
+            $display("l2_write_miss_q = %d,\n", top_u.dut.performance_counter_u.l2_write_miss_q );
+    
+            $display("l1i_hit_cycles_q = %d,", top_u.dut.performance_counter_u.l1i_hit_cycles_q );
+            $display("l1i_miss_cycles_q = %d,", top_u.dut.performance_counter_u.l1i_miss_cycles_q );
+            $display("l1d_hit_cycles_q = %d,", top_u.dut.performance_counter_u.l1d_hit_cycles_q );
+            $display("l1d_miss_cycles_q = %d,", top_u.dut.performance_counter_u.l1d_miss_cycles_q );
+            $display("l2_hit_cycles_q = %d,", top_u.dut.performance_counter_u.l2_hit_cycles_q );
+            $display("l2_miss_cycles_q = %d\n", top_u.dut.performance_counter_u.l2_miss_cycles_q );
+    `ifdef VCS
+            $finish;        
+    `else
+            exit_verilator = 1;
+    `endif
+        end
+    end
 `endif
 
 
@@ -54,7 +197,6 @@ module testbench
 
 logic clk;
 logic rstn;
-
 
 initial begin
     // $dumpfile("rrv64.vcd");
@@ -92,12 +234,17 @@ initial begin
   `ifdef LAB_TEST
         top_u.dut.rom_ideal_u.image_f = image_f;
   `endif
+  `ifdef LAB_TEST2
+        top_u.dut.rom_ideal_u.image_f = image_f;
+  `endif
     $display("%t Get image_f %s", $time, image_f);
 end
 
 assign debug_o_wb_pc  = top_u.dut.is_stage_u.issue_u.wb_pc;
 assign if_pc = top_u.dut.frontend_u.fetch_addr_q;
+`ifndef LAB_TEST2
 assign exit_verilator = top_u.dut.rom_ideal_u.exit_verilator;
+`endif
 //assign rd_en = top_u.dut.rrv64_u.DC.l1_common_rd_en;
 //assign wr_en = top_u.dut.rrv64_u.DC.l1_common_wt_en;
 `endif

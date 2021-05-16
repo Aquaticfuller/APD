@@ -1,0 +1,4 @@
+temp/
+sram_*/
+__pycache__/
+*.log

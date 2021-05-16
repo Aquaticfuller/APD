@@ -10,7 +10,7 @@ RTL_LSU_PATH    	= $(RTL_ROOT)/load_store_unit
 RTL_MMU_PATH    	= $(RTL_ROOT)/mmu
 RTL_LIB_PATH        = ../include
 
-BIN_PATH = riscv-tests/isa/rv64uc-v-rvc#../64elfs/sample6430_elf64#test_program/isa_2/isa_verilator/rv64mi-p-illegal#test_program/benchmarks/dhrystone
+BIN_PATH = riscv-tests/isa/rv64ui-v-sd#../64elfs/sample6430_elf64#test_program/isa_2/isa_verilator/rv64mi-p-illegal#test_program/benchmarks/dhrystone
 
 # verilator spike cosim
 SPIKE_LIB_PATH = ../mine_spike/riscv-isa-sim/build
@@ -174,7 +174,24 @@ vcs_run_lab:
 	-mkdir logs
 	vcs -sverilog testbench.sv $(LIB_FILES) $(SIM_FILES) $(RTL_FILES) +incdir+../rtl/common +incdir+/opt/cad/synopsys/installs/syn/Q-2019.12-SP5-1/dw/sim_ver -full64 -debug_access+all +define+LAB_TEST
 	make -C ../64elfs rtl_vcs
-	mv ../64elfs/vcdplus.vpd .
+
+verilator_run_lab2:
+	-mkdir obj_dir
+	verilator --trace --unroll-count 256  -DLAB_TEST2 -I"$(LIB_FILES)"   -Wno-fatal  --cc    $(VERILATOR_FILES) -CFLAGS "-DLAB_TEST2" -LDFLAGS "-ldl -lpthread" --top-module "testbench"
+	make -j$(JOBS) -C obj_dir -f $(TOP_NAME).mk $(TOP_NAME)
+	# cd obj_dir/ && ./$(TOP_NAME) ../../pattern/BFS2.0.txt
+	# cd obj_dir/ && ./$(TOP_NAME) ../../mapping/small.txt 2>&1 | tee ../logs/dump
+	# make -C ../pattern dumpelf
+	make -j8 -C ../pattern run_all
+
+
+vcs_run_lab2:
+	-mkdir obj_dir
+	-mkdir logs
+	vcs -sverilog testbench.sv $(LIB_FILES) $(SIM_FILES) $(RTL_FILES) +incdir+../rtl/common +incdir+/opt/cad/synopsys/installs/syn/Q-2019.12-SP5-1/dw/sim_ver -full64 -debug_access+all +define+LAB_TEST2
+	./simv +backdoor_load_image=../mapping/small.txt
+	# make -C ../pattern dumpelf
+	# make -C ../pattern rtl_vcs
 
 clean:
 	-rm -rf ./*.vpd

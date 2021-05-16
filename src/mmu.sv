@@ -199,8 +199,12 @@ import riscv_pkg::*;
         // 2. We got an access error because of insufficient permissions -> throw an access exception
         icache_areq_o.fetch_exception      = '0;
         // Check whether we are allowed to access this memory region from a fetch perspective
+`ifndef LAB_TEST2
         iaccess_err   = icache_areq_i.fetch_req && (((priv_lvl_i == riscv_pkg::PRIV_LVL_U) && ~itlb_content.u)
                                                  || ((priv_lvl_i == riscv_pkg::PRIV_LVL_S) && itlb_content.u));
+`else
+        iaccess_err   = '0;
+`endif
 
         // MMU enabled: address from TLB, request delayed until hit. Error when TLB
         // hit and no access right or TLB hit and translated address not valid (e.g.

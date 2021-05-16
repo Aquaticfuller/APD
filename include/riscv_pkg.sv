@@ -24,7 +24,7 @@ package riscv_pkg;
     localparam ModeW      = (XLEN == 32) ? 1 : 4;
     localparam ASIDW      = (XLEN == 32) ? 9 : 16;
     localparam PPNW       = (XLEN == 32) ? 22 : 44;
-    localparam VPN2       = (riscv_pkg::VLEN-31 < 8) ? riscv_pkg::VLEN-31 : 8;
+    localparam VPN2       = (VLEN-31 < 8) ? VLEN-31 : 8;
     localparam vm_mode_t MODE_SV = (XLEN == 32) ? ModeSv32 : ModeSv39;
     localparam SV         = 39;
 

@@ -191,17 +191,17 @@ module frontend import apd_pkg::*; #(
     // ---------------------
     // BTB
     // ---------------------
-    apd_pkg::btb_output_t [apd_pkg::INSTR_PER_FETCH-1:0] btb_prediction_o; //TODO
-    btb #(
-        .NR_ENTRIES(apd_pkg::ApdDefaultConfig.BTBEntries)
-    ) btb_u
-    (
-        .clk_i          ( clk_i         ),
-        .rst_ni         ( rst_ni         ),
-        .btb_flush_i    ( '0),// TODO, from ex
-        .vpc_i          ( '0),// TODO
-        .btb_update_i   ( '0),// TODO, from ex
-        .*
-    );
+    // apd_pkg::btb_output_t [apd_pkg::INSTR_PER_FETCH-1:0] btb_prediction_o; //TODO
+    // btb #(
+    //     .NR_ENTRIES(apd_pkg::ApdDefaultConfig.BTBEntries)
+    // ) btb_u
+    // (
+    //     .clk_i          ( clk_i         ),
+    //     .rst_ni         ( rst_ni         ),
+    //     .btb_flush_i    ( '0),// TODO, from ex
+    //     .vpc_i          ( '0),// TODO
+    //     .btb_update_i   ( '0),// TODO, from ex
+    //     .*
+    // );
 
 endmodule
