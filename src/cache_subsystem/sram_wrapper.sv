@@ -1,3 +1,4 @@
+`ifdef SYNTHESIS
 module sram_wrapper #(
     parameter DATA_WIDTH_PER_UNIT = 256,
     parameter DATA_DEPTH_PER_UNIT = 256,
@@ -58,3 +59,4 @@ module sram_wrapper #(
       end
     endgenerate
   endmodule
+`endif 
