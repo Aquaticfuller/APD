@@ -13,7 +13,7 @@ csrc/
 *.vcd
 *.vpd*
 logs/
-logs_bak*
+logs_*
 sim_test_report.txt
 obj_dir/
 DVEfiles/

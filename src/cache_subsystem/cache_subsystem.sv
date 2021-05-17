@@ -163,7 +163,7 @@ module cache_subsystem
     data_cache_mesi #(
       .ADDR_SIZE(ADDR_SIZE), 
       .LINE_BYTE(LINE_BYTE),
-      .MEM_DEPTH(2048),
+      .MEM_DEPTH(256),
       .N_DCACHE_WAY(4)
     ) data_cache_mesi_u(
     .clk_i                          ( clk_i                  ),
@@ -248,7 +248,7 @@ module cache_subsystem
     inst_cache_mesi #(
       .ADDR_SIZE(ADDR_SIZE), 
       .LINE_BYTE(LINE_BYTE),
-      .MEM_DEPTH(2048),
+      .MEM_DEPTH(256),
       .N_DCACHE_WAY(4)
     ) inst_cache_mesi_u(
     .clk_i                          ( clk_i                  ),
@@ -372,7 +372,7 @@ module cache_subsystem
   l2_cache_mesi #(
       .ADDR_SIZE(ADDR_SIZE), 
       .LINE_BYTE(LINE_BYTE),
-      .MEM_DEPTH(8192),
+      .MEM_DEPTH(2048),
       .N_DCACHE_WAY(8)
     ) l2_cache_mesi_u(
     .clk_i                          ( clk_i                  ),

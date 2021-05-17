@@ -1,5 +1,5 @@
-set_host_options -max_cores 16
-compile_ultra
+# set_host_options -max_cores 16
+# compile_ultra
 
 set DC_HOME $env(DC_HOME)
 set APD_SRC_PATH /home/zfu/rios/apd_from_lab1/apd
@@ -43,7 +43,8 @@ set dont_touch_network [get_clocks clk_i]
 set dont_touch_network [get_ports rst_ni]
 
 
-compile -map_effort medium -incremental_mapping -incremental
+# compile_ultra
+compile -map_effort medium -incremental_mapping
 report_timing -loops
 write  -f  ddc  -hier  -out  APD.ddc
 

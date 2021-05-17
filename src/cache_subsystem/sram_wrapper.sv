@@ -27,13 +27,32 @@ module sram_wrapper #(
     logic [SET_NUM-1:0]               set_en;
 
     assign din_unit = {{(ACTUAL_DATA_WIDTH-DATA_WIDTH){1'b0}}, {din}};
-    assign qout     = qout_unit[addr[ADDR_WIDTH - 1 : ADDR_WIDTH_UNIT]][DATA_WIDTH-1 : 0];
+
+
+    generate
+      if(ADDR_WIDTH == ADDR_WIDTH_UNIT) begin
+        assign qout     = qout_unit[0][DATA_WIDTH-1 : 0];
+      end else begin
+        assign qout     = qout_unit[addr[ADDR_WIDTH - 1 : ADDR_WIDTH_UNIT]][DATA_WIDTH-1 : 0];
+      end
+    endgenerate
+
     // always_ff @(posedge clk_i) begin
     //     qout   <= qout_unit[addr[ADDR_WIDTH - 1 : ADDR_WIDTH_UNIT]][DATA_WIDTH-1 : 0];
     // end
+
     generate 
       for (genvar i = 0; i < SET_NUM; i++) begin
-        assign set_en[i] = en & (addr[ADDR_WIDTH - 1 : ADDR_WIDTH_UNIT] == i);
+        if(ADDR_WIDTH == ADDR_WIDTH_UNIT) begin
+            assign set_en[i] = en;
+        end else begin
+            assign set_en[i] = en & (addr[ADDR_WIDTH - 1 : ADDR_WIDTH_UNIT] == i);
+        end
+      end
+    endgenerate
+
+    generate 
+      for (genvar i = 0; i < SET_NUM; i++) begin
         for (genvar j = 0; j < UNIT_NUM_PER_SET; j++) begin
         // sram_512_2048_scn4m_subm ACTUAL_RAM        
         // (
