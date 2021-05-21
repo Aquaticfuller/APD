@@ -417,7 +417,7 @@ module inst_cache_mesi
       //   );
         sram_wrapper #(
           .DATA_WIDTH_PER_UNIT  ( TAG_WIDTH   ), // 1-256 max
-          .DATA_DEPTH_PER_UNIT  ( 256         ), // 2-256 max
+          .DATA_DEPTH_PER_UNIT  ( 128         ), // 2-256 max
 
           .DATA_WIDTH           ( TAG_WIDTH   ),
           .DATA_DEPTH           ( MEM_DEPTH   )
@@ -513,7 +513,7 @@ module inst_cache_mesi
         // );
         sram_wrapper #(
           .DATA_WIDTH_PER_UNIT  ( 2           ), // 1-256 max
-          .DATA_DEPTH_PER_UNIT  ( 256         ), // 2-256 max
+          .DATA_DEPTH_PER_UNIT  ( 128         ), // 2-256 max
 
           .DATA_WIDTH           ( 2           ),
           .DATA_DEPTH           ( MEM_DEPTH   )
@@ -626,7 +626,7 @@ module inst_cache_mesi
         // );
         sram_wrapper #(
           .DATA_WIDTH_PER_UNIT  ( 256         ), // 1-256 max
-          .DATA_DEPTH_PER_UNIT  ( 256         ), // 2-256 max
+          .DATA_DEPTH_PER_UNIT  ( 128         ), // 2-256 max
 
           .DATA_WIDTH           ( DATA_WIDTH  ),
           .DATA_DEPTH           ( MEM_DEPTH   )

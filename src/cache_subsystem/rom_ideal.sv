@@ -132,12 +132,24 @@ module rom_ideal
 
     always @(posedge clk_i) begin
         paddr_trace = {25'b0, cc2mem_i.paddr};
-        if(lsu_read_en && !same_line_en && !cc2mem_i.l2_fence_en) begin
+        if(lsu_read_en && mem2cc_o.ready && !same_line_en && !cc2mem_i.l2_fence_en) begin
             $fwrite(fdebug, "0x%x %s %d\n", rom_read_index, "READ", top_u.dut.csr_regfile_u.cycle_q);
-        end else if(lsu_write_en && !same_line_en && !cc2mem_i.l2_fence_en) begin
-            $fwrite(fdebug, "0x%x %s %d\n", rom_read_index, "WRITE", top_u.dut.csr_regfile_u.cycle_q);
+        end else if(lsu_write_en && mem2cc_o.ready && !cc2mem_i.l2_fence_en) begin
+            $fwrite(fdebug, "0x%x %s %d\n", cc2mem_i.paddr, "WRITE", top_u.dut.csr_regfile_u.cycle_q);
         end
     end
+
+    // always @(posedge clk_i) begin
+    //   if(lsu_write_en) begin
+    //     $display("write time: %d, flush = %h, clk = %h, rst = %h, lsu_write_en = %h,  mem2cc_o.ready = %h, same_line_en = %h, cc2mem_i.l2_fence_en = %h, wb_pc = 0x%h, cc2mem_i.paddr = 0x%h", 
+    //     $time(), top_u.dut.flush, clk_i, rst_ni, lsu_write_en, mem2cc_o.ready, same_line_en, cc2mem_i.l2_fence_en, top_u.dut.is_stage_u.issue_u.wb_pc, cc2mem_i.paddr);
+    //   end
+
+    //   if(lsu_read_en) begin
+    //     $display("read  time: %d, flush = %h, clk = %h, rst = %h, lsu_write_en = %h, mem2cc_o.ready = %h, same_line_en = %h, cc2mem_i.l2_fence_en = %h, wb_pc = 0x%h, cc2mem_i.paddr = 0x%h", 
+    //     $time(), top_u.dut.flush, clk_i, rst_ni, lsu_write_en, mem2cc_o.ready, same_line_en, cc2mem_i.l2_fence_en, top_u.dut.is_stage_u.issue_u.wb_pc, cc2mem_i.paddr);
+    //   end
+    // end
 
     final begin
         $fclose(fdebug);

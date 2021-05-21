@@ -163,7 +163,7 @@ module cache_subsystem
     data_cache_mesi #(
       .ADDR_SIZE(ADDR_SIZE), 
       .LINE_BYTE(LINE_BYTE),
-      .MEM_DEPTH(256),
+      .MEM_DEPTH(128),
       .N_DCACHE_WAY(4)
     ) data_cache_mesi_u(
     .clk_i                          ( clk_i                  ),
@@ -248,7 +248,7 @@ module cache_subsystem
     inst_cache_mesi #(
       .ADDR_SIZE(ADDR_SIZE), 
       .LINE_BYTE(LINE_BYTE),
-      .MEM_DEPTH(256),
+      .MEM_DEPTH(128),
       .N_DCACHE_WAY(4)
     ) inst_cache_mesi_u(
     .clk_i                          ( clk_i                  ),
@@ -372,7 +372,7 @@ module cache_subsystem
   l2_cache_mesi #(
       .ADDR_SIZE(ADDR_SIZE), 
       .LINE_BYTE(LINE_BYTE),
-      .MEM_DEPTH(2048),
+      .MEM_DEPTH(1024),
       .N_DCACHE_WAY(8)
     ) l2_cache_mesi_u(
     .clk_i                          ( clk_i                  ),
@@ -479,9 +479,11 @@ module cache_subsystem
     assign cc2mem_o.l1_fence_en = in_fence_en;
     assign cc2mem_o.l2_fence_en = l2_in_fence_en;
     assign cc2mem_o.dc_ic     = '1; //TODO
-    // always @(*) begin
-    //     $display("time: %d, flush = %h, clk = %h, rst = %h, cc2mem_o.rw_req = %h, l2_wb_en = %h,  cpu_st_en = %h, uncached_addr_range_en = %h, dcache_req_data.address = %h, l1_ld_rd_en = %h", 
-    //     $time(), top_u.dut.flush, clk_i, rst_ni, cc2mem_o.rw_req, l2_wb_en,  cpu_st_en, uncached_addr_range_en, dcache_req_data.address, l1_ld_rd_en);
+    // always @(posedge clk_i) begin
+    //   if(cc2mem_o.rw_req & cc2mem_o.valid) begin
+    //     $display("time: %d, flush = %h, clk = %h, rst = %h, cc2mem_o.rw_req = %h, l2_wb_en = %h,  cpu_st_en = %h, wb_pc = 0x%h, dcache_req_data.address = 0x%h, l1_ld_rd_en = %h", 
+    //     $time(), top_u.dut.flush, clk_i, rst_ni, cc2mem_o.rw_req, l2_wb_en,  cpu_st_en, top_u.dut.is_stage_u.issue_u.wb_pc, dcache_req_data.address, l1_ld_rd_en);
+    //   end
     // end
     
 

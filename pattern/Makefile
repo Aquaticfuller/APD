@@ -22,7 +22,7 @@ $(TEST_OUT):
 	-mkdir ../tb/logs/$(subst .txt,,$@)
 	-mkdir ../tb/logs/$(subst .txt,,$@)/dramsim_output
 	-../tb/obj_dir/Vtestbench $(subst lab2_output_,,$@) > ../tb/logs/$(subst .txt,,$@)/$@
-	/opt/DRAMsim3/build/dramsim3main /opt/DRAMsim3/configs/DDR4_4Gb_x16_2133.ini -c 1830064000 -t /home/zfu/rios/apd_from_lab1/apd/tb/logs/$(subst lab2_output_,dramsim_ver_,$@) -o /home/zfu/rios/apd_from_lab1/apd/tb/logs/$(subst .txt,,$@)/dramsim_output/
+	/opt/DRAMsim3/build/dramsim3main /opt/DRAMsim3/configs/DDR4_4Gb_x16_2133.ini -c 3000000000 -t /home/zfu/rios/apd_from_lab1/apd/tb/logs/$(subst lab2_output_,dramsim_ver_,$@) -o /home/zfu/rios/apd_from_lab1/apd/tb/logs/$(subst .txt,,$@)/dramsim_output/
 
 clean:
 	$(foreach case, $(DUMP_CASE), rm $(case).bin;)

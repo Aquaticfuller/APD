@@ -160,19 +160,19 @@ import riscv_pkg::*;
         l2_this_cycles_q  <= 1;
       end else begin
           if(l1i2perf_i.inst_finish && l1i_req_en) begin
-              l1i_this_cycles_q <= 0;
+              l1i_this_cycles_q <= 1;
           end else if(!l22perf_i.in_fence_en && (l1i2perf_i.read_req || l1i2perf_i.write_req)) begin
               l1i_this_cycles_q <= l1i_this_cycles_q + 1;
           end
           
           if(l1d2perf_i.inst_finish && l1d_req_en) begin
-              l1d_this_cycles_q <= 0;
+              l1d_this_cycles_q <= 1;
           end else if(!l22perf_i.in_fence_en && (l1d2perf_i.read_req || l1d2perf_i.write_req)) begin
               l1d_this_cycles_q <= l1d_this_cycles_q + 1;
           end
 
           if(l22perf_i.inst_finish && l2_req_en) begin
-              l2_this_cycles_q <= 0;
+              l2_this_cycles_q <= 1;
           end else if(!l22perf_i.in_fence_en && (l22perf_i.read_req || l22perf_i.write_req)) begin
               l2_this_cycles_q <= l2_this_cycles_q + 1;
           end
