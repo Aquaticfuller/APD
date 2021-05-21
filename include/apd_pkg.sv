@@ -387,13 +387,8 @@ package apd_pkg;
         logic                     rs2_en;
         logic                     rd_en;
     } issue_entry_t;
-    // ------------
-    // EX Stage
-    // ------------
-    function automatic riscv_pkg::xlen_t sext32 (logic [31:0] operand);
-        return {{riscv_pkg::XLEN-32{operand[31]}}, operand[31:0]};
-    endfunction
-    // alu
+
+    // TODO, temporarily put this struct here
     typedef struct packed {
         logic               alu_valid;
         logic               lsu_valid;
@@ -401,7 +396,6 @@ package apd_pkg;
         logic               csr_valid;
         logic               branch_valid;
     } fu_valid_t;
-    
     typedef struct packed {
         // fu
         fu_t                      fu;
@@ -418,6 +412,69 @@ package apd_pkg;
         logic [REG_ADDR_SIZE-1:0] rd;            // register destination address
         logic                     rd_en;
     } fu_data_t;
+
+    // ROB
+    parameter ROB_ENTRY_NUM         = 8;
+    parameter ROB_ENTRY_NUM_INDEX   = $clog2(ROB_ENTRY_NUM);
+    
+    typedef struct packed {
+        logic                               present;
+        logic [ROB_ENTRY_NUM_INDEX-1 : 0]   tag;
+        riscv_pkg::xlen_t                   operand;
+    } rob_entry_rs_t;
+
+    typedef struct packed {
+        logic                               completed;
+        logic                               present; // if this instruction need to write to rd
+        logic [REG_ADDR_SIZE-1:0]           rd;
+        riscv_pkg::xlen_t                   result;
+        exception_t                         exception;
+    } rob_entry_rd_t;
+
+    typedef struct packed {
+        logic           valid;
+        logic           dispatched;
+        logic           issued;
+        
+        fu_data_t       opcode; // TODO, some data is redundancy, need to be simplified
+
+        rob_entry_rs_t  rs1;
+        rob_entry_rs_t  rs2;
+
+        rob_entry_rd_t  rd;
+    } rob_entry_t;
+
+    // ------------
+    // EX Stage
+    // ------------
+    function automatic riscv_pkg::xlen_t sext32 (logic [31:0] operand);
+        return {{riscv_pkg::XLEN-32{operand[31]}}, operand[31:0]};
+    endfunction
+    // alu
+    // typedef struct packed {
+    //     logic               alu_valid;
+    //     logic               lsu_valid;
+    //     logic               mult_valid;
+    //     logic               csr_valid;
+    //     logic               branch_valid;
+    // } fu_valid_t;
+    
+    // typedef struct packed {
+    //     // fu
+    //     fu_t                      fu;
+    //     fu_valid_t               fu_valid;
+    //     exception_t               ex;            // exception has occurred
+    //     logic [riscv_pkg::VLEN-1:0]   pc;
+    //     fu_op                     operator;
+    //     riscv_pkg::xlen_t             operand_a;
+    //     riscv_pkg::xlen_t             operand_b;
+    //     riscv_pkg::xlen_t             imm;
+    //     logic                    is_rvc;
+    //     branchpredict_sbe_t      bp;
+        
+    //     logic [REG_ADDR_SIZE-1:0] rd;            // register destination address
+    //     logic                     rd_en;
+    // } fu_data_t;
     
     // branch unit
     typedef struct packed {

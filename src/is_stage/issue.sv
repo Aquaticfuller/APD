@@ -170,5 +170,30 @@ module issue import apd_pkg::*; #(
     assign is2ex_o       = is2ex_d;
     assign is_ready_o    = (ex_ready_i && no_data_hazard_en) && !flush_i;
     
-    
+    // --------------------------------
+    // reorder buffer
+    // --------------------------------
+    logic rob_ready;
+    rob rob_u(
+        .clk_i        ( clk_i               ),
+        .rst_ni       ( rst_ni              ),
+        .flush_i      ( flush_i             ),
+
+        // from is dispatch
+        .dispatch_entry_i ( is2ex_o         ),
+        .dispatch_entry_valid_i ( is2ex_valid_o ),
+        .rob_ready_o  ( rob_ready           ), // TODO
+
+          // to ex
+        //   output fu_data_t            is2ex_o,
+        //   output logic                is2ex_valid_o,
+        .ex_ready_i   ( ex_ready_i          ),
+  
+
+        // from ex for wb
+        .ex2wb_i      ( ex2wb_i             ),
+        // from ex
+        .complete_valid_i ( commit_valid_i  ) // TODO
+
+    );
 endmodule
