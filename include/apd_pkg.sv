@@ -388,7 +388,88 @@ package apd_pkg;
         logic                     rd_en;
     } issue_entry_t;
 
-    // TODO, temporarily put this struct here
+
+    // ROB
+    parameter ROB_ENTRY_NUM         = 8;
+    parameter ROB_ENTRY_NUM_INDEX   = $clog2(ROB_ENTRY_NUM);
+    // parameter ISSUE_WINDOW          = 4;
+    typedef struct packed {
+        logic                               present;
+        logic [ROB_ENTRY_NUM_INDEX-1 : 0]   tag;
+        riscv_pkg::xlen_t                   value;
+    } renameing_table_entry_t;
+
+    typedef struct packed {
+        // fu
+        fu_t                      fu;
+        exception_t               ex;            // exception has occurred
+        logic [riscv_pkg::VLEN-1:0]   pc;
+        fu_op                     operator;
+        renameing_table_entry_t   operand_a;
+        renameing_table_entry_t   operand_b;
+        logic                     is_rvc;
+        branchpredict_sbe_t       bp;
+        
+        logic [REG_ADDR_SIZE-1:0] rd;            // register destination address
+        logic                     rd_en;
+    } rob_data_t;
+
+
+    typedef struct packed {
+        logic                               present;
+        logic [ROB_ENTRY_NUM_INDEX-1 : 0]   tag;
+        riscv_pkg::xlen_t                   operand;
+    } rob_entry_rs_t;
+
+    typedef struct packed {
+        logic                               completed;
+        logic                               present; // if this instruction need to write to rd
+        logic [REG_ADDR_SIZE-1:0]           rd;
+        riscv_pkg::xlen_t                   result;
+        exception_t                         exception;
+    } rob_entry_rd_t;
+
+    typedef struct packed {
+        // fu
+        fu_t                      fu;
+        logic [riscv_pkg::VLEN-1:0]   pc;
+        fu_op                     operator;
+        logic                     is_rvc;
+        branchpredict_sbe_t       bp;
+
+        logic                     rd_en;
+    } rob_entry_opcode_t;
+
+    typedef struct packed {
+        logic           dispatched; // valid
+        logic           issued;
+        
+        rob_entry_opcode_t opcode; // TODO, some data is redundancy, need to be simplified
+
+        rob_entry_rs_t  rs1;
+        rob_entry_rs_t  rs2;
+
+        rob_entry_rd_t  rd;
+    } rob_entry_t;
+
+    typedef struct packed {
+      logic                     wb_valid;
+      riscv_pkg::xlen_t         wb_data;
+      logic[REG_ADDR_SIZE-1:0]  wb_rd;
+      logic [riscv_pkg::VLEN-1:0] pc;
+    } rob2rf_t;
+    
+
+    // RENAME
+    
+
+    // ------------
+    // EX Stage
+    // ------------
+    function automatic riscv_pkg::xlen_t sext32 (logic [31:0] operand);
+        return {{riscv_pkg::XLEN-32{operand[31]}}, operand[31:0]};
+    endfunction
+
     typedef struct packed {
         logic               alu_valid;
         logic               lsu_valid;
@@ -405,51 +486,9 @@ package apd_pkg;
         fu_op                     operator;
         riscv_pkg::xlen_t             operand_a;
         riscv_pkg::xlen_t             operand_b;
-        riscv_pkg::xlen_t             imm;
-        logic                    is_rvc;
-        branchpredict_sbe_t      bp;
-        
-        logic [REG_ADDR_SIZE-1:0] rd;            // register destination address
-        logic                     rd_en;
+        logic [ROB_ENTRY_NUM_INDEX-1:0]   tag;
     } fu_data_t;
 
-    // ROB
-    parameter ROB_ENTRY_NUM         = 8;
-    parameter ROB_ENTRY_NUM_INDEX   = $clog2(ROB_ENTRY_NUM);
-    
-    typedef struct packed {
-        logic                               present;
-        logic [ROB_ENTRY_NUM_INDEX-1 : 0]   tag;
-        riscv_pkg::xlen_t                   operand;
-    } rob_entry_rs_t;
-
-    typedef struct packed {
-        logic                               completed;
-        logic                               present; // if this instruction need to write to rd
-        logic [REG_ADDR_SIZE-1:0]           rd;
-        riscv_pkg::xlen_t                   result;
-        exception_t                         exception;
-    } rob_entry_rd_t;
-
-    typedef struct packed {
-        logic           valid;
-        logic           dispatched;
-        logic           issued;
-        
-        fu_data_t       opcode; // TODO, some data is redundancy, need to be simplified
-
-        rob_entry_rs_t  rs1;
-        rob_entry_rs_t  rs2;
-
-        rob_entry_rd_t  rd;
-    } rob_entry_t;
-
-    // ------------
-    // EX Stage
-    // ------------
-    function automatic riscv_pkg::xlen_t sext32 (logic [31:0] operand);
-        return {{riscv_pkg::XLEN-32{operand[31]}}, operand[31:0]};
-    endfunction
     // alu
     // typedef struct packed {
     //     logic               alu_valid;
@@ -512,7 +551,7 @@ package apd_pkg;
     } lsu_data_t;
 
     // ------------
-    // EX2COMMIT
+    // EX2ROB
     // ------------
     typedef struct packed {
       riscv_pkg::xlen_t         wb_data;
@@ -522,7 +561,13 @@ package apd_pkg;
       logic[REG_ADDR_SIZE-1:0]  ex_rd_q;
       logic                     ex_rd_en_q;
       logic [riscv_pkg::VLEN-1:0] pc;
+
+      exception_t               ex;
+
+      logic [ROB_ENTRY_NUM_INDEX-1:0]   tag;
     } ex2wb_t;
+
+
     
     // ----------------
     // Cache subsystem

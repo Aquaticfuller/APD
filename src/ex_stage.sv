@@ -92,14 +92,15 @@ import apd_pkg::*;
                                      && !(ex_entry_in_fun.fu inside { NONE } && (|ex_entry_in_fun.fu_valid == 0) && ex_entry_in_fun.ex.valid == 0);
                                     //  && !(ex_entry_in_fun.fu inside { NONE } && ex_entry_in_fun.fu_valid.csr_valid && ex_entry_in_fun.ex.valid && (ex_entry_in_fun.rd == 5'b0) && ex_entry_in_fun.rd_en && is_entry_valid_i && (ex_entry_in_fun.pc == 'h5002));
 
-    assign ex2wb_o.wb_valid = need_wb && commit_valid_o && ex_entry_in_fun.rd_en;
+    assign ex2wb_o.wb_valid = need_wb && commit_valid_o;
     assign ex2wb_o.wb_rd    = ex_entry_in_fun.rd;
     assign ex2wb_o.wb_rd_en = ex_entry_in_fun.rd_en;
     assign ex2wb_o.pc       = ex_entry_in_fun.pc;
     assign ex2wb_o.ex_rd_q      = ex_entry_q.rd;
     assign ex2wb_o.ex_rd_en_q   = ex_entry_q.rd_en;
+    assign ex2wb_o.tag          = ex_entry_in_fun.tag;
     
-    always_comb begin : wb_mux_comb
+    always_comb begin : wb_we_mux_comb
         need_wb = 1'b0;
         case(ex_entry_in_fun.fu)
             LOAD:begin
@@ -125,6 +126,21 @@ import apd_pkg::*;
                need_wb = !csr_exception_i.valid;
             end
             default:;
+        endcase
+    end
+
+    always_comb begin : wb_ex_mux_comb
+        case(ex_entry_in_fun.fu)
+            LOAD, 
+            STORE:begin
+                    ex2wb_o.ex  = lsu_exception;
+                 end
+            CSR: begin
+                    ex2wb_o.ex  = csr_exception_i;
+                end
+            default:begin
+                    ex2wb_o.ex  = '0;
+            end
         endcase
     end
    

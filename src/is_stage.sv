@@ -76,8 +76,12 @@ module is_stage import apd_pkg::*; #(
   );
   
   // --------------------------------
-  // 2. read regfile, issue instruction
+  // 2. read regfile, issue instruction // TODO, change it into dispatch 
   // --------------------------------
+  logic rob_ready;
+  rob_data_t  dispatch2rob;
+  logic       dispatch2rob_valid;
+  rob2rf_t    rob2rf;
   issue issue_u (
       .clk_i        ( clk_i             ),
       .rst_ni       ( rst_ni            ),
@@ -89,16 +93,41 @@ module is_stage import apd_pkg::*; #(
       .is_ready_o   ( is_ready          ),
       
       // to ex
-      .is2ex_o      ( is2ex_o           ),
-      .is2ex_valid_o( is2ex_valid_o     ),
-      .ex_ready_i   ( ex_ready_i        ),
+      .is2ex_o      ( dispatch2rob      ),
+      .is2ex_valid_o( dispatch2rob_valid),
+      .ex_ready_i   ( rob_ready         ),
       
-      // from ex for wb
-      .ex2wb_i      ( ex2wb_i           ),
+      // from rob for wb
+      .rob2rf_i    ( rob2rf             ),
       
       // from ex
       .commit_valid_i ( commit_valid_i  )     
   );
 
+    // --------------------------------
+    // 3. reorder buffer
+    // --------------------------------
+    
+    rob rob_u(
+        .clk_i        ( clk_i               ),
+        .rst_ni       ( rst_ni              ),
+        .flush_i      ( flush_i             ),
 
+        // from is dispatch
+        .dispatch_entry_i ( dispatch2rob    ),
+        .dispatch_entry_valid_i ( dispatch2rob_valid ),
+        .rob_ready_o  ( rob_ready           ), // TODO
+
+          // to ex
+        .is2ex_o      ( is2ex_o             ),
+        .is2ex_valid_o( is2ex_valid_o       ),
+        .ex_ready_i   ( ex_ready_i          ),
+  
+
+        // from ex for wb
+        .ex2wb_i      ( ex2wb_i             ),
+        // from ex
+        .complete_valid_i ( commit_valid_i  ) // TODO
+
+    );
 endmodule
