@@ -142,12 +142,12 @@ module rom_ideal
     // always @(posedge clk_i) begin
     //   if(lsu_write_en) begin
     //     $display("write time: %d, flush = %h, clk = %h, rst = %h, lsu_write_en = %h,  mem2cc_o.ready = %h, same_line_en = %h, cc2mem_i.l2_fence_en = %h, wb_pc = 0x%h, cc2mem_i.paddr = 0x%h", 
-    //     $time(), top_u.dut.flush, clk_i, rst_ni, lsu_write_en, mem2cc_o.ready, same_line_en, cc2mem_i.l2_fence_en, top_u.dut.is_stage_u.issue_u.wb_pc, cc2mem_i.paddr);
+    //     $time(), top_u.dut.flush, clk_i, rst_ni, lsu_write_en, mem2cc_o.ready, same_line_en, cc2mem_i.l2_fence_en, top_u.dut.is_stage_u.rob_u.wb_pc, cc2mem_i.paddr);
     //   end
 
     //   if(lsu_read_en) begin
     //     $display("read  time: %d, flush = %h, clk = %h, rst = %h, lsu_write_en = %h, mem2cc_o.ready = %h, same_line_en = %h, cc2mem_i.l2_fence_en = %h, wb_pc = 0x%h, cc2mem_i.paddr = 0x%h", 
-    //     $time(), top_u.dut.flush, clk_i, rst_ni, lsu_write_en, mem2cc_o.ready, same_line_en, cc2mem_i.l2_fence_en, top_u.dut.is_stage_u.issue_u.wb_pc, cc2mem_i.paddr);
+    //     $time(), top_u.dut.flush, clk_i, rst_ni, lsu_write_en, mem2cc_o.ready, same_line_en, cc2mem_i.l2_fence_en, top_u.dut.is_stage_u.rob_u.wb_pc, cc2mem_i.paddr);
     //   end
     // end
 
@@ -205,7 +205,7 @@ module rom_ideal
         // if(!rst_ni) prinf_cnt = 0;
         exit_verilator = '0;
         if (a1 && a2) begin 
-            // $display("wb_pc: %h", top_u.dut.is_stage_u.issue_u.wb_pc);
+            // $display("wb_pc: %h", top_u.dut.is_stage_u.rob_u.wb_pc);
             // $display("mcycle: %h", top_u.dut.ex_stage_u.mcycle);
             // $display("mcycle: %h", top_u.dut.ex_stage_u.csr_regfile_u.cycle_q);
             
@@ -214,7 +214,7 @@ module rom_ideal
 `ifndef LAB_TEST
             if (cc2mem_i.data[31:0] == 32'b1) begin
                 $display("receive exit code: %x", cc2mem_i.data[63:0]);
-                $display("pc = %x", top_u.dut.is_stage_u.issue_u.wb_pc);
+                $display("pc = %x", top_u.dut.is_stage_u.rob_u.wb_pc);
                 $display("\nRun cycle = %d cycles", top_u.dut.csr_regfile_u.cycle_q);
                 $display("Total load store Latency = %d cycles", 
                                     top_u.dut.performance_counter_u.l1i_hit_cycles_q 

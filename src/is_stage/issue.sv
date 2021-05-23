@@ -15,11 +15,10 @@ module issue import apd_pkg::*; #(
   output logic                is2ex_valid_o,
   input  logic                ex_ready_i,
   
-  // from ex for wb
-  input rob2rf_t              rob2rf_i, //ex2wb_i,
-  
-  // from ex
-  input  logic                commit_valid_i
+  // from ex for wb and renaming
+  input  rob2rf_commit_t      rob2rf_commit_i,
+  input  rob2rf_renaming_t    rob2rf_renaming_i,
+  output logic                renaming_ready_o
 );
     // data hazard
     logic the_inst_at_is_rd_en;
@@ -31,7 +30,7 @@ module issue import apd_pkg::*; #(
     
 
     assign the_inst_at_is_rd_en  =  !op_is_branch (pick_entry_i.sbe.op)
-                                 && !(pick_entry_i.sbe.fu == STORE);
+                                 && !(pick_entry_i.sbe.fu inside { STORE, NONE } );
     
     rob_data_t is2ex_d;
     logic issue_valid_d;
@@ -65,8 +64,8 @@ module issue import apd_pkg::*; #(
     //write
     logic [BACK_END_ISSUE_NUM-1:0][4:0] waddr;
     logic [BACK_END_ISSUE_NUM-1:0]      we;
-    assign waddr = rob2rf_i.wb_rd;
-    assign we    = rob2rf_i.wb_valid; //the_inst_at_ex.rd_en && wb_valid_i && !fifo_empty;
+    assign waddr = rob2rf_commit_i.wb_rd;
+    assign we    = rob2rf_commit_i.wb_valid; //the_inst_at_ex.rd_en && wb_valid_i && !fifo_empty;
     
     logic rename_ready;
     regfile #(
@@ -82,13 +81,13 @@ module issue import apd_pkg::*; #(
         .rdata_o        ( rdata         ),
         // write port
         .waddr_i        ( waddr         ), // TODO
-        .wdata_i        ( rob2rf_i.wb_data), // TODO
+        .wdata_i        ( rob2rf_commit_i.wb_data), // TODO
         .we_i           ( we            ), // TODO
         // renaming port
         .flush_i        ( flush_i       ),
-        .rename_addr_i  ( '0    ), // TODO
-        .tag_i          ( '0    ), // TODO
-        .rename_en_i    ( '0    ), // TODO
+        .rename_addr_i  ( rob2rf_renaming_i.rd    ), // TODO
+        .tag_i          ( rob2rf_renaming_i.tag   ), // TODO
+        .rename_en_i    ( rob2rf_renaming_i.valid ), // TODO
         .rename_ready_o ( rename_ready  ) // TODO
     );
     
@@ -98,6 +97,7 @@ module issue import apd_pkg::*; #(
     assign is2ex_d.fu       = pick_entry_i.sbe.fu;
     assign is2ex_d.is_rvc   = pick_entry_i.sbe.is_compressed;
     assign is2ex_d.bp       = pick_entry_i.sbe.bp;
+    assign is2ex_d.imm      = pick_entry_i.sbe.result;
     assign is2ex_d.rd       = pick_entry_i.sbe.rd;
     assign is2ex_d.rd_en    = the_inst_at_is_rd_en;
     assign is2ex_d.ex       = pick_entry_i.sbe.ex;

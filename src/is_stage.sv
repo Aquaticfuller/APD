@@ -11,15 +11,12 @@ module is_stage import apd_pkg::*; #(
     input  logic[apd_pkg::ISSUE_NUM-1:0]    fifo_empty_i,
 
     // to EX
-    output fu_data_t            is2ex_o,
-    output logic                is2ex_valid_o,
-    input  logic                ex_ready_i,
+    output fu_data_t [FU_NUM-1:0] is2ex_o, // ALU, MULT, BRANCH, LSU, CSR
+    output fu_valid_t             is2ex_valid_o,
+    input  fu_ready_t             ex_ready_i,
     
     // from EX to write back
-    input  ex2wb_t              ex2wb_i,
-    
-    // from EX
-    input  logic                commit_valid_i
+    input  ex2wb_t   [FU_NUM-1:0] ex2wb_i
 );
     
     localparam FRONTEND_ISSUE_NUM_WIDTH = apd_pkg::ISSUE_NUM ? $clog2(apd_pkg::ISSUE_NUM) : 1;
@@ -79,9 +76,11 @@ module is_stage import apd_pkg::*; #(
   // 2. read regfile, issue instruction // TODO, change it into dispatch 
   // --------------------------------
   logic rob_ready;
+  logic renaming_ready;
   rob_data_t  dispatch2rob;
   logic       dispatch2rob_valid;
-  rob2rf_t    rob2rf;
+  rob2rf_commit_t     rob2rf_commit;
+  rob2rf_renaming_t   rob2rf_renaming;
   issue issue_u (
       .clk_i        ( clk_i             ),
       .rst_ni       ( rst_ni            ),
@@ -97,11 +96,10 @@ module is_stage import apd_pkg::*; #(
       .is2ex_valid_o( dispatch2rob_valid),
       .ex_ready_i   ( rob_ready         ),
       
-      // from rob for wb
-      .rob2rf_i    ( rob2rf             ),
-      
-      // from ex
-      .commit_valid_i ( commit_valid_i  )     
+      // from rob for wb and renaming
+      .rob2rf_commit_i ( rob2rf_commit  ),
+      .rob2rf_renaming_i ( rob2rf_renaming),
+      .renaming_ready_o ( renaming_ready)   
   );
 
     // --------------------------------
@@ -117,17 +115,19 @@ module is_stage import apd_pkg::*; #(
         .dispatch_entry_i ( dispatch2rob    ),
         .dispatch_entry_valid_i ( dispatch2rob_valid ),
         .rob_ready_o  ( rob_ready           ), // TODO
+      
+        // to register file
+        .rob2rf_commit_o ( rob2rf_commit    ),
+        .rob2rf_renaming_o ( rob2rf_renaming),
+        .renaming_ready_i ( renaming_ready  ),
 
           // to ex
         .is2ex_o      ( is2ex_o             ),
         .is2ex_valid_o( is2ex_valid_o       ),
         .ex_ready_i   ( ex_ready_i          ),
   
-
-        // from ex for wb
-        .ex2wb_i      ( ex2wb_i             ),
-        // from ex
-        .complete_valid_i ( commit_valid_i  ) // TODO
+        // from ex for complete
+        .ex2wb_i      ( ex2wb_i             )
 
     );
 endmodule

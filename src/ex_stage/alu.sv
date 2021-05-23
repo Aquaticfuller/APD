@@ -2,11 +2,10 @@
 module alu 
     import apd_pkg::*;
 (
-    input  logic                     clk_i,          // Clock
-    input  logic                     rst_ni,         // Asynchronous reset active low
+    // input  logic                     clk_i,          // Clock
+    // input  logic                     rst_ni,         // Asynchronous reset active low
     input  fu_data_t                 fu_data_i,
-    output riscv_pkg::xlen_t         result_o,
-    output logic                     alu_branch_res_o
+    output riscv_pkg::xlen_t         result_o
 );
 
     riscv_pkg::xlen_t operand_a_rev;
@@ -29,7 +28,6 @@ module alu
     // Adder
     // ------
     logic        adder_op_b_negate;
-    logic        adder_z_flag;
     logic [riscv_pkg::XLEN:0] adder_in_a, adder_in_b;
     riscv_pkg::xlen_t adder_result;
 
@@ -55,20 +53,6 @@ module alu
     // actual adder
     assign adder_result_ext_o = $unsigned(adder_in_a) + $unsigned(adder_in_b);
     assign adder_result       = adder_result_ext_o[riscv_pkg::XLEN:1];
-    assign adder_z_flag       = ~|adder_result;
-
-    // get the right branch comparison result
-    always_comb begin : branch_resolve
-        // set comparison by default
-        alu_branch_res_o      = 1'b1;
-        case (fu_data_i.operator)
-            EQ:       alu_branch_res_o = adder_z_flag;
-            NE:       alu_branch_res_o = ~adder_z_flag;
-            LTS, LTU: alu_branch_res_o = less;
-            GES, GEU: alu_branch_res_o = ~less;
-            default:  alu_branch_res_o = 1'b1;
-        endcase
-    end
 
     // ---------
     // Shifts

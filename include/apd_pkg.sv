@@ -46,6 +46,14 @@ package apd_pkg;
     localparam ISSUE_NUM = 2;
     localparam BACK_END_ISSUE_NUM = 1;
     
+    // ROB
+    parameter ROB_ENTRY_NUM         = 8;
+    parameter ROB_ENTRY_NUM_INDEX   = $clog2(ROB_ENTRY_NUM);
+    // function unit number in ex stage
+    // ALU, MULT, BRANCH, LSU, CSR
+    parameter FU_NUM = 5; 
+
+
     localparam riscv_pkg::xlen_t APD_MARCHID = {{riscv_pkg::XLEN-32{1'b0}}, 32'd3};
     localparam bit FP_PRESENT = 0;
     localparam riscv_pkg::xlen_t ISA_CODE = (0  <<  0)  // A - Atomic Instructions extension
@@ -285,7 +293,7 @@ package apd_pkg;
         NONE,      // 0
         LOAD,      // 1
         STORE,     // 2
-        ALU,       // 3
+        ALU,       // 3i
         CTRL_FLOW, // 4
         MULT,      // 5
         CSR        // 6
@@ -390,9 +398,6 @@ package apd_pkg;
 
 
     // ROB
-    parameter ROB_ENTRY_NUM         = 8;
-    parameter ROB_ENTRY_NUM_INDEX   = $clog2(ROB_ENTRY_NUM);
-    // parameter ISSUE_WINDOW          = 4;
     typedef struct packed {
         logic                               present;
         logic [ROB_ENTRY_NUM_INDEX-1 : 0]   tag;
@@ -409,6 +414,7 @@ package apd_pkg;
         renameing_table_entry_t   operand_b;
         logic                     is_rvc;
         branchpredict_sbe_t       bp;
+        riscv_pkg::xlen_t         imm;
         
         logic [REG_ADDR_SIZE-1:0] rd;            // register destination address
         logic                     rd_en;
@@ -436,6 +442,7 @@ package apd_pkg;
         fu_op                     operator;
         logic                     is_rvc;
         branchpredict_sbe_t       bp;
+        riscv_pkg::xlen_t         imm;
 
         logic                     rd_en;
     } rob_entry_opcode_t;
@@ -457,11 +464,16 @@ package apd_pkg;
       riscv_pkg::xlen_t         wb_data;
       logic[REG_ADDR_SIZE-1:0]  wb_rd;
       logic [riscv_pkg::VLEN-1:0] pc;
-    } rob2rf_t;
+    } rob2rf_commit_t;
     
 
     // RENAME
-    
+    typedef struct packed {
+      logic                     valid;
+      logic[REG_ADDR_SIZE-1:0]  rd;
+      logic [ROB_ENTRY_NUM_INDEX-1 : 0]   tag;
+      logic [riscv_pkg::VLEN-1:0] pc;
+    } rob2rf_renaming_t;
 
     // ------------
     // EX Stage
@@ -472,20 +484,29 @@ package apd_pkg;
 
     typedef struct packed {
         logic               alu_valid;
-        logic               lsu_valid;
         logic               mult_valid;
-        logic               csr_valid;
         logic               branch_valid;
+        logic               lsu_valid;
+        logic               csr_valid;
     } fu_valid_t;
+    typedef struct packed {
+        logic               alu_ready;
+        logic               mult_ready;
+        logic               branch_ready;
+        logic               lsu_ready;
+        logic               csr_ready;
+    } fu_ready_t;
     typedef struct packed {
         // fu
         fu_t                      fu;
-        fu_valid_t               fu_valid;
         exception_t               ex;            // exception has occurred
-        logic [riscv_pkg::VLEN-1:0]   pc;
+        logic [riscv_pkg::VLEN-1:0] pc;
         fu_op                     operator;
-        riscv_pkg::xlen_t             operand_a;
-        riscv_pkg::xlen_t             operand_b;
+        riscv_pkg::xlen_t         operand_a;
+        riscv_pkg::xlen_t         operand_b;
+        logic                     is_rvc;
+        branchpredict_sbe_t       bp;
+        riscv_pkg::xlen_t         imm;
         logic [ROB_ENTRY_NUM_INDEX-1:0]   tag;
     } fu_data_t;
 
@@ -554,17 +575,12 @@ package apd_pkg;
     // EX2ROB
     // ------------
     typedef struct packed {
-      riscv_pkg::xlen_t         wb_data;
-      logic                     wb_valid;
-      logic[REG_ADDR_SIZE-1:0]  wb_rd;
-      logic                     wb_rd_en;
-      logic[REG_ADDR_SIZE-1:0]  ex_rd_q;
-      logic                     ex_rd_en_q;
-      logic [riscv_pkg::VLEN-1:0] pc;
-
-      exception_t               ex;
-
+      logic                             valid;
+      riscv_pkg::xlen_t                 data;
+      exception_t                       ex;
       logic [ROB_ENTRY_NUM_INDEX-1:0]   tag;
+
+      logic [riscv_pkg::VLEN-1:0] pc;      
     } ex2wb_t;
 
 

@@ -21,11 +21,10 @@ import apd_pkg::*;
     logic[apd_pkg::ISSUE_NUM-1:0] id2is_fifo_full;
     logic[apd_pkg::ISSUE_NUM-1:0] id2is_fifo_empty;
     logic[apd_pkg::ISSUE_NUM-1:0] id2is_fifo_pop_req;
-    fu_data_t           is2ex_entry;
-    logic               is2ex_entry_valid;
-    logic               ex_ready;
-    ex2wb_t             ex2wb;
-    logic               commit_valid;
+    fu_data_t [FU_NUM-1:0] is2ex_entry;
+    fu_valid_t             is2ex_entry_valid;
+    fu_ready_t             ex_ready;
+    ex2wb_t   [FU_NUM-1:0] ex2rob;
     apd_pkg::bp_resolve_t resolved_branch;
     logic               resolved_branch_valid;
     fu_data_t           csr_data;
@@ -172,9 +171,7 @@ import apd_pkg::*;
         .ex_ready_i             ( ex_ready              ),
         
         // from EX to write back
-        .ex2wb_i                ( ex2wb                 ),
-        // from EX
-        .commit_valid_i         ( commit_valid          )
+        .ex2wb_i                ( ex2rob                 )
     );
     // ---------------
     // EX stage
@@ -192,19 +189,13 @@ import apd_pkg::*;
         .is_entry_i         ( is2ex_entry           ),
         .is_entry_valid_i   ( is2ex_entry_valid     ),
         .ex_ready_o         ( ex_ready              ),
-        
-        // to COMMIT
-        .ma_ready_i         ( '1                    ), //TODO
+        // to ROB for complete
+        .ex2rob_o           ( ex2rob                ), 
+
         // to CSR
         .csr_data_o         ( csr_data              ),
         .csr_result_i       ( csr_result            ),   // data from csr to write in gpr
         .csr_exception_i    ( csr_exception_csr     ),
-
-        
-        // to ISSUE for write back
-        .ex2wb_o            ( ex2wb                 ),        
-        // to ISSUE 
-        .commit_valid_o     ( commit_valid          ),
         
         // to control for flush
         .resolved_branch_o  ( resolved_branch       ),
@@ -336,7 +327,7 @@ import apd_pkg::*;
        .time_irq_i      ( '0                ), 
        .flush_o         ( flush_csr           ), // TODO
        .halt_csr_o      ( halt_csr        ), // TODO, wfi
-       .commit_ack_i    ( {1'b0, commit_valid}    ),
+       .commit_ack_i    ( {1'b0, 1'b0}    ), // TODO
        .boot_addr_i     ( boot_addr_i       ),
        .hart_id_i       ( hart_id_i         ),
        .ex_i            ( csr_data.ex       ), 
@@ -374,7 +365,7 @@ import apd_pkg::*;
    );
     
     // CSR flush
-    assign csr_flush      = eret_csr || (csr_data.fu_valid.csr_valid && csr_data.ex.valid); // exception or csr flush when some csrs are writed
+    assign csr_flush      = eret_csr || (is2ex_entry_valid.csr_valid && csr_data.ex.valid); // exception or csr flush when some csrs are writed
     assign csr_flush_pc   = eret_csr ? epc_csr : trap_vector_base_csr;
 
     always @(*) begin

@@ -2,8 +2,8 @@
 // Description: Branch target calculation and comparison
 
 module branch_unit (
-    input  logic                      clk_i,
-    input  logic                      rst_ni,
+    // input  logic                      clk_i,
+    // input  logic                      rst_ni,
     input  apd_pkg::fu_data_t      fu_data_i,
     input  logic [riscv_pkg::VLEN-1:0]    pc_i,                   // PC of instruction
     input  logic                      is_compressed_instr_i,
