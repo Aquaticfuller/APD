@@ -482,7 +482,7 @@ module cache_subsystem
     // always @(posedge clk_i) begin
     //   if(cc2mem_o.rw_req & cc2mem_o.valid) begin
     //     $display("time: %d, flush = %h, clk = %h, rst = %h, cc2mem_o.rw_req = %h, l2_wb_en = %h,  cpu_st_en = %h, wb_pc = 0x%h, dcache_req_data.address = 0x%h, l1_ld_rd_en = %h", 
-    //     $time(), top_u.dut.flush, clk_i, rst_ni, cc2mem_o.rw_req, l2_wb_en,  cpu_st_en, top_u.dut.is_stage_u.issue_u.wb_pc, dcache_req_data.address, l1_ld_rd_en);
+    //     $time(), top_u.dut.flush, clk_i, rst_ni, cc2mem_o.rw_req, l2_wb_en,  cpu_st_en, top_u.dut.is_stage_u.rob_u.wb_pc, dcache_req_data.address, l1_ld_rd_en);
     //   end
     // end
     

@@ -47,7 +47,7 @@ package apd_pkg;
     localparam BACK_END_ISSUE_NUM = 1;
     
     // ROB
-    parameter ROB_ENTRY_NUM         = 8;
+    parameter ROB_ENTRY_NUM         = 4;
     parameter ROB_ENTRY_NUM_INDEX   = $clog2(ROB_ENTRY_NUM);
     // function unit number in ex stage
     // ALU, MULT, BRANCH, LSU, CSR
@@ -383,6 +383,16 @@ package apd_pkg;
     // ------------
     // ISSUE Stage
     // ------------
+    // branch unit
+    typedef struct packed {
+        logic                   valid;           // prediction with all its values is valid
+        logic [riscv_pkg::VLEN-1:0] pc;              // PC of predict or mis-predict
+        logic [riscv_pkg::VLEN-1:0] target_address;  // target address at which to jump, or not
+        logic                   is_mispredict;   // set if this was a mis-predict
+        logic                   is_taken;        // branch is taken
+        cf_t                    cf_type;         // Type of control flow change
+    } bp_resolve_t;
+
     typedef struct packed {
         logic [riscv_pkg::VLEN-1:0]   pc;
         fu_t                      fu;            // functional unit to use
@@ -433,6 +443,7 @@ package apd_pkg;
         logic [REG_ADDR_SIZE-1:0]           rd;
         riscv_pkg::xlen_t                   result;
         exception_t                         exception;
+        bp_resolve_t                        resolved_branch;
     } rob_entry_rd_t;
 
     typedef struct packed {
@@ -536,15 +547,15 @@ package apd_pkg;
     //     logic                     rd_en;
     // } fu_data_t;
     
-    // branch unit
-    typedef struct packed {
-        logic                   valid;           // prediction with all its values is valid
-        logic [riscv_pkg::VLEN-1:0] pc;              // PC of predict or mis-predict
-        logic [riscv_pkg::VLEN-1:0] target_address;  // target address at which to jump, or not
-        logic                   is_mispredict;   // set if this was a mis-predict
-        logic                   is_taken;        // branch is taken
-        cf_t                    cf_type;         // Type of control flow change
-    } bp_resolve_t;
+    // // branch unit
+    // typedef struct packed {
+    //     logic                   valid;           // prediction with all its values is valid
+    //     logic [riscv_pkg::VLEN-1:0] pc;              // PC of predict or mis-predict
+    //     logic [riscv_pkg::VLEN-1:0] target_address;  // target address at which to jump, or not
+    //     logic                   is_mispredict;   // set if this was a mis-predict
+    //     logic                   is_taken;        // branch is taken
+    //     cf_t                    cf_type;         // Type of control flow change
+    // } bp_resolve_t;
     
     function automatic logic op_is_branch (input fu_op op);
         unique case (op) inside
@@ -578,6 +589,7 @@ package apd_pkg;
       logic                             valid;
       riscv_pkg::xlen_t                 data;
       exception_t                       ex;
+      bp_resolve_t                      resolved_branch;
       logic [ROB_ENTRY_NUM_INDEX-1:0]   tag;
 
       logic [riscv_pkg::VLEN-1:0] pc;      

@@ -20,11 +20,6 @@ import apd_pkg::*;
     output fu_data_t            csr_data_o,
     input  riscv_pkg::xlen_t    csr_result_i,   // data from csr to write in gpr
     input  exception_t          csr_exception_i,
-
-
-    // to control for flush
-    output bp_resolve_t         resolved_branch_o,
-    output logic                resolved_branch_valid_o,
     
     // mmu interface
     output lsu_req_lsu2mmu_t    lsu2mmu_o,
@@ -51,7 +46,8 @@ import apd_pkg::*;
     logic lsu_valid; // load valid
     logic lsu_ready;
     logic [riscv_pkg::VLEN-1:0] branch_result_rd; 
-    exception_t lsu_exception;
+    exception_t     lsu_exception;
+    bp_resolve_t    resolved_branch;
 
     fu_data_t alu_data_pipe;
     logic     alu_data_pipe_valid;
@@ -106,6 +102,7 @@ import apd_pkg::*;
         valid   : is_entry_valid_i.alu_valid,
         data    : alu_result,
         ex      : '0,
+        resolved_branch : '0,
         tag     : alu_data_pipe.tag,
         pc      : alu_data_pipe.pc
     };
@@ -114,6 +111,7 @@ import apd_pkg::*;
         valid   : mult_valid,
         data    : mult_result,
         ex      : '0,
+        resolved_branch : '0,
         tag     : mult_data_pipe.tag,
         pc      : mult_data_pipe.pc
     };
@@ -122,6 +120,7 @@ import apd_pkg::*;
         valid   : is_entry_valid_i.branch_valid,
         data    : branch_result_rd,
         ex      : '0,
+        resolved_branch : resolved_branch,
         tag     : branch_data_pipe.tag,
         pc      : branch_data_pipe.pc
     };
@@ -130,6 +129,7 @@ import apd_pkg::*;
         valid   : (lsu_valid && lsu_data_pipe.fu inside { LOAD }) || lsu_exception.valid,
         data    : lsu_result,
         ex      : lsu_exception,
+        resolved_branch : '0,
         tag     : lsu_data_pipe.tag,
         pc      : lsu_data_pipe.pc
     };
@@ -138,6 +138,7 @@ import apd_pkg::*;
         valid   : is_entry_valid_i.csr_valid,
         data    : csr_result,
         ex      : csr_exception_i,
+        resolved_branch : '0,
         tag     : csr_data_pipe.tag,
         pc      : csr_data_pipe.pc
     };
@@ -251,8 +252,6 @@ import apd_pkg::*;
     // -----------
     logic     branch_res; // branch comparison result
 
-    assign resolved_branch_valid_o = is_entry_valid_i.branch_valid; // TODO, move result to rob
-
     fu_data_t branch_data_in_func;
     assign branch_data_in_func = is_entry_i[2];
 
@@ -285,7 +284,7 @@ import apd_pkg::*;
         
         .branch_result_o ( branch_result_rd     ),
         .branch_predict_i ( branch_data_in_func.bp ),
-        .resolved_branch_o ( resolved_branch_o  ) // TODO, move result to rob
+        .resolved_branch_o ( resolved_branch    ) // TODO, move result to rob
     );
     
     // ----------------

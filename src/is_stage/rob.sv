@@ -7,25 +7,32 @@ import apd_pkg::*;
   input  logic                rst_ni,
   input  logic                flush_i,
   
+  // DISPATCH
   // from is dispatch
   input  rob_data_t           dispatch_entry_i,
   input  logic                dispatch_entry_valid_i,
   output logic                rob_ready_o,
 
-  // to register file
-  output rob2rf_commit_t      rob2rf_commit_o,
-  output rob2rf_renaming_t    rob2rf_renaming_o,
-  input  logic                renaming_ready_i,
-
-  // to ex
+  // ISSUE
+  // to ex stage
   output fu_data_t [FU_NUM-1:0] is2ex_o, // ALU, MULT, BRANCH, LSU, CSR
   output fu_valid_t             is2ex_valid_o,
   input  fu_ready_t             ex_ready_i,
   
-  // from ex for wb
-  input ex2wb_t    [FU_NUM-1:0] ex2wb_i
+  // COMPLETE
+  // from ex stage for wb
+  input ex2wb_t    [FU_NUM-1:0] ex2wb_i,
+
+  // COMMIT
+  // to register file
+  output rob2rf_commit_t      rob2rf_commit_o,
+  output rob2rf_renaming_t    rob2rf_renaming_o,
+  input  logic                renaming_ready_i,
+  // to control for branch flush
+  output bp_resolve_t         resolved_branch_o
 );
 
+    genvar i;
     rob_entry_t [ROB_ENTRY_NUM-1:0] rob_entry_q;
     rob_entry_t                     rob_entry_new_d;
     rob_entry_t [FU_NUM-1:0]        rob_entry_complete_d;
@@ -39,6 +46,7 @@ import apd_pkg::*;
     logic rob_empty_en, rob_full_en;
     logic free_ptr_inc_en;
     logic oldest_ptr_inc_en;
+    logic commit_a_csr_instr_en; 
 
     // control signals
     assign rob_ready_o  = !rob_full_en && renaming_ready_i;
@@ -48,6 +56,41 @@ import apd_pkg::*;
     // ---------------------
     // 1. Dispatch
     // ---------------------
+    // common data bus forwarding
+    rob_entry_rs_t rs1_forwarding, rs2_forwarding;
+    always_comb begin : cdb_forwarding
+        rs1_forwarding = '{
+            present : dispatch_entry_i.operand_a.present,
+            tag     : dispatch_entry_i.operand_a.tag,
+            operand : dispatch_entry_i.operand_a.value
+        };
+        rs2_forwarding = '{
+            present : dispatch_entry_i.operand_b.present,
+            tag     : dispatch_entry_i.operand_b.tag,
+            operand : dispatch_entry_i.operand_b.value
+        };
+
+        for(int j = 0; j < FU_NUM; j++) begin
+            if(ex2wb_i[j].valid) begin 
+                for(int k = 0; k < ROB_ENTRY_NUM; k++) begin
+                    if(
+                        !dispatch_entry_i.operand_a.present
+                        && (dispatch_entry_i.operand_a.tag == ex2wb_i[j].tag)
+                    ) begin
+                        rs1_forwarding.present = 1'b1;
+                        rs1_forwarding.operand = ex2wb_i[j].data;
+                    end
+                    if(
+                        !dispatch_entry_i.operand_b.present
+                        && (dispatch_entry_i.operand_b.tag == ex2wb_i[j].tag)
+                    ) begin
+                        rs2_forwarding.present = 1'b1;
+                        rs2_forwarding.operand = ex2wb_i[j].data;
+                    end
+                end
+            end
+        end
+    end
     // write to free ptr rob entry
     assign rob_entry_new_d = '{
         dispatched : 1'b1,
@@ -62,21 +105,22 @@ import apd_pkg::*;
                         rd_en   : dispatch_entry_i.rd_en
                     },
         rs1        : rob_entry_rs_t'{
-                        present : dispatch_entry_i.operand_a.present,
-                        tag     : dispatch_entry_i.operand_a.tag,
-                        operand : dispatch_entry_i.operand_a.value
+                        present : rs1_forwarding.present,
+                        tag     : rs1_forwarding.tag,
+                        operand : rs1_forwarding.operand
                     },
         rs2         : rob_entry_rs_t'{
-                        present : dispatch_entry_i.operand_b.present,
-                        tag     : dispatch_entry_i.operand_b.tag,
-                        operand : dispatch_entry_i.operand_b.value
+                        present : rs2_forwarding.present,
+                        tag     : rs2_forwarding.tag,
+                        operand : rs2_forwarding.operand
                     },
         rd          : rob_entry_rd_t'{
                         completed : dispatch_entry_i.ex.valid, // do not issue instr with exception to ex, direct complete
                         present   : 1'b0, 
                         rd        : dispatch_entry_i.rd,
                         result    : '0, // TODO
-                        exception : dispatch_entry_i.ex // TODO
+                        exception : dispatch_entry_i.ex, // TODO
+                        resolved_branch: '0
                     }
     };
     // change renaming table for rd
@@ -88,17 +132,26 @@ import apd_pkg::*;
     };
 
     // ---------------------
-    // 2. Issue to EX
+    // 2. Issue to EX stage
     // ---------------------
-    logic [FU_NUM-1:0] issue_fu_ready; // ALU 0, MULT 1, BRANCH 2, LSU 3, CSR 4
-    assign issue_fu_ready[0] = ex_ready_i.alu_ready;
-    assign issue_fu_ready[1] = ex_ready_i.mult_ready;
-    assign issue_fu_ready[2] = ex_ready_i.branch_ready;
-    assign issue_fu_ready[3] = ex_ready_i.lsu_ready;
-    assign issue_fu_ready[4] = ex_ready_i.csr_ready;
+    logic [ROB_ENTRY_NUM-1:0] issue_fu_ready;
+    generate
+        for(i = 0; i < ROB_ENTRY_NUM; i++) begin
+            always_comb begin : issue_fu_ready_comb
+                issue_fu_ready[i] = 1'b0;
+                case(rob_entry_q[i].opcode.fu)
+                    ALU         :   issue_fu_ready[i] = ex_ready_i.alu_ready;
+                    MULT        :   issue_fu_ready[i] = ex_ready_i.mult_ready;
+                    CTRL_FLOW   :   issue_fu_ready[i] = ex_ready_i.branch_ready;
+                    LOAD, STORE :   issue_fu_ready[i] = ex_ready_i.lsu_ready;
+                    CSR         :   issue_fu_ready[i] = 1'b0; //ex_ready_i.csr_ready; // issue csr operation at commit stage
+                    default     :   issue_fu_ready[i] = 1'b1;
+                endcase
+            end
+        end
+    endgenerate
 
     // issue index select
-    genvar i;
     generate
         for(i = 0; i < ROB_ENTRY_NUM; i++) begin
             assign issue_valid[i] =  rob_entry_q[i].dispatched
@@ -111,17 +164,28 @@ import apd_pkg::*;
     
     assign issue_valid_comb = (|issue_valid) && !flush_i;
 
+    // always_comb begin : issue_index_comb
+    //     priority case(issue_valid)
+    //         8'b???????1: begin issue_index = 0; end
+    //         8'b??????1?: begin issue_index = 1; end
+    //         8'b?????1??: begin issue_index = 2; end
+    //         8'b????1???: begin issue_index = 3; end
+    //         8'b???1????: begin issue_index = 4; end
+    //         8'b??1?????: begin issue_index = 5; end
+    //         8'b?1??????: begin issue_index = 6; end
+    //         default:     begin issue_index = 7; end
+    //     endcase
+    // end
     always_comb begin : issue_index_comb
-        priority case(issue_valid)
-            8'b???????1: begin issue_index = 0; end
-            8'b??????1?: begin issue_index = 1; end
-            8'b?????1??: begin issue_index = 2; end
-            8'b????1???: begin issue_index = 3; end
-            8'b???1????: begin issue_index = 4; end
-            8'b??1?????: begin issue_index = 5; end
-            8'b?1??????: begin issue_index = 6; end
-            default:     begin issue_index = 7; end
-        endcase
+        if(issue_valid[0]) begin
+            issue_index = 0;
+        end else if(issue_valid[1]) begin
+            issue_index = 1;
+        end else if(issue_valid[2]) begin
+            issue_index = 2;
+        end else begin
+            issue_index = 3;
+        end
     end
 
     // output to ex
@@ -147,17 +211,21 @@ import apd_pkg::*;
                     is2ex_valid_o.lsu_valid    = 1'b1;
                     issue_fu_valid[3]          = 1'b1;
                 end
-                CSR: begin
-                    is2ex_valid_o.csr_valid    = 1'b1;
-                    issue_fu_valid[4]          = 1'b1;
+                CSR: begin // -1: issue csr inster when commit it, and we set the last FU is always CSR
+                    // is2ex_valid_o.csr_valid    = 1'b1;
+                    // issue_fu_valid[4]          = 1'b1;
                 end
                 default:;
             endcase
         end
+
+        if(commit_a_csr_instr_en) begin
+            is2ex_valid_o.csr_valid    = 1'b1;
+        end
     end
 
     generate
-        for(i = 0; i < FU_NUM; i++) begin
+        for(i = 0; i < FU_NUM - 1; i++) begin // -1: issue csr inster when commit it, and we set the last FU is always CSR
             always_comb begin : is2ex_o_comb
                 is2ex_o[i] = '0;
                 if(issue_fu_valid[i]) begin
@@ -176,44 +244,74 @@ import apd_pkg::*;
         end
     endgenerate
 
+    always_comb begin : is2ex_o_csr_comb
+        is2ex_o[FU_NUM-1] = '0;
+        if(commit_a_csr_instr_en) begin
+            is2ex_o[FU_NUM-1].fu           = rob_entry_q[oldest_ptr].opcode.fu;
+            is2ex_o[FU_NUM-1].ex           = rob_entry_q[oldest_ptr].rd.exception;
+            is2ex_o[FU_NUM-1].pc           = rob_entry_q[oldest_ptr].opcode.pc;
+            is2ex_o[FU_NUM-1].operator     = rob_entry_q[oldest_ptr].opcode.operator;
+            is2ex_o[FU_NUM-1].operand_a    = rob_entry_q[oldest_ptr].rs1.operand;
+            is2ex_o[FU_NUM-1].operand_b    = rob_entry_q[oldest_ptr].rs2.operand;
+            is2ex_o[FU_NUM-1].is_rvc       = rob_entry_q[oldest_ptr].opcode.is_rvc;
+            is2ex_o[FU_NUM-1].bp           = rob_entry_q[oldest_ptr].opcode.bp;
+            is2ex_o[FU_NUM-1].imm          = rob_entry_q[oldest_ptr].opcode.imm;
+            is2ex_o[FU_NUM-1].tag          = oldest_ptr;
+        end
+    end
     // ---------------------
     // 3. Complete to ex2wb_i.tag ptr
     // ---------------------
     generate
-    for(i = 0; i < FU_NUM; i++) begin    
+    for(i = 0; i < FU_NUM; i++) begin    // ALU, MULT, BRANCH, LSU, CSR
         always_comb begin: rob_entry_complete_d_comb
-            rob_entry_complete_d[i]                  = rob_entry_q[ex2wb_i[i].tag];
-            rob_entry_complete_d[i].rd.completed     = 1'b1;
-            rob_entry_complete_d[i].rd.present       = rob_entry_q[ex2wb_i[i].tag].opcode.rd_en;
-            rob_entry_complete_d[i].rd.result        = ex2wb_i[i].data;
+            rob_entry_complete_d[i]                     = rob_entry_q[ex2wb_i[i].tag];
+
+            rob_entry_complete_d[i].issued = 1'b1; // TODO, for 1 cycle combine logic case, need to check
+
+            rob_entry_complete_d[i].rd.completed        = 1'b1;
+            rob_entry_complete_d[i].rd.present          = rob_entry_q[ex2wb_i[i].tag].opcode.rd_en;
+            rob_entry_complete_d[i].rd.result           = ex2wb_i[i].data;
+            rob_entry_complete_d[i].rd.resolved_branch  = ex2wb_i[i].resolved_branch;
             if(!rob_entry_q[ex2wb_i[i].tag].rd.exception.valid) begin
-                rob_entry_complete_d[i].rd.exception = ex2wb_i[i].ex;
+                rob_entry_complete_d[i].rd.exception    = ex2wb_i[i].ex;
             end
             // TODO, handle exception
         end
     end
     endgenerate
     // ---------------------
-    // 4. Commit to oldest ptr, wb to regfile
+    // 4. Commit to oldest ptr, wb to regfile. Operate CSR instr and exceptions
     // ---------------------
+    // operate a csr instr when commit it
+    assign commit_a_csr_instr_en = rob_entry_q[oldest_ptr].opcode.fu inside { CSR } 
+                                 & ex_ready_i.csr_ready;
+
     // judge commit valid on oldest ptr
     assign commit_valid = rob_entry_q[oldest_ptr].dispatched 
-                        & rob_entry_q[oldest_ptr].issued
+                        & (rob_entry_q[oldest_ptr].issued | commit_a_csr_instr_en)
                         & rob_entry_q[oldest_ptr].rs1.present
                         & rob_entry_q[oldest_ptr].rs2.present
-                        & rob_entry_q[oldest_ptr].rd.completed;
+                        & (rob_entry_q[oldest_ptr].rd.completed | commit_a_csr_instr_en)
+                        & ~flush_i;
 
     // output to register to write back
     always_comb begin : rob2regfile_comb
+        rob2rf_commit_o   = '0;
+        resolved_branch_o = '0;
         if((commit_valid && (!rob_empty_en))) begin
             rob2rf_commit_o = '{
-                wb_valid    : rob_entry_q[oldest_ptr].rd.present 
-                            & rob_entry_q[oldest_ptr].rd.exception.valid,
+                wb_valid    :  (        rob_entry_q[oldest_ptr].rd.present 
+                                    || (rob_entry_q[oldest_ptr].opcode.rd_en && commit_a_csr_instr_en) 
+                                ) 
+                            && !(ex2wb_i[FU_NUM-1].ex.valid && commit_a_csr_instr_en)
+                            && !rob_entry_q[oldest_ptr].rd.exception.valid,
                 wb_data     : rob_entry_q[oldest_ptr].rd.result,
                 wb_rd       : rob_entry_q[oldest_ptr].rd.rd,
 
                 pc          : rob_entry_q[oldest_ptr].opcode.pc
             };
+            resolved_branch_o = rob_entry_q[oldest_ptr].rd.resolved_branch;
         end
     end
 
@@ -233,13 +331,16 @@ import apd_pkg::*;
                 rob_entry_q[issue_index].issued <= 1'b1;
             end
             // complete
-            for(int j = 0; j < FU_NUM; j++) begin
-                if(ex2wb_i[j].valid && (!rob_empty_en)) begin // TODO complete_valid_i
-                    rob_entry_q[ex2wb_i[j].tag] <= rob_entry_complete_d[j];
+            for(int j = 0; j < FU_NUM; j++) begin 
+                if(ex2wb_i[j].valid && (!rob_empty_en)) begin 
+                    if(!(ex2wb_i[j].opcode.fu inside { CSR })) begin // because we operate CSR inster when commit, so no need to write in rob, but still need to do data forwarding
+                        rob_entry_q[ex2wb_i[j].tag] <= rob_entry_complete_d[j];
+                    end
+                    
                     for(int k = 0; k < ROB_ENTRY_NUM; k++) begin
                         if(
                              rob_entry_q[k].dispatched
-                          & !rob_entry_q[k].issued
+                         && !rob_entry_q[k].issued
                         ) begin
                             if(
                                 !rob_entry_q[k].rs1.present

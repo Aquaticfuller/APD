@@ -46,8 +46,12 @@ module testbench
     // assign debug_o_wb_csr[7]      = top_u.dut.csr_regfile_u.mtval_q;    // mtval
     // assign debug_o_wb_csr[8]      = top_u.dut.csr_regfile_u.cycle_q;    // mcycle
 `ifdef SPIKE_DEBUG
-    assign debug_o_wb_gpr[32-1:1] = top_u.dut.is_stage_u.issue_u.regfile_u.mem[32-1:1];
-    assign debug_o_wb_gpr[0]      = '0;
+    genvar i;
+    generate
+        for(i = 0; i < 32; i++) begin
+            assign debug_o_wb_gpr[i] = top_u.dut.is_stage_u.issue_u.regfile_u.mem[i].value;
+        end
+    endgenerate
     assign debug_o_wb_csr[0]      = ISA_CODE;                           // misa
     assign debug_o_wb_csr[1]      = top_u.dut.csr_regfile_u.hart_id_i;  // mhartid
     assign debug_o_wb_csr[2]      = top_u.dut.csr_regfile_u.sstatus_q;  // mstatus
@@ -63,8 +67,12 @@ module testbench
 
 `ifndef VCS
     `ifdef LAB_TEST2
-    assign debug_o_wb_gpr[32-1:1] = top_u.dut.is_stage_u.issue_u.regfile_u.mem[32-1:1];
-    assign debug_o_wb_gpr[0]      = '0;
+    genvar i;
+    generate
+        for(i = 0; i < 32; i++) begin
+            assign debug_o_wb_gpr[i] = top_u.dut.is_stage_u.issue_u.regfile_u.mem[i].value;
+        end
+    endgenerate
     assign debug_o_wb_csr[0]      = ISA_CODE;                           // misa
     assign debug_o_wb_csr[1]      = top_u.dut.csr_regfile_u.hart_id_i;  // mhartid
     assign debug_o_wb_csr[2]      = top_u.dut.csr_regfile_u.sstatus_q;  // mstatus
@@ -312,7 +320,7 @@ initial begin
     $display("%t Get image_f %s", $time, image_f);
 end
 
-assign debug_o_wb_pc  = top_u.dut.is_stage_u.issue_u.wb_pc;
+assign debug_o_wb_pc  = top_u.dut.is_stage_u.rob_u.wb_pc;
 assign if_pc = top_u.dut.frontend_u.fetch_addr_q;
 `ifndef LAB_TEST2
 `ifndef VCS
@@ -325,7 +333,7 @@ assign exit_verilator = top_u.dut.rom_ideal_u.exit_verilator;
 
 
 // logic a_80001624;
-// assign a_80001624 = top_u.dut.is_stage_u.issue_u.wb_pc == 'h80001624;
+// assign a_80001624 = top_u.dut.is_stage_u.rob_u.wb_pc == 'h80001624;
 // always_ff @(posedge clk) begin
 //     if(a_80001624) $display("pc @ 80001624, time=%d", $time);
 // end
@@ -335,7 +343,7 @@ assign exit_verilator = top_u.dut.rom_ideal_u.exit_verilator;
     always@(posedge clk) begin
         if(top_u.dut.csr_regfile_u.cycle_q[20-1:0] == 20'd1) begin // 1M cycles
             $display("\n\ncycle            = %d", top_u.dut.csr_regfile_u.cycle_q);
-            $display("pc               = 0x%x", top_u.dut.is_stage_u.issue_u.wb_pc);
+            $display("pc               = 0x%x", top_u.dut.is_stage_u.rob_u.wb_pc);
             $display("DCache Miss rate = %f%s", 
                 (( 
                 //   top_u.dut.performance_counter_u.l1i_read_miss_q

@@ -16,7 +16,10 @@ module is_stage import apd_pkg::*; #(
     input  fu_ready_t             ex_ready_i,
     
     // from EX to write back
-    input  ex2wb_t   [FU_NUM-1:0] ex2wb_i
+    input  ex2wb_t   [FU_NUM-1:0] ex2wb_i,
+
+    // commit to control
+    output bp_resolve_t           resolved_branch_o
 );
     
     localparam FRONTEND_ISSUE_NUM_WIDTH = apd_pkg::ISSUE_NUM ? $clog2(apd_pkg::ISSUE_NUM) : 1;
@@ -111,23 +114,28 @@ module is_stage import apd_pkg::*; #(
         .rst_ni       ( rst_ni              ),
         .flush_i      ( flush_i             ),
 
+        // DISPATCH
         // from is dispatch
         .dispatch_entry_i ( dispatch2rob    ),
         .dispatch_entry_valid_i ( dispatch2rob_valid ),
         .rob_ready_o  ( rob_ready           ), // TODO
-      
+
+        // ISSUE
+        // to ex stage
+        .is2ex_o      ( is2ex_o             ),
+        .is2ex_valid_o( is2ex_valid_o       ),
+        .ex_ready_i   ( ex_ready_i          ),
+
+        // COMPLETE
+        // from ex stage for complete
+        .ex2wb_i      ( ex2wb_i             ),
+
+        // COMMIT
         // to register file
         .rob2rf_commit_o ( rob2rf_commit    ),
         .rob2rf_renaming_o ( rob2rf_renaming),
         .renaming_ready_i ( renaming_ready  ),
-
-          // to ex
-        .is2ex_o      ( is2ex_o             ),
-        .is2ex_valid_o( is2ex_valid_o       ),
-        .ex_ready_i   ( ex_ready_i          ),
-  
-        // from ex for complete
-        .ex2wb_i      ( ex2wb_i             )
-
+        // to control for branch flush
+        .resolved_branch_o ( resolved_branch_o )
     );
 endmodule

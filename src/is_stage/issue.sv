@@ -67,7 +67,6 @@ module issue import apd_pkg::*; #(
     assign waddr = rob2rf_commit_i.wb_rd;
     assign we    = rob2rf_commit_i.wb_valid; //the_inst_at_ex.rd_en && wb_valid_i && !fifo_empty;
     
-    logic rename_ready;
     regfile #(
         .DATA_WIDTH     ( riscv_pkg::XLEN ),
         .NR_READ_PORTS  ( 2               ),
@@ -88,7 +87,7 @@ module issue import apd_pkg::*; #(
         .rename_addr_i  ( rob2rf_renaming_i.rd    ), // TODO
         .tag_i          ( rob2rf_renaming_i.tag   ), // TODO
         .rename_en_i    ( rob2rf_renaming_i.valid ), // TODO
-        .rename_ready_o ( rename_ready  ) // TODO
+        .rename_ready_o ( renaming_ready_o ) // TODO
     );
     
     // Output MUX (is2ex_d)

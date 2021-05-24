@@ -26,7 +26,6 @@ import apd_pkg::*;
     fu_ready_t             ex_ready;
     ex2wb_t   [FU_NUM-1:0] ex2rob;
     apd_pkg::bp_resolve_t resolved_branch;
-    logic               resolved_branch_valid;
     fu_data_t           csr_data;
     riscv_pkg::xlen_t   csr_result;
     logic               csr_flush; // exception or csr flush when some csrs are writed
@@ -171,7 +170,10 @@ import apd_pkg::*;
         .ex_ready_i             ( ex_ready              ),
         
         // from EX to write back
-        .ex2wb_i                ( ex2rob                 )
+        .ex2wb_i                ( ex2rob                ),
+
+        // commit to control
+        .resolved_branch_o      ( resolved_branch       )
     );
     // ---------------
     // EX stage
@@ -196,10 +198,6 @@ import apd_pkg::*;
         .csr_data_o         ( csr_data              ),
         .csr_result_i       ( csr_result            ),   // data from csr to write in gpr
         .csr_exception_i    ( csr_exception_csr     ),
-        
-        // to control for flush
-        .resolved_branch_o  ( resolved_branch       ),
-        .resolved_branch_valid_o ( resolved_branch_valid ),
         
         // mmu interface
         .lsu2mmu_o          ( lsu2mmu               ),
@@ -380,7 +378,6 @@ import apd_pkg::*;
         .clk_i  ( clk_i         ),
         .rst_ni ( rst_ni        ),
         .resolved_branch_i( resolved_branch   ),
-        .resolved_branch_valid_i ( resolved_branch_valid ),
         .csr_flush_i        ( csr_flush             ), // exception or csr flush when some csrs are writed
         .csr_flush_pc_i     ( csr_flush_pc          ),
         .flush_o    ( flush     ),
