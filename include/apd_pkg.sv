@@ -225,6 +225,9 @@ package apd_pkg;
         logic                       valid;                  // the loaded data is valid
         logic [DCACHE_LINE_WIDTH-1:0] data;                   
         logic [riscv_pkg::PLEN-1:0] paddr;                  // physical address out
+
+        logic                       l1d_in_fence_en;
+        logic                       l2_in_fence_en;
     } dcache_req_dc2lsu_t;
     
     // ------------------
@@ -474,7 +477,8 @@ package apd_pkg;
       logic                     wb_valid;
       riscv_pkg::xlen_t         wb_data;
       logic[REG_ADDR_SIZE-1:0]  wb_rd;
-      logic [riscv_pkg::VLEN-1:0] pc;
+      logic [ROB_ENTRY_NUM_INDEX-1 : 0]   tag;
+      logic [riscv_pkg::VLEN-1:0] pc;           // for debug info
     } rob2rf_commit_t;
     
 

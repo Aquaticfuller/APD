@@ -47,6 +47,7 @@ import apd_pkg::*;
     logic free_ptr_inc_en;
     logic oldest_ptr_inc_en;
     logic commit_a_csr_instr_en; 
+    logic commit_a_csr_instr_finish_en; 
 
     // control signals
     assign rob_ready_o  = !rob_full_en && renaming_ready_i;
@@ -60,14 +61,18 @@ import apd_pkg::*;
     rob_entry_rs_t rs1_forwarding, rs2_forwarding;
     always_comb begin : cdb_forwarding
         rs1_forwarding = '{
-            present : dispatch_entry_i.operand_a.present,
+            present : dispatch_entry_i.operand_a.present ? 1'b1 
+                                                         : rob_entry_q[dispatch_entry_i.operand_a.tag].rd.present,
             tag     : dispatch_entry_i.operand_a.tag,
-            operand : dispatch_entry_i.operand_a.value
+            operand : dispatch_entry_i.operand_a.present ? dispatch_entry_i.operand_a.value
+                                                         : rob_entry_q[dispatch_entry_i.operand_a.tag].rd.result
         };
         rs2_forwarding = '{
-            present : dispatch_entry_i.operand_b.present,
+            present : dispatch_entry_i.operand_b.present ? 1'b1 
+                                                         : rob_entry_q[dispatch_entry_i.operand_b.tag].rd.present,
             tag     : dispatch_entry_i.operand_b.tag,
-            operand : dispatch_entry_i.operand_b.value
+            operand : dispatch_entry_i.operand_b.present ? dispatch_entry_i.operand_b.value
+                                                         : rob_entry_q[dispatch_entry_i.operand_b.tag].rd.result
         };
 
         for(int j = 0; j < FU_NUM; j++) begin
@@ -284,32 +289,43 @@ import apd_pkg::*;
     // 4. Commit to oldest ptr, wb to regfile. Operate CSR instr and exceptions
     // ---------------------
     // operate a csr instr when commit it
-    assign commit_a_csr_instr_en = rob_entry_q[oldest_ptr].opcode.fu inside { CSR } 
-                                 & ex_ready_i.csr_ready;
+    assign commit_a_csr_instr_en = rob_entry_q[oldest_ptr].dispatched &
+                                    (
+                                        rob_entry_q[oldest_ptr].opcode.fu inside { CSR }    // csr instr
+                                    |   rob_entry_q[oldest_ptr].rd.exception.valid          // instr with exception
+                                    );
+    assign commit_a_csr_instr_finish_en = commit_a_csr_instr_en & ex_ready_i.csr_ready;
 
     // judge commit valid on oldest ptr
     assign commit_valid = rob_entry_q[oldest_ptr].dispatched 
-                        & (rob_entry_q[oldest_ptr].issued | commit_a_csr_instr_en)
+                        & (rob_entry_q[oldest_ptr].issued | commit_a_csr_instr_finish_en)
                         & rob_entry_q[oldest_ptr].rs1.present
                         & rob_entry_q[oldest_ptr].rs2.present
-                        & (rob_entry_q[oldest_ptr].rd.completed | commit_a_csr_instr_en)
+                        & (rob_entry_q[oldest_ptr].rd.completed | commit_a_csr_instr_finish_en)
+                        & (~rob_entry_q[oldest_ptr].rd.exception.valid | commit_a_csr_instr_finish_en)
                         & ~flush_i;
 
-    // output to register to write back
+    // output to register to write back, also do forwarding when csr operation need to write gpr
     always_comb begin : rob2regfile_comb
         rob2rf_commit_o   = '0;
         resolved_branch_o = '0;
         if((commit_valid && (!rob_empty_en))) begin
             rob2rf_commit_o = '{
                 wb_valid    :  (        rob_entry_q[oldest_ptr].rd.present 
-                                    || (rob_entry_q[oldest_ptr].opcode.rd_en && commit_a_csr_instr_en) 
+                                    || (
+                                            commit_a_csr_instr_finish_en 
+                                        &&  rob_entry_q[oldest_ptr].opcode.rd_en
+                                        &&  !rob_entry_q[oldest_ptr].rd.exception.valid
+                                        &&  !ex2wb_i[FU_NUM-1].ex.valid
+                                        ) 
                                 ) 
-                            && !(ex2wb_i[FU_NUM-1].ex.valid && commit_a_csr_instr_en)
+                            && !(ex2wb_i[FU_NUM-1].ex.valid && commit_a_csr_instr_finish_en)
                             && !rob_entry_q[oldest_ptr].rd.exception.valid,
-                wb_data     : rob_entry_q[oldest_ptr].rd.result,
+                wb_data     : commit_a_csr_instr_finish_en ? ex2wb_i[FU_NUM-1].data : rob_entry_q[oldest_ptr].rd.result,
                 wb_rd       : rob_entry_q[oldest_ptr].rd.rd,
 
-                pc          : rob_entry_q[oldest_ptr].opcode.pc
+                pc          : rob_entry_q[oldest_ptr].opcode.pc,
+                tag         : oldest_ptr
             };
             resolved_branch_o = rob_entry_q[oldest_ptr].rd.resolved_branch;
         end
@@ -321,22 +337,32 @@ import apd_pkg::*;
     always_ff @(posedge clk_i or negedge rst_ni) begin : rob_entry_q_update
         if(!rst_ni) begin
             rob_entry_q <= '0;
+        end else if (flush_i) begin
+            for(int i = 0; i < ROB_ENTRY_NUM; i++) begin
+                rob_entry_q[i].dispatched <= 1'b0;
+            end
         end else begin
-            // dispatch
+            // 1. Dispatch
             if(free_ptr_inc_en) begin
                 rob_entry_q[free_ptr] <= rob_entry_new_d;
             end
-            // issue
+            // 2. Issue
             if(issue_valid_comb && (!rob_empty_en)) begin
                 rob_entry_q[issue_index].issued <= 1'b1;
+
+                // TODO, this is a workqround, that complete a store when it commit, because stores don't need to wb, but can't handle store exception in this way
+                if(rob_entry_q[issue_index].opcode.fu inside {STORE}) begin
+                    rob_entry_q[issue_index].rd.completed <= 1'b1;
+                end
             end
-            // complete
+            // 3. Complete
             for(int j = 0; j < FU_NUM; j++) begin 
                 if(ex2wb_i[j].valid && (!rob_empty_en)) begin 
-                    if(!(ex2wb_i[j].opcode.fu inside { CSR })) begin // because we operate CSR inster when commit, so no need to write in rob, but still need to do data forwarding
+                    if(j != FU_NUM-1) begin // because we operate CSR inster when commit, so no need to write in rob, but still need to do data forwarding
                         rob_entry_q[ex2wb_i[j].tag] <= rob_entry_complete_d[j];
                     end
                     
+                    // common data bus forwarding
                     for(int k = 0; k < ROB_ENTRY_NUM; k++) begin
                         if(
                              rob_entry_q[k].dispatched
@@ -360,7 +386,7 @@ import apd_pkg::*;
                     end
                 end
             end
-            // commit
+            // 4. Commit
             if(oldest_ptr_inc_en) begin
                 rob_entry_q[oldest_ptr].dispatched <= 1'b0;
             end

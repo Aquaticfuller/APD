@@ -13,6 +13,8 @@ module cache_subsystem
   input logic                            clk_i,
   input logic                            rst_ni,
   input logic                            flush_i,
+  output logic                   l1d_in_fence_en_o,
+  output logic                   l2_in_fence_en_o,
 //   // I$ ------
 //   input  logic                           icache_enable_i,        // enable icache (or bypass e.g: in debug mode)
 //   input  logic                           icache_flush_i,         // flush the icache, flush and kill have to be asserted together
@@ -532,5 +534,7 @@ module cache_subsystem
         in_fence_en: l2_in_fence_en
     };
   
-
+    assign l1d_in_fence_en_o  = in_fence_en;
+    assign l2_in_fence_en_o   = l2_in_fence_en;
+    
 endmodule

@@ -35,7 +35,7 @@ import apd_pkg::*;
     irq_ctrl_t             irq_ctrl_csr; // interrupt management to id stage
     logic                  tvm_csr; // trap virtual memory
     logic [riscv_pkg::VLEN-1:0] flush_pc;
-    dcache_req_dc2lsu_t dc2lsu;
+    dcache_req_dc2lsu_t dc2lsu; // TODO
     dcache_req_lsu2dc_t lsu2dc;
     logic dcache_fence;
     logic sfence_vma_en;
@@ -236,12 +236,15 @@ import apd_pkg::*;
     endgenerate
     
 
-
+    logic l1d_in_fence_en, l2_in_fence_en;
     assign dc2lsu_mid = '{
       ready:    dcache_ready,
       valid:    dcache_req_ports[0].data_rvalid,// || dcache_req_ports[1].data_wgrant,
       data:     dcache_req_ports[0].data_rdata,
-      paddr:    dcache_req_ports[1].data_wgrant ? dcache_req_ports[1].vaddr : dcache_req_ports[0].vaddr
+      paddr:    dcache_req_ports[1].data_wgrant ? dcache_req_ports[1].vaddr : dcache_req_ports[0].vaddr,
+    
+      l1d_in_fence_en   : l1d_in_fence_en,
+      l2_in_fence_en    : l2_in_fence_en
     };
     
     cache_subsystem #(
@@ -251,6 +254,8 @@ import apd_pkg::*;
       .clk_i              ( clk_i               ),
       .rst_ni             ( rst_ni              ),
       .flush_i            ( flush               ),
+      .l1d_in_fence_en_o  ( l1d_in_fence_en     ),
+      .l2_in_fence_en_o   ( l2_in_fence_en      ),
       // dcache
       .dcache_enable_i    ( '1                  ),  // TODO, from CSR
       .dcache_flush_i     ( '0                  ),  // TODO, fence

@@ -10,7 +10,7 @@ RTL_LSU_PATH    	= $(RTL_ROOT)/load_store_unit
 RTL_MMU_PATH    	= $(RTL_ROOT)/mmu
 RTL_LIB_PATH        = ../include
 
-BIN_PATH = riscv-tests/isa/rv64ui-p-add#../64elfs/sample6430_elf64#test_program/isa_2/isa_verilator/rv64mi-p-illegal#test_program/benchmarks/dhrystone
+BIN_PATH = riscv-tests/isa/rv64ui-p-sb#../64elfs/sample6430_elf64#test_program/isa_2/isa_verilator/rv64mi-p-illegal#test_program/benchmarks/dhrystone
 
 # verilator spike cosim
 SPIKE_LIB_PATH = ../mine_spike/riscv-isa-sim/build

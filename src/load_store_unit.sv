@@ -24,6 +24,8 @@ import apd_pkg::*;
         output exception_t             lsu_exception_o,
         output logic                   load_finish_o,
         output logic                   lsu_ready_o,
+        output logic                   l1d_in_fence_en_o,
+        output logic                   l2_in_fence_en_o,
         
         // mmu interface
         output lsu_req_lsu2mmu_t       lsu2mmu_o,
@@ -32,7 +34,7 @@ import apd_pkg::*;
 
         // to / from mem
         output dcache_req_lsu2dc_t     lsu2dc_o,
-        input  dcache_req_dc2lsu_t     dc2lsu_i // its vaddr not used yet
+        input  dcache_req_dc2lsu_t     dc2lsu_i
 );
     localparam int BYTEPERDATA = DATAWIDTH/8;
     localparam int LOG2REGOFFSET  = $clog2(BYTEPERDATA);
@@ -93,6 +95,9 @@ import apd_pkg::*;
     logic [DATAWIDTH-1:0]   store_data;
     logic [DATAWIDTH/8-1:0] byte_enable;
     logic [riscv_pkg::VLEN-1:0] vaddr_req_q;
+
+    assign l1d_in_fence_en_o    = dc2lsu_i.l1d_in_fence_en;
+    assign l2_in_fence_en_o     = dc2lsu_i.l2_in_fence_en;
 
     assign same_vaddr_en = lsu2mmu_o.lsu_vaddr == vaddr_req_q;
     always_ff @(posedge clk_i or negedge rst_ni) begin

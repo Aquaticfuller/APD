@@ -60,6 +60,8 @@ import apd_pkg::*;
     fu_data_t csr_data_pipe;
     logic     csr_data_pipe_valid;
 
+    logic l1d_in_fence_en, l2_in_fence_en;
+    logic fence_en, sfence_vma_en;
     
     
     // pipeline register
@@ -90,7 +92,7 @@ import apd_pkg::*;
         mult_ready      : mult_ready,
         branch_ready    : 1'b1,
         lsu_ready       : lsu_ready,
-        csr_ready       : 1'b1
+        csr_ready       : fence_en ? !l1d_in_fence_en : 1'b1
     };
     
     // -------------
@@ -324,7 +326,7 @@ import apd_pkg::*;
     logic       lsu_valid_en;
     ls_length_t lsu_req_length;
     logic       lsu_load_signed_en;
-    logic       fence_en, sfence_vma_en;
+    // logic       fence_en, sfence_vma_en;
     
     assign lsu_rw_en    = (lsu_data_in_func.fu == STORE);
     assign lsu_valid_en = is_entry_valid_i.lsu_valid;
@@ -363,6 +365,8 @@ import apd_pkg::*;
         .lsu_exception_o    ( lsu_exception         ),
         .load_finish_o      ( lsu_valid             ),
         .lsu_ready_o        ( lsu_ready             ),
+        .l1d_in_fence_en_o  ( l1d_in_fence_en       ),
+        .l2_in_fence_en_o   ( l2_in_fence_en        ),
         // mmu interface
         .lsu2mmu_o          ( lsu2mmu_o             ),
         .mmu2lsu_i          ( mmu2lsu_i             ),

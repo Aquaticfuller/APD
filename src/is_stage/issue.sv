@@ -81,11 +81,12 @@ module issue import apd_pkg::*; #(
         // write port
         .waddr_i        ( waddr         ), // TODO
         .wdata_i        ( rob2rf_commit_i.wb_data), // TODO
+        .wtag_i         ( rob2rf_commit_i.tag ),
         .we_i           ( we            ), // TODO
         // renaming port
         .flush_i        ( flush_i       ),
         .rename_addr_i  ( rob2rf_renaming_i.rd    ), // TODO
-        .tag_i          ( rob2rf_renaming_i.tag   ), // TODO
+        .rename_tag_i   ( rob2rf_renaming_i.tag   ), // TODO
         .rename_en_i    ( rob2rf_renaming_i.valid ), // TODO
         .rename_ready_o ( renaming_ready_o ) // TODO
     );

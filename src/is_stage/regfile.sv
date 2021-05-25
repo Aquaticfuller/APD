@@ -16,11 +16,12 @@ import apd_pkg::*;
   // write port
   input  logic [NR_WRITE_PORTS-1:0][4:0]            waddr_i,
   input  logic [NR_WRITE_PORTS-1:0][DATA_WIDTH-1:0] wdata_i,
+  input  logic [NR_WRITE_PORTS-1:0][ROB_ENTRY_NUM_INDEX-1:0] wtag_i,
   input  logic [NR_WRITE_PORTS-1:0]                 we_i,
   // renaming port
   input  logic                                      flush_i,
   input  logic [NR_WRITE_PORTS-1:0][4:0]            rename_addr_i,
-  input  logic [NR_WRITE_PORTS-1:0][ROB_ENTRY_NUM_INDEX-1:0] tag_i,
+  input  logic [NR_WRITE_PORTS-1:0][ROB_ENTRY_NUM_INDEX-1:0] rename_tag_i,
   input  logic [NR_WRITE_PORTS-1:0]                 rename_en_i,
   output logic                                      rename_ready_o
 
@@ -88,14 +89,19 @@ import apd_pkg::*;
         end else begin
             for (int unsigned j = 0; j < NR_WRITE_PORTS; j++) begin
                 for (int unsigned i = 1; i < NUM_WORDS; i++) begin
-                    if (we_dec[j][i]) begin
-                        // mem[i] <= wdata_i[j];
-                        mem[i].present <= !rename_dec[j][i];
-                        mem[i].tag     <= tag_i[j]; // if the reg is write & renamed at the same time, the tag is useful
+                    if (we_dec[j][i] && rename_dec[j][i]) begin 
+                        mem[i].present <= 1'b0;
+                        // if the reg is write & renamed at the same time, the tag is useful
+                        mem[i].tag     <= rename_tag_i[j]; 
                         mem[i].value   <= wdata_i[j];
+                    end else if (we_dec[j][i]) begin 
+                        // only let the architectural registers present bit = 1 when tag match
+                        mem[i].present <= mem[i].tag == wtag_i[j];
+                        mem[i].value   <= wdata_i[j];
+                        // wb doesn't change tag
                     end else if(rename_dec[j][i]) begin
                         mem[i].present <= 1'b0;
-                        mem[i].tag     <= tag_i[j];
+                        mem[i].tag     <= rename_tag_i[j];
                         // renaming doesn't change value
                     end
 
