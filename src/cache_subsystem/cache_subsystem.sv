@@ -359,7 +359,7 @@ module cache_subsystem
                             : ((l2_rm_en && !uncached_addr_range_en) ? l2_rm_addr : dcache_req_data.address))
                             : ic_l2_rm_addr;                                    // TODO, the vaddr from cpu need to be translated to paddr
   assign l1_to_l2.rw_req    = dc_req_l2_valid || !ic_req_l2_valid ? (l2_wb_en || (cpu_st_en && uncached_addr_range_en)) : 0;
-  assign l1_to_l2.valid     = (dc_req_l2_valid || ic_req_l2_valid) && !flush_i; // TODO, ic req
+  assign l1_to_l2.valid     = (dc_req_l2_valid || ic_req_l2_valid);// && !flush_i; // TODO, ic req
   assign l1_to_l2.uncached_en = uncached_addr_range_en;
   assign l1_to_l2.l1_fence_en = in_fence_en;
   assign l1_to_l2.dc_ic     = !dc_req_l2_valid && ic_req_l2_valid;
@@ -536,5 +536,5 @@ module cache_subsystem
   
     assign l1d_in_fence_en_o  = in_fence_en;
     assign l2_in_fence_en_o   = l2_in_fence_en;
-    
+
 endmodule

@@ -98,12 +98,13 @@ module rom_ideal
     always_ff @( posedge clk_i or negedge rst_ni) begin
         if(!rst_ni)
             rom_read_index_q <= '0;
-        else
+        else if(mem2cc_o.ready)
             rom_read_index_q <= rom_read_index;
     end
     assign same_line_en = rom_read_index == rom_read_index_q;
     always_comb begin
         mem2cc_o        = mem2cc_q;
+        mem2cc_o.ready  = rst_ni && !flush_i && rom_ready_q;
         if(cc2mem_i.uncached_en) begin
             mem2cc_o.valid  = mem2cc_q.valid && lsu_read_en && same_line_en;
         end

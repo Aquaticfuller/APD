@@ -164,10 +164,11 @@ import apd_pkg::*;
     generate
         for(i = 0; i < ROB_ENTRY_NUM; i++) begin
             assign issue_valid[i] =  rob_entry_q[i].dispatched
-                                  & !rob_entry_q[i].issued
+                                  & ~rob_entry_q[i].issued
                                   &  rob_entry_q[i].rs1.present
                                   &  rob_entry_q[i].rs2.present
-                                  &  issue_fu_ready[i];  
+                                  &  issue_fu_ready[i]
+                                  & ~(rob_entry_q[i].opcode.fu inside { LOAD, STORE });  
         end
     endgenerate
     
@@ -400,9 +401,9 @@ import apd_pkg::*;
                 rob_entry_q[issue_index].issued <= 1'b1;
 
                 // TODO, this is a workqround, that complete a store when it commit, because stores don't need to wb, but can't handle store exception in this way
-                if(rob_entry_q[issue_index].opcode.fu inside {STORE}) begin
-                    rob_entry_q[issue_index].rd.completed <= 1'b1;
-                end
+                // if(rob_entry_q[issue_index].opcode.fu inside {STORE}) begin
+                //     rob_entry_q[issue_index].rd.completed <= 1'b1;
+                // end
             end
             // 3. Complete
             for(int j = 0; j < FU_NUM; j++) begin 
