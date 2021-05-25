@@ -46,8 +46,12 @@ import apd_pkg::*;
     logic rob_empty_en, rob_full_en;
     logic free_ptr_inc_en;
     logic oldest_ptr_inc_en;
+
     logic commit_a_csr_instr_en; 
     logic commit_a_csr_instr_finish_en; 
+
+    logic commit_a_lsu_instr_en;
+    logic commit_a_lsu_instr_finish_en;
 
     // control signals
     assign rob_ready_o  = !rob_full_en && renaming_ready_i;
@@ -213,8 +217,8 @@ import apd_pkg::*;
                     issue_fu_valid[2]          = 1'b1;
                 end
                 LOAD, STORE: begin
-                    is2ex_valid_o.lsu_valid    = 1'b1;
-                    issue_fu_valid[3]          = 1'b1;
+                    // is2ex_valid_o.lsu_valid    = 1'b1;
+                    // issue_fu_valid[3]          = 1'b1;
                 end
                 CSR: begin // -1: issue csr inster when commit it, and we set the last FU is always CSR
                     // is2ex_valid_o.csr_valid    = 1'b1;
@@ -227,10 +231,16 @@ import apd_pkg::*;
         if(commit_a_csr_instr_en) begin
             is2ex_valid_o.csr_valid    = 1'b1;
         end
+
+        if(commit_a_lsu_instr_en) begin
+            is2ex_valid_o.lsu_valid    = 1'b1;
+        end
     end
 
     generate
-        for(i = 0; i < FU_NUM - 1; i++) begin // -1: issue csr inster when commit it, and we set the last FU is always CSR
+        // -1: issue csr instr when commit it, and we set the last FU is always CSR
+        // -2: issue lsu instr when commit it, and we set the second last FU is always LSU
+        for(i = 0; i < FU_NUM - 2; i++) begin 
             always_comb begin : is2ex_o_comb
                 is2ex_o[i] = '0;
                 if(issue_fu_valid[i]) begin
@@ -264,6 +274,22 @@ import apd_pkg::*;
             is2ex_o[FU_NUM-1].tag          = oldest_ptr;
         end
     end
+
+    always_comb begin : is2ex_o_lsu_comb
+        is2ex_o[FU_NUM-2] = '0;
+        if(commit_a_lsu_instr_en) begin
+            is2ex_o[FU_NUM-2].fu           = rob_entry_q[oldest_ptr].opcode.fu;
+            is2ex_o[FU_NUM-2].ex           = rob_entry_q[oldest_ptr].rd.exception;
+            is2ex_o[FU_NUM-2].pc           = rob_entry_q[oldest_ptr].opcode.pc;
+            is2ex_o[FU_NUM-2].operator     = rob_entry_q[oldest_ptr].opcode.operator;
+            is2ex_o[FU_NUM-2].operand_a    = rob_entry_q[oldest_ptr].rs1.operand;
+            is2ex_o[FU_NUM-2].operand_b    = rob_entry_q[oldest_ptr].rs2.operand;
+            is2ex_o[FU_NUM-2].is_rvc       = rob_entry_q[oldest_ptr].opcode.is_rvc;
+            is2ex_o[FU_NUM-2].bp           = rob_entry_q[oldest_ptr].opcode.bp;
+            is2ex_o[FU_NUM-2].imm          = rob_entry_q[oldest_ptr].opcode.imm;
+            is2ex_o[FU_NUM-2].tag          = oldest_ptr;
+        end
+    end
     // ---------------------
     // 3. Complete to ex2wb_i.tag ptr
     // ---------------------
@@ -286,7 +312,7 @@ import apd_pkg::*;
     end
     endgenerate
     // ---------------------
-    // 4. Commit to oldest ptr, wb to regfile. Operate CSR instr and exceptions
+    // 4. Commit to oldest ptr, wb to regfile. Operate CSR instr and exceptions. Operate LSU instr and exceptions
     // ---------------------
     // operate a csr instr when commit it
     assign commit_a_csr_instr_en = rob_entry_q[oldest_ptr].dispatched &
@@ -296,16 +322,31 @@ import apd_pkg::*;
                                     );
     assign commit_a_csr_instr_finish_en = commit_a_csr_instr_en & ex_ready_i.csr_ready;
 
+    // operate a lsu instr when commit it
+    assign commit_a_lsu_instr_en = rob_entry_q[oldest_ptr].dispatched &
+                                    (
+                                        rob_entry_q[oldest_ptr].opcode.fu inside { LOAD, STORE }    // lsu instr
+                                    &   ~rob_entry_q[oldest_ptr].rd.exception.valid          // not issue instr with exception
+                                    );
+    assign commit_a_lsu_instr_finish_en = commit_a_lsu_instr_en & 
+                                    (
+                                        ( rob_entry_q[oldest_ptr].opcode.fu inside { STORE } & ex_ready_i.lsu_ready )
+                                      | (
+                                          rob_entry_q[oldest_ptr].opcode.fu inside { LOAD }  & ex2wb_i[FU_NUM-2].valid 
+                                        & (ex2wb_i[FU_NUM-2].tag == oldest_ptr)
+                                        )
+                                    );
+
     // judge commit valid on oldest ptr
     assign commit_valid = rob_entry_q[oldest_ptr].dispatched 
-                        & (rob_entry_q[oldest_ptr].issued | commit_a_csr_instr_finish_en)
+                        & (rob_entry_q[oldest_ptr].issued | commit_a_csr_instr_finish_en | commit_a_lsu_instr_finish_en)
                         & rob_entry_q[oldest_ptr].rs1.present
                         & rob_entry_q[oldest_ptr].rs2.present
-                        & (rob_entry_q[oldest_ptr].rd.completed | commit_a_csr_instr_finish_en)
-                        & (~rob_entry_q[oldest_ptr].rd.exception.valid | commit_a_csr_instr_finish_en)
+                        & (rob_entry_q[oldest_ptr].rd.completed | commit_a_csr_instr_finish_en | commit_a_lsu_instr_finish_en)
+                        & (~rob_entry_q[oldest_ptr].rd.exception.valid | commit_a_csr_instr_finish_en | commit_a_lsu_instr_finish_en)
                         & ~flush_i;
 
-    // output to register to write back, also do forwarding when csr operation need to write gpr
+    // output to register to write back, also do forwarding when CSR operation && LOAD operation need to write gpr
     always_comb begin : rob2regfile_comb
         rob2rf_commit_o   = '0;
         resolved_branch_o = '0;
@@ -318,10 +359,18 @@ import apd_pkg::*;
                                         &&  !rob_entry_q[oldest_ptr].rd.exception.valid
                                         &&  !ex2wb_i[FU_NUM-1].ex.valid
                                         ) 
+                                    || (
+                                            commit_a_lsu_instr_finish_en
+                                        &&  rob_entry_q[oldest_ptr].opcode.rd_en
+                                        &&  !rob_entry_q[oldest_ptr].rd.exception.valid
+                                        &&  !ex2wb_i[FU_NUM-2].ex.valid
+                                        )
                                 ) 
-                            && !(ex2wb_i[FU_NUM-1].ex.valid && commit_a_csr_instr_finish_en)
                             && !rob_entry_q[oldest_ptr].rd.exception.valid,
-                wb_data     : commit_a_csr_instr_finish_en ? ex2wb_i[FU_NUM-1].data : rob_entry_q[oldest_ptr].rd.result,
+                wb_data     :  (    commit_a_csr_instr_finish_en ? ex2wb_i[FU_NUM-1].data 
+                                :   commit_a_lsu_instr_finish_en ? ex2wb_i[FU_NUM-2].data 
+                                :   rob_entry_q[oldest_ptr].rd.result
+                                ),
                 wb_rd       : rob_entry_q[oldest_ptr].rd.rd,
 
                 pc          : rob_entry_q[oldest_ptr].opcode.pc,
