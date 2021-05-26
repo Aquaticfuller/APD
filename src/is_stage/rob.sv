@@ -186,15 +186,31 @@ import apd_pkg::*;
     //         default:     begin issue_index = 7; end
     //     endcase
     // end
+    logic [ROB_ENTRY_NUM-2:0][ROB_ENTRY_NUM_INDEX-1:0] oldest_ptr_plusn; // plus 1 ~ ROB_ENTRY_NUM-1
+    generate
+        for(i = 0; i < ROB_ENTRY_NUM-1; i++) begin
+            assign oldest_ptr_plusn[i] = oldest_ptr + (i[ROB_ENTRY_NUM_INDEX-1:0]+1);
+        end
+    endgenerate
     always_comb begin : issue_index_comb
-        if(issue_valid[0]) begin
-            issue_index = 0;
-        end else if(issue_valid[1]) begin
-            issue_index = 1;
-        end else if(issue_valid[2]) begin
-            issue_index = 2;
+        if(issue_valid[oldest_ptr_plusn[0]]) begin
+            issue_index = oldest_ptr_plusn[0];
+        end else if(issue_valid[oldest_ptr_plusn[1]]) begin
+            issue_index = oldest_ptr_plusn[1];
+        end else if(issue_valid[oldest_ptr_plusn[2]]) begin
+            issue_index = oldest_ptr_plusn[2];
+        // end else if(issue_valid[3]) begin
+        //     issue_index = 3;
+        // end else if(issue_valid[4]) begin
+        //     issue_index = 4;
+        // end else if(issue_valid[5]) begin
+        //     issue_index = 5;
+        // end else if(issue_valid[6]) begin
+        //     issue_index = 6;
+        // end else if(issue_valid[7]) begin
+        //     issue_index = 7;
         end else begin
-            issue_index = 3;
+            issue_index = oldest_ptr;
         end
     end
 
@@ -316,7 +332,7 @@ import apd_pkg::*;
     // 4. Commit to oldest ptr, wb to regfile. Operate CSR instr and exceptions. Operate LSU instr and exceptions
     // ---------------------
     // operate a csr instr when commit it
-    assign commit_a_csr_instr_en = rob_entry_q[oldest_ptr].dispatched &
+    assign commit_a_csr_instr_en = rob_entry_q[oldest_ptr].dispatched & ~flush_i &
                                     (
                                         rob_entry_q[oldest_ptr].opcode.fu inside { CSR }    // csr instr
                                     |   rob_entry_q[oldest_ptr].rd.exception.valid          // instr with exception
@@ -324,7 +340,7 @@ import apd_pkg::*;
     assign commit_a_csr_instr_finish_en = commit_a_csr_instr_en & ex_ready_i.csr_ready;
 
     // operate a lsu instr when commit it
-    assign commit_a_lsu_instr_en = rob_entry_q[oldest_ptr].dispatched &
+    assign commit_a_lsu_instr_en = rob_entry_q[oldest_ptr].dispatched & ~flush_i &
                                     (
                                         rob_entry_q[oldest_ptr].opcode.fu inside { LOAD, STORE }    // lsu instr
                                     &   ~rob_entry_q[oldest_ptr].rd.exception.valid          // not issue instr with exception
@@ -465,7 +481,7 @@ import apd_pkg::*;
         end else if(flush_i) begin
             oldest_ptr  <= '0;
         end else if(oldest_ptr_inc_en) begin
-            oldest_ptr  <= oldest_ptr + 1;
+            oldest_ptr  <= oldest_ptr_plusn[0];
         end
     end
 
