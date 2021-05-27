@@ -15,6 +15,7 @@ module inst_buffer import apd_pkg::*;
     input  logic                    stall_i,                         //pipeline stall_i
     input  logic [LINEWIDTH-1:0]    line_i,     //instruction in
     input  apd_pkg::exception_t     ex_i,
+    input  apd_pkg::ib_entry_bp_t [apd_pkg::INSTR_PER_FETCH-1:0] bp_i,
     input  logic [riscv_pkg::VLEN-1:0]  line_addr_i,
     input  logic                    line_ready_i,  //memory system is ready
     input  logic                    line_valid_i, 
@@ -103,16 +104,25 @@ module inst_buffer import apd_pkg::*;
     assign inst_ib2d_o.issue_inst[1].addr   = is_entry_rvc[0] ? dff_inst_buf[rff_rd_ptr_plus_1].addr
                                                               : dff_inst_buf[rff_rd_ptr_plus_2].addr;
     assign inst_ib2d_o.issue_inst[0].valid  = ((rff_free_cnt <= DEPTH-2) | ((rff_free_cnt == DEPTH-1) & is_top_rvc)) 
-                                            && line_valid_after_flush;
+                                            && ( dff_inst_buf[rff_rd_ptr].valid && ( dff_inst_buf[rff_rd_ptr_plus_1].valid ||  is_top_rvc ) )
+                                            && line_valid_after_flush && !flush_i;
     assign inst_ib2d_o.issue_inst[1].valid  = (is_top_rvc & ((rff_free_cnt <= DEPTH-3) | (is_entry_rvc[1] & (rff_free_cnt == DEPTH-2)))
                                             | ~is_top_rvc &((rff_free_cnt <= DEPTH-4) | (is_entry_rvc[2] & (rff_free_cnt == DEPTH-3))))
-                                            && line_valid_after_flush;
+                                            && ( 
+                                                is_top_rvc ? dff_inst_buf[rff_rd_ptr_plus_1].valid && ( dff_inst_buf[rff_rd_ptr_plus_2].valid || inst_ib2d_o.issue_inst[1].is_rvc )
+                                                           : dff_inst_buf[rff_rd_ptr_plus_2].valid && ( dff_inst_buf[rff_rd_ptr_plus_3].valid || inst_ib2d_o.issue_inst[1].is_rvc )
+                                            )
+                                            && line_valid_after_flush && !flush_i;
     assign inst_ib2d_o.issue_inst[0].is_rvc = is_top_rvc;
     assign inst_ib2d_o.issue_inst[1].is_rvc = is_top_rvc ? is_entry_rvc[1] : is_entry_rvc[2];
     
     assign inst_ib2d_o.issue_inst[0].ex     = dff_inst_buf[rff_rd_ptr].exception;
     assign inst_ib2d_o.issue_inst[1].ex     = is_entry_rvc[0] ? dff_inst_buf[rff_rd_ptr_plus_1].exception
                                                               : dff_inst_buf[rff_rd_ptr_plus_2].exception;
+    
+    assign inst_ib2d_o.issue_inst[0].bp     = dff_inst_buf[rff_rd_ptr].bp;
+    assign inst_ib2d_o.issue_inst[1].bp     = is_entry_rvc[0] ? dff_inst_buf[rff_rd_ptr_plus_1].bp
+                                                              : dff_inst_buf[rff_rd_ptr_plus_2].bp;
 
     assign inst_valid_o = inst_ib2d_o.issue_inst[0].valid && line_valid_after_flush;
     // ----------------
@@ -156,7 +166,9 @@ module inst_buffer import apd_pkg::*;
                 end
             end
             FLUSH_FIT_FREECNT: begin
-                if(wr_will_take_space_en & line_valid_i) begin
+                if(flush_i) begin // another flush_i comes in to break the fsm, happen when a bp flush followed by a pipeline flush
+                    rd_ptr_state_d = FLUSH_RST_RDPTR;
+                end else if(wr_will_take_space_en & line_valid_i) begin
                     rd_ptr_state_d = SEQUENTIAL;
                 end
             end
@@ -219,11 +231,17 @@ module inst_buffer import apd_pkg::*;
     `endif
     
     always_ff @(posedge clk_i) begin : update_ib_ff
-        if (line_valid_i) begin
+        if(flush_i) begin
             for (int i=0;i<ENTRIESPERLINE;i++) begin
+                dff_inst_buf[rff_wr_ptr+i].valid        <= 1'b0;
+            end
+        end else if (line_valid_i) begin
+            for (int i=0;i<ENTRIESPERLINE;i++) begin
+                dff_inst_buf[rff_wr_ptr+i].valid        <= 1'b1;
                 dff_inst_buf[rff_wr_ptr+i].entry        <= line_i[i*16 +: 16];
                 dff_inst_buf[rff_wr_ptr+i].addr         <= { {line_addr_i[riscv_pkg::VLEN-1:OFFSET_WIDTH]}, {i[$clog2(ENTRIESPERLINE)-1:0]}, {1'b0}};
                 dff_inst_buf[rff_wr_ptr+i].exception    <= ex_i;
+                dff_inst_buf[rff_wr_ptr+i].bp           <= bp_i[i];
             end
         end
     end 

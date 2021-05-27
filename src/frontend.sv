@@ -20,7 +20,10 @@ module frontend import apd_pkg::*; #(
 
     // To ID
     output inst_f2d_t                       inst_entry_f2d_o,
-    input  logic                            inst_entry_d2f_ready_i
+    input  logic                            inst_entry_d2f_ready_i,
+
+    // From EX stage, for branch mispredict
+    input  bp_resolve_t                     resolved_branch_i
 );
 
     logic                   ic_line_req;
@@ -36,19 +39,19 @@ module frontend import apd_pkg::*; #(
     // 3. Return from environment call
     // 4. Exception/Interrupt
     logic npc_rst_en_q;
-    logic [riscv_pkg::VLEN-1:0] npc_d, npc_q;
+    // logic [riscv_pkg::VLEN-1:0] npc_d, npc_q;
     logic [riscv_pkg::VLEN-1:0] fetch_addr_d, fetch_addr_q; 
 
-    always_comb begin : npc_mux
-        if(npc_rst_en_q) begin
-            npc_d           = boot_addr_i;
-        end else begin
-            npc_d           = npc_q;
-        end
+    // always_comb begin : npc_mux
+    //     if(npc_rst_en_q) begin
+    //         npc_d           = boot_addr_i;
+    //     end else begin
+    //         npc_d           = npc_q;
+    //     end
 
-        // if(if_ready)
+    //     // if(if_ready)
 
-    end
+    // end
 
     logic if_ready;
     assign if_ready = ic2f_i.ready & ib_ready;
@@ -68,16 +71,16 @@ module frontend import apd_pkg::*; #(
     always_ff @(posedge clk_i or negedge rst_ni) begin : npc_mux_ff
         if(!rst_ni) begin
             npc_rst_en_q <= 1'b1;
-            npc_q        <= '0;
+            // npc_q        <= '0;
             fetch_addr_q <= boot_addr_i;
         end else begin
             if(flush_i) begin
                 npc_rst_en_q <= 1'b0;
-                npc_q        <= flush_pc_i;
+                // npc_q        <= flush_pc_i;
                 fetch_addr_q <= flush_pc_i;
             end else begin
                 npc_rst_en_q <= 1'b0;
-                npc_q        <= npc_d;
+                // npc_q        <= npc_d;
                 fetch_addr_q <= fetch_addr_d;
             end
         end
@@ -126,12 +129,36 @@ module frontend import apd_pkg::*; #(
     // ---------------------
     inst_f2d_t              inst_from_ib;
     logic                   inst_valid; // 1 valid inst can make it valid
+
+    // fetch exception
     exception_t             fetch_exception;
     assign fetch_exception = '{
         cause   : mmu2f_in_fuc.fetch_exception.cause,
         tval    : mmu2f_in_fuc.fetch_exception.tval,
         valid   : mmu2f_in_fuc.fetch_exception.valid && mmu2f_in_fuc.fetch_valid
     };
+
+    // bp
+    btb_output_t [apd_pkg::INSTR_PER_FETCH-1:0]     btb_prediction; //TODO
+    btb_update_t                                    btb_update;
+
+    bht_prediction_t [apd_pkg::INSTR_PER_FETCH-1:0] bht_prediction; //TODO
+    bht_update_t                                    bht_update;
+
+    ib_entry_bp_t [apd_pkg::INSTR_PER_FETCH-1:0]    fetch_bp;
+
+    genvar i;
+    generate
+        for (i = 0; i < INSTR_PER_FETCH; i++) begin
+            assign fetch_bp[i] = '{
+                valid           : btb_prediction[i].valid && bht_prediction[i].valid,
+                predict_taken   : bht_prediction[i].taken,
+                predict_address : btb_prediction[i].target_address
+            };
+        end
+        
+    endgenerate
+    
 
     inst_buffer #(
         .DEPTH      (apd_pkg::IB_FIFO_DEPTH ), 
@@ -146,6 +173,7 @@ module frontend import apd_pkg::*; #(
        .stall_i         ( '0            ),                         //pipeline stall
        .line_i          ( fetch_exception.valid ? '0 : ic2f_i.data   ),     //instruction in
        .ex_i            ( fetch_exception ),
+       .bp_i            ( fetch_bp      ),
        .line_addr_i     ( fetch_addr_q  ),
        .line_ready_i    ( ic2f_i.ready  ),  //memory system is ready
        .line_valid_i    ( ic2f_i.valid  ),
@@ -191,17 +219,45 @@ module frontend import apd_pkg::*; #(
     // ---------------------
     // BTB
     // ---------------------
-    // apd_pkg::btb_output_t [apd_pkg::INSTR_PER_FETCH-1:0] btb_prediction_o; //TODO
-    // btb #(
-    //     .NR_ENTRIES(apd_pkg::ApdDefaultConfig.BTBEntries)
-    // ) btb_u
-    // (
-    //     .clk_i          ( clk_i         ),
-    //     .rst_ni         ( rst_ni         ),
-    //     .btb_flush_i    ( '0),// TODO, from ex
-    //     .vpc_i          ( '0),// TODO
-    //     .btb_update_i   ( '0),// TODO, from ex
-    //     .*
-    // );
+    assign btb_update = '{
+        valid           :   resolved_branch_i.valid
+                         && resolved_branch_i.is_mispredict
+                         && (resolved_branch_i.cf_type inside { Branch, Jump, JumpR }),
+        pc              : resolved_branch_i.pc,
+        target_address  : resolved_branch_i.target_address
+    };
+
+    btb #(
+        .NR_ENTRIES (apd_pkg::ApdDefaultConfig.BTBEntries)
+    ) btb_u
+    (
+        .clk_i          ( clk_i                 ),
+        .rst_ni         ( rst_ni                ),
+        .btb_flush_i    ( 1'b0                  ), // TODO, recently no bp_flush needed
+        .vpc_i          ( fetch_addr_q          ), // TODO
+        .btb_update_i   ( btb_update            ), // TODO, from ex
+        .btb_prediction_o ( btb_prediction      )
+    );
+
+    // ----------------------
+    // BHT
+    // ----------------------
+    assign bht_update = '{
+        valid           :   resolved_branch_i.valid
+                         && (resolved_branch_i.cf_type inside { Branch, Jump, JumpR }),
+        pc              : resolved_branch_i.pc,
+        taken           : resolved_branch_i.is_taken
+    };
+
+    bht #(
+      .NR_ENTRIES (apd_pkg::ApdDefaultConfig.BHTEntries)
+    ) bht_u (
+      .clk_i            ( clk_i            ),
+      .rst_ni           ( rst_ni           ),
+      .bht_flush_i      ( 1'b0             ), // TODO, recently no bp_flush needed
+      .vpc_i            ( fetch_addr_q     ),
+      .bht_update_i     ( bht_update       ),
+      .bht_prediction_o ( bht_prediction   )
+    );
 
 endmodule

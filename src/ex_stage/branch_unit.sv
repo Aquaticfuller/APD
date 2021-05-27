@@ -12,14 +12,17 @@ module branch_unit (
     input  logic                      branch_comp_res_i,      // branch comparison result from ALU
     output logic [riscv_pkg::VLEN-1:0]    branch_result_o,
 
-    input  apd_pkg::branchpredict_sbe_t        branch_predict_i,       // this is the address we predicted
-    output apd_pkg::bp_resolve_t               resolved_branch_o      // this is the actual address we are targeting
+    input  apd_pkg::bp_rob_t          branch_predict_i,       // this is the address we predicted
+    output apd_pkg::bp_resolve_t      resolved_branch_o      // this is the actual address we are targeting
 //    output logic                      resolve_branch_o,       // to ID to clear that we resolved the branch and we can
                                                               // accept new entries to the scoreboard
 //    output apd_pkg::exception_t    branch_exception_o      // branch exception out
 );
     logic [riscv_pkg::VLEN-1:0] target_address;
     logic [riscv_pkg::VLEN-1:0] next_pc;
+
+    logic addr_mismatch_en;
+    assign addr_mismatch_en = target_address != branch_predict_i.predict_address;
 
    // here we handle the various possibilities of mis-predicts
     always_comb begin : mispredict_handler
@@ -53,22 +56,26 @@ module branch_unit (
             resolved_branch_o.target_address = (branch_comp_res_i) ? target_address : next_pc;
             resolved_branch_o.is_taken = branch_comp_res_i;
             // check the outcome of the branch speculation
-            if (apd_pkg::op_is_branch(fu_data_i.operator) && branch_comp_res_i != (branch_predict_i.cf == apd_pkg::Branch)) begin
+            if (
+                    apd_pkg::op_is_branch(fu_data_i.operator) 
+                &&  branch_comp_res_i != (branch_predict_i.cf == apd_pkg::Branch) ? 1'b1 : addr_mismatch_en
+                ) begin
                 // we mis-predicted the outcome
                 // if the outcome doesn't match we've got a mis-predict
                 resolved_branch_o.is_mispredict  = 1'b1;
                 resolved_branch_o.cf_type = apd_pkg::Branch;
             end
+
             if (fu_data_i.operator == apd_pkg::JALR
                 // check if the address of the jump register is correct and that we actually predicted
-                && (/*branch_predict_i.cf == apd_pkg::NoCF ||*/ target_address != branch_predict_i.predict_address)) begin
+                && (branch_predict_i.cf == apd_pkg::NoCF || addr_mismatch_en)) begin
                 resolved_branch_o.is_mispredict  = 1'b1;
                 // update BTB only if this wasn't a return // TODO
                 // if (branch_predict_i.cf != apd_pkg::Return) resolved_branch_o.cf_type = apd_pkg::JumpR;
             end
             
             if(fu_data_i.operator != apd_pkg::JALR && !apd_pkg::op_is_branch(fu_data_i.operator) // JAL
-                && (/*branch_predict_i.cf == apd_pkg::NoCF ||*/ target_address != branch_predict_i.predict_address)) begin
+                && (branch_predict_i.cf == apd_pkg::NoCF || addr_mismatch_en)) begin
                 resolved_branch_o.is_mispredict  = 1'b1;
             end
             

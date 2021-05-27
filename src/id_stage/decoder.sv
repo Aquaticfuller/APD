@@ -6,7 +6,7 @@ module decoder import apd_pkg::*; (
     input  logic [15:0]        compressed_instr_i,      // compressed form of instruction
     input  logic               is_illegal_i,            // illegal compressed instruction
     input  logic [31:0]        instruction_i,           // instruction from IF
-    input  branchpredict_sbe_t branch_predict_i,                                                                // '0 TODO
+    input  ib_entry_bp_t       branch_predict_i,                                                                // '0 TODO
     input  exception_t         ex_i,                    // if an exception occured in if
     input  logic [1:0]         irq_i,                   // external interrupt                                   // '0 TODO
     input  irq_ctrl_t          irq_ctrl_i,              // interrupt control and status information from CSRs   // '0 TODO
@@ -61,8 +61,9 @@ module decoder import apd_pkg::*; (
         instruction_o.is_compressed = is_compressed_i;
         instruction_o.use_zimm      = 1'b0;
 //        instruction_o.bp            = branch_predict_i; // TODO
-        instruction_o.bp.cf = NoCF; // TODO
-        instruction_o.bp.predict_address = pc_i + (is_compressed_i ? 2 : 4); // TODO
+        instruction_o.bp.cf                 = NoCF;
+        instruction_o.bp.predict_address    = branch_predict_i.predict_address;
+        // instruction_o.bp.predict_address = pc_i + (is_compressed_i ? 2 : 4); // TODO
         
         ecall                       = 1'b0;
         ebreak                      = 1'b0;
@@ -442,6 +443,8 @@ module decoder import apd_pkg::*; (
                     instruction_o.rs1[4:0]  = instr.stype.rs1;
                     instruction_o.rs2[4:0]  = instr.stype.rs2;
 
+                    instruction_o.bp.cf     = Branch;
+
                     is_control_flow_instr_o = 1'b1;
 
                     case (instr.stype.funct3)
@@ -464,6 +467,9 @@ module decoder import apd_pkg::*; (
                     instruction_o.rs1[4:0]  = instr.itype.rs1;
                     imm_select              = IIMM;
                     instruction_o.rd[4:0]   = instr.itype.rd;
+
+                    instruction_o.bp.cf     = JumpR;
+
                     is_control_flow_instr_o = 1'b1;
                     // invalid jump and link register -> reserved for vector encoding
                     if (instr.itype.funct3 != 3'b0) illegal_instr = 1'b1;
@@ -473,6 +479,9 @@ module decoder import apd_pkg::*; (
                     instruction_o.fu        = CTRL_FLOW;
                     imm_select              = JIMM;
                     instruction_o.rd[4:0]   = instr.utype.rd;
+
+                    instruction_o.bp.cf     = Jump;
+                    
                     is_control_flow_instr_o = 1'b1;
                 end
 

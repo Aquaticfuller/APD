@@ -14,15 +14,21 @@ module id_stage import apd_pkg::*; #(
     input  logic                issue_entry_id2issue_ready_i,
 
     // from CSR
-    input   riscv_pkg::priv_lvl_t priv_lvl_i,
-    input   irq_ctrl_t            irq_ctrl_i,
-    input   logic                 tvm_i
+    input  riscv_pkg::priv_lvl_t priv_lvl_i,
+    input  irq_ctrl_t            irq_ctrl_i,
+    input  logic                 tvm_i,
+
+    // to control for bp flush fetch
+    output logic                 bp_flush_o,
+    output logic [riscv_pkg::VLEN-1:0] bp_addr_o
 );
     logic [apd_pkg::ISSUE_NUM-1:0][31:0]    inst_c2i; // instruction compressed inst to I inst
     logic [apd_pkg::ISSUE_NUM-1:0]          is_illegal_c2i;
     
-    scoreboard_entry_t [apd_pkg::ISSUE_NUM-1:0] inst_decoded;
+    scoreboard_entry_t [apd_pkg::ISSUE_NUM-1:0] inst_decoded, inst_bp_solved;
     logic              [apd_pkg::ISSUE_NUM-1:0] is_control_flow_inst;
+
+    logic           update_en; // enable if this cycle has at least 1 valid inst, and this stage registers have space to store it
     
     // ---------------
     // 1. rvc -> rvi
@@ -48,7 +54,7 @@ module id_stage import apd_pkg::*; #(
                 .compressed_instr_i ( inst_entry_f2d_i.issue_inst[i].inst[15:0] ),
                 .is_illegal_i       ( is_illegal_c2i[i]                         ),
                 .instruction_i      ( inst_c2i[i]                               ),
-                .branch_predict_i   ( '0                                        ), // TODO
+                .branch_predict_i   ( inst_entry_f2d_i.issue_inst[i].bp         ), // TODO
                 .ex_i               ( inst_entry_f2d_i.issue_inst[i].ex         ), // TODO
                 .irq_i              ( '0                                        ), // TODO
                 .irq_ctrl_i         ( irq_ctrl_i                                ), 
@@ -64,20 +70,57 @@ module id_stage import apd_pkg::*; #(
     endgenerate
     
     // ---------------
+    // branch predictor frontend solve unit
+    //----------------
+    bp_rob_t [ISSUE_NUM-1:0] bp_id_solve;
+    logic    [ISSUE_NUM-1:0] bp_flush;
+    logic [ISSUE_NUM-1:0][riscv_pkg::VLEN-1:0] bp_addr;
+    generate
+        for(i = 0; i < apd_pkg::ISSUE_NUM; i++) begin
+            bp_unit bp_unit_u
+            (
+                .instr_valid_i  ( inst_entry_f2d_i.issue_inst[i].valid),
+                .bp_decoder_i   ( inst_decoded[i].bp                ),
+                .bp_fetch_i     ( inst_entry_f2d_i.issue_inst[i].bp ),
+
+                .bp_o           ( bp_id_solve[i]                    ),
+                .bp_flush_o     ( bp_flush[i]                       ),
+                .bp_addr_o      ( bp_addr[i]                        )
+            );
+        end
+    endgenerate
+
+    assign bp_flush_o   = |bp_flush && update_en;
+    assign bp_addr_o    =  bp_flush[0] ? bp_addr[0] : bp_addr[1];
+    // ---------------
     // Pipeline register
     // ---------------
     inst_id2is_t    issue_entry_d, issue_entry_q;
-    logic           update_en; // enable if this cycle has at least 1 valid inst, and this stage registers have space to store it
     logic           push_done_d, push_done_q;
     
     assign update_en                = inst_entry_f2d_i.issue_inst[0].valid && issue_entry_id2issue_ready_i;
     assign inst_entry_d2f_ready_o   = update_en && !flush_i;
-    
-    for(i = 0; i < apd_pkg::ISSUE_NUM; i++) begin
-        assign issue_entry_d.issue_inst[i].sbe                      = update_en ? inst_decoded[i] : issue_entry_q.issue_inst[i].sbe;
-        assign issue_entry_d.issue_inst[i].is_ctrl_flow             = update_en ? is_control_flow_inst[i] : issue_entry_q.issue_inst[i].is_ctrl_flow;
-        assign issue_entry_d.issue_inst[i].valid                    = !flush_i && (update_en ? inst_entry_f2d_i.issue_inst[i].valid : issue_entry_q.issue_inst[i].valid);
-    end
+
+    generate
+        for(i = 0; i < apd_pkg::ISSUE_NUM; i++) begin
+            always_comb begin : inst_bp_solved_comb
+                inst_bp_solved[i]       = inst_decoded[i];
+                inst_bp_solved[i].bp    = bp_id_solve[i];
+            end
+        end
+    endgenerate
+
+    generate
+        for(i = 0; i < apd_pkg::ISSUE_NUM; i++) begin
+            assign issue_entry_d.issue_inst[i].sbe                      = update_en ? inst_bp_solved[i] : issue_entry_q.issue_inst[i].sbe;
+            assign issue_entry_d.issue_inst[i].is_ctrl_flow             = update_en ? is_control_flow_inst[i] : issue_entry_q.issue_inst[i].is_ctrl_flow;
+            if(i == 0) begin
+                assign issue_entry_d.issue_inst[i].valid                = !flush_i && (update_en ? inst_entry_f2d_i.issue_inst[i].valid : issue_entry_q.issue_inst[i].valid);
+            end else begin
+                assign issue_entry_d.issue_inst[i].valid                = !flush_i && issue_entry_d.issue_inst[0].sbe.bp.cf inside { NoCF } && (update_en ? inst_entry_f2d_i.issue_inst[i].valid : issue_entry_q.issue_inst[i].valid);
+            end
+        end
+    endgenerate
     
     always_ff @(posedge clk_i or negedge rst_ni) begin : issue_entry_q_update
        if(!rst_ni) begin

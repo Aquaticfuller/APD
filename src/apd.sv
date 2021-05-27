@@ -53,6 +53,19 @@ import apd_pkg::*;
     mmu_req_mem2mmu_t  mem2mmu;
     mmu_req_mmu2mem_t  mmu2mem;
 
+    logic   flush_fr;
+    logic   flush_id;
+    logic   flush_idfifo;
+    logic   flush_is;
+    logic   flush_ex;
+    logic   flush_cache;
+    logic   flush_rom;
+    logic   flush_mmu;
+    logic   flush_prof;
+
+    // bp
+    logic                       bp_flush;
+    logic [riscv_pkg::VLEN-1:0] bp_addr;
 
     cache_perf_counter_t l1i2perf;
     cache_perf_counter_t l1d2perf;
@@ -60,7 +73,6 @@ import apd_pkg::*;
     // ---------------------
     // Front End
     // ---------------------
-    logic flush; // TODO
 
     frontend #(
         .ApdCfg(apd_pkg::ApdDefaultConfig)
@@ -68,7 +80,7 @@ import apd_pkg::*;
     (
         .clk_i          ( clk_i             ),
         .rst_ni         ( rst_ni            ),
-        .flush_i        ( flush             ),// TODO
+        .flush_i        ( flush_fr          ),// TODO
         .flush_pc_i     ( flush_pc          ), // TODO
         .flush_bp_i     ( '0),// TODO
         // global input
@@ -84,7 +96,10 @@ import apd_pkg::*;
         
         // to ID 
         .inst_entry_f2d_o ( fr2id               ),
-        .inst_entry_d2f_ready_i ( id_ready_id2fr    )
+        .inst_entry_d2f_ready_i ( id_ready_id2fr & ~flush_fr    ),
+
+        //
+        .resolved_branch_i ( resolved_branch )
     );
     
     // ---------------------
@@ -97,7 +112,7 @@ import apd_pkg::*;
     ) rom_ideal_u (
         .clk_i          ( clk_i          ),
         .rst_ni         ( rst_ni         ),
-        .flush_i        ( flush          ),       // TODO
+        .flush_i        ( flush_mmu      ),       // TODO
         .mmu2mem_i      ( mmu2mem        ),        // TODO
         .mem2mmu_o      ( mem2mmu        ),
         .cc2mem_i       ( cc2mem         ), //TODO
@@ -110,7 +125,7 @@ import apd_pkg::*;
     id_stage id_stage_u (
         .clk_i              ( clk_i             ),
         .rst_ni             ( rst_ni            ),
-        .flush_i            ( flush             ),
+        .flush_i            ( flush_id          ),
         // from IF
         .inst_entry_f2d_i   ( fr2id             ),
         .inst_entry_d2f_ready_o( id_ready_id2fr ),
@@ -122,7 +137,11 @@ import apd_pkg::*;
         // from CSR
         .priv_lvl_i             ( priv_lvl_csr            ),
         .irq_ctrl_i             ( irq_ctrl_csr            ),
-        .tvm_i                  ( tvm_csr                 )
+        .tvm_i                  ( tvm_csr                 ),
+
+        // to control for bp flush fetch
+        .bp_flush_o             ( bp_flush                ),
+        .bp_addr_o              ( bp_addr                 )
     );
 
 
@@ -139,7 +158,7 @@ import apd_pkg::*;
             ) fifo_u (
                 .clk_i              ( clk_i         ),
                 .rst_ni             ( rst_ni        ),
-                .flush_i            ( flush         ), // TODO
+                .flush_i            ( flush_idfifo  ), // TODO
                 .gate_clock_en      ( 1'b1          ),
                 .full_o             ( id2is_fifo_full[i]        ),
                 .empty_o            ( id2is_fifo_empty[i]       ), // TODO
@@ -157,7 +176,7 @@ import apd_pkg::*;
     is_stage is_stage_u (
         .clk_i                  ( clk_i                 ),
         .rst_ni                 ( rst_ni                ),
-        .flush_i                ( flush                 ),
+        .flush_i                ( flush_is              ),
         
         // from ID2IS FIFO
         .id2is_fifo_pop_req_o   ( id2is_fifo_pop_req    ),
@@ -185,7 +204,7 @@ import apd_pkg::*;
     ex_stage ex_stage_u (
         .clk_i              ( clk_i                 ),
         .rst_ni             ( rst_ni                ),
-        .flush_i            ( flush                 ),
+        .flush_i            ( flush_ex              ),
         
         // from ISSUE
         .is_entry_i         ( is2ex_entry           ),
@@ -253,7 +272,7 @@ import apd_pkg::*;
     ) cache_subsystem_u (
       .clk_i              ( clk_i               ),
       .rst_ni             ( rst_ni              ),
-      .flush_i            ( flush               ),
+      .flush_i            ( flush_cache         ),
       .l1d_in_fence_en_o  ( l1d_in_fence_en     ),
       .l2_in_fence_en_o   ( l2_in_fence_en      ),
       // dcache
@@ -379,14 +398,30 @@ import apd_pkg::*;
     // ----------
     // Control
     // ----------
+
     control control_u (
-        .clk_i  ( clk_i         ),
-        .rst_ni ( rst_ni        ),
-        .resolved_branch_i( resolved_branch   ),
+        .clk_i              ( clk_i                 ),
+        .rst_ni             ( rst_ni                ),
+        // branch mis-predict
+        .resolved_branch_i  ( resolved_branch       ),
+        // exception
         .csr_flush_i        ( csr_flush             ), // exception or csr flush when some csrs are writed
         .csr_flush_pc_i     ( csr_flush_pc          ),
-        .flush_o    ( flush     ),
-        .flush_pc_o ( flush_pc  )
+        // bp
+        .bp_flush_i         ( bp_flush              ),   
+        .bp_addr_i          ( bp_addr               ),
+
+        .flush_fr_o         ( flush_fr              ),
+        .flush_id_o         ( flush_id              ),
+        .flush_idfifo_o     ( flush_idfifo          ),
+        .flush_is_o         ( flush_is              ),
+        .flush_ex_o         ( flush_ex              ),
+        .flush_cache_o      ( flush_cache           ),
+        .flush_rom_o        ( flush_rom             ),
+        .flush_mmu_o        ( flush_mmu             ),
+        .flush_prof_o       ( flush_prof            ),
+        
+        .flush_pc_o         ( flush_pc              )
     );
     
     // ---------
@@ -402,7 +437,7 @@ import apd_pkg::*;
     ) mmu_t (
       .clk_i                            ( clk_i           ),
       .rst_ni                           ( rst_ni          ),
-      .pipeline_flush_i                 ( flush           ), // pipeline flush, not flush tlb
+      .pipeline_flush_i                 ( flush_mmu       ), // pipeline flush, not flush tlb
       .enable_translation_i             ( en_translation_csr ), // TODO, csr
       .en_ld_st_translation_i           ( en_ld_st_translation_csr ), // TODO, csr
       // IF interface
@@ -444,7 +479,7 @@ import apd_pkg::*;
     performance_counter performance_counter_u
     (
       .clk_i                            ( clk_i                 ),
-      .flush_i                          ( flush                 ),
+      .flush_i                          ( flush_prof            ),
       .rst_ni                           ( rst_ni                ),
 
     // performance counter

@@ -28,26 +28,30 @@ package apd_pkg;
       int               ICacheWayNum;
       // D$
       int               DCacheWidth;
+      // ROB
+      int               ROBEntries;
     } apd_cfg_t;
 
     localparam apd_cfg_t ApdDefaultConfig = '{
       // BPs
       RASDepth: 2,
-      BTBEntries: 64,
-      BHTEntries: 128,
+      BTBEntries: 32*16,
+      BHTEntries: 32*16,
       // I$
       ICacheWidth: 512,
       ICacheLineNum: 1024,
       ICacheWayNum: 1,
       // D$
-      DCacheWidth: 512
+      DCacheWidth: 512,
+      // ROB
+      ROBEntries: 4
     };
 
     localparam ISSUE_NUM = 2;
     localparam BACK_END_ISSUE_NUM = 1;
     
     // ROB
-    parameter ROB_ENTRY_NUM         = 4;
+    parameter ROB_ENTRY_NUM         = ApdDefaultConfig.ROBEntries;
     parameter ROB_ENTRY_NUM_INDEX   = $clog2(ROB_ENTRY_NUM);
     // function unit number in ex stage
     // ALU, MULT, BRANCH, LSU, CSR
@@ -125,10 +129,19 @@ package apd_pkg;
     localparam INSTR_PER_FETCH  = FETCH_WIDTH / 16;
     typedef logic [DEPTHMSB:0] rd_ptr_t; 
     typedef logic [$clog2(ENTRIESPERLINE)-1:0] idx_per_ic_line_t;
+    
     typedef struct packed {
+        logic                       valid;
+        logic                       predict_taken;
+        logic [riscv_pkg::VLEN-1:0] predict_address;
+    } ib_entry_bp_t;
+    
+    typedef struct packed {
+        logic                       valid; // have been filled after a flush
         logic [15:0]                entry;
         logic [riscv_pkg::VLEN-1:0] addr;             // update at PC
         exception_t                 exception;
+        ib_entry_bp_t               bp;
     } ib_entry_t;
 
     function automatic logic is_inst_rvc(logic [1:0] inst_msb);
@@ -157,6 +170,22 @@ package apd_pkg;
         logic [riscv_pkg::VLEN-1:0] target_address;
     } btb_output_t;
 
+    // bht
+    typedef struct packed {
+        logic                   valid;
+        logic [riscv_pkg::VLEN-1:0] pc;          // update at PC
+        logic                   taken;
+    } bht_update_t;
+
+    typedef struct packed {
+        logic       valid;
+        logic [1:0] saturation_counter;
+    } bht_entry_t;
+
+    typedef struct packed {
+        logic       valid;
+        logic       taken;
+    } bht_prediction_t;
 
     // -------------------
     // Icache to frontend
@@ -281,6 +310,7 @@ package apd_pkg;
         logic                       valid;
         logic                       is_rvc;
         exception_t                 ex;
+        ib_entry_bp_t               bp;
     } inst_per_issue_t;
     
     typedef struct packed {
@@ -334,7 +364,7 @@ package apd_pkg;
     typedef struct packed {
         cf_t                    cf;              // type of control flow prediction
         logic [riscv_pkg::VLEN-1:0] predict_address; // target address at which to jump, or not
-    } branchpredict_sbe_t; // TODO
+    } bp_rob_t           ; // TODO
     
     
     
@@ -357,14 +387,14 @@ package apd_pkg;
         logic                     use_zimm;      // use zimm as operand a
         logic                     use_pc;        // set if we need to use the PC as operand a, PC from exception
         exception_t               ex;            // exception has occurred
-        branchpredict_sbe_t       bp;            // branch predict scoreboard data structure
+        bp_rob_t                  bp;            // branch predict scoreboard data structure
         logic                     is_compressed; // signals a compressed instructions, we need this information at the commit stage if
                                                  // we want jump accordingly e.g.: +4, +2
     } scoreboard_entry_t;
     
     typedef struct packed {
         logic                           valid;
-        scoreboard_entry_t     sbe;
+        scoreboard_entry_t              sbe;
         logic                           is_ctrl_flow;
     } id_per_issue_t;
     typedef struct packed {
@@ -426,7 +456,7 @@ package apd_pkg;
         renameing_table_entry_t   operand_a;
         renameing_table_entry_t   operand_b;
         logic                     is_rvc;
-        branchpredict_sbe_t       bp;
+        bp_rob_t                  bp;
         riscv_pkg::xlen_t         imm;
         
         logic [REG_ADDR_SIZE-1:0] rd;            // register destination address
@@ -455,7 +485,7 @@ package apd_pkg;
         logic [riscv_pkg::VLEN-1:0]   pc;
         fu_op                     operator;
         logic                     is_rvc;
-        branchpredict_sbe_t       bp;
+        bp_rob_t                  bp;
         riscv_pkg::xlen_t         imm;
 
         logic                     rd_en;
@@ -520,7 +550,7 @@ package apd_pkg;
         riscv_pkg::xlen_t         operand_a;
         riscv_pkg::xlen_t         operand_b;
         logic                     is_rvc;
-        branchpredict_sbe_t       bp;
+        bp_rob_t                  bp;
         riscv_pkg::xlen_t         imm;
         logic [ROB_ENTRY_NUM_INDEX-1:0]   tag;
     } fu_data_t;
@@ -545,7 +575,7 @@ package apd_pkg;
     //     riscv_pkg::xlen_t             operand_b;
     //     riscv_pkg::xlen_t             imm;
     //     logic                    is_rvc;
-    //     branchpredict_sbe_t      bp;
+    //     bp_rob_t                 bp;
         
     //     logic [REG_ADDR_SIZE-1:0] rd;            // register destination address
     //     logic                     rd_en;
