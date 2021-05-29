@@ -34,7 +34,7 @@ package apd_pkg;
 
     localparam apd_cfg_t ApdDefaultConfig = '{
       // BPs
-      RASDepth: 2,
+      RASDepth: 4,
       BTBEntries: 32*16,
       BHTEntries: 32*16,
       // I$
@@ -131,7 +131,8 @@ package apd_pkg;
     typedef logic [$clog2(ENTRIESPERLINE)-1:0] idx_per_ic_line_t;
     
     typedef struct packed {
-        logic                       valid;
+        logic                       btb_valid;
+        logic                       bht_valid;
         logic                       predict_taken;
         logic [riscv_pkg::VLEN-1:0] predict_address;
     } ib_entry_bp_t;
@@ -186,6 +187,12 @@ package apd_pkg;
         logic       valid;
         logic       taken;
     } bht_prediction_t;
+
+    // ras
+    typedef struct packed {
+        logic                   valid;
+        logic [riscv_pkg::VLEN-1:0] ra;
+    } ras_t;
 
     // -------------------
     // Icache to frontend
@@ -461,6 +468,10 @@ package apd_pkg;
         
         logic [REG_ADDR_SIZE-1:0] rd;            // register destination address
         logic                     rd_en;
+
+        // add it for ras to check call and ret
+        logic [REG_ADDR_SIZE-1:0]           rs1;
+        logic [REG_ADDR_SIZE-1:0]           rs2;
     } rob_data_t;
 
 
@@ -468,6 +479,8 @@ package apd_pkg;
         logic                               present;
         logic [ROB_ENTRY_NUM_INDEX-1 : 0]   tag;
         riscv_pkg::xlen_t                   operand;
+
+        logic [REG_ADDR_SIZE-1:0]           rs; // add it for ras to check call and ret
     } rob_entry_rs_t;
 
     typedef struct packed {
@@ -511,6 +524,12 @@ package apd_pkg;
       logic [riscv_pkg::VLEN-1:0] pc;           // for debug info
     } rob2rf_commit_t;
     
+    typedef struct packed {
+        logic                       valid;
+        logic                       is_call;
+        logic                       is_ret;
+        logic [riscv_pkg::VLEN-1:0] target_address; // for call=rd value, for ret=rs1 value
+    } rob2ras_commit_t;
 
     // RENAME
     typedef struct packed {

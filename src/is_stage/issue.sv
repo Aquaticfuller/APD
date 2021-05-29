@@ -101,6 +101,10 @@ module issue import apd_pkg::*; #(
     assign is2ex_d.rd       = pick_entry_i.sbe.rd;
     assign is2ex_d.rd_en    = the_inst_at_is_rd_en;
     assign is2ex_d.ex       = pick_entry_i.sbe.ex;
+
+    assign is2ex_d.rs1      = pick_entry_i.sbe.rs1;
+    assign is2ex_d.rs2      = pick_entry_i.sbe.rs2;
+
     always_comb begin : operand_select
         // default is regfiles
         is2ex_d.operand_a = operand_a_regfile;

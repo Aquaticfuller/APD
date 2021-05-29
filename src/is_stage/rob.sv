@@ -29,7 +29,9 @@ import apd_pkg::*;
   output rob2rf_renaming_t    rob2rf_renaming_o,
   input  logic                renaming_ready_i,
   // to control for branch flush
-  output bp_resolve_t         resolved_branch_o
+  output bp_resolve_t         resolved_branch_o,
+  // to frontend ras for branch predictor
+  output rob2ras_commit_t     rob2ras_commit_o
 );
 
     genvar i;
@@ -69,14 +71,18 @@ import apd_pkg::*;
                                                          : rob_entry_q[dispatch_entry_i.operand_a.tag].rd.present,
             tag     : dispatch_entry_i.operand_a.tag,
             operand : dispatch_entry_i.operand_a.present ? dispatch_entry_i.operand_a.value
-                                                         : rob_entry_q[dispatch_entry_i.operand_a.tag].rd.result
+                                                         : rob_entry_q[dispatch_entry_i.operand_a.tag].rd.result,
+                                                    
+            rs      : dispatch_entry_i.rs1
         };
         rs2_forwarding = '{
             present : dispatch_entry_i.operand_b.present ? 1'b1 
                                                          : rob_entry_q[dispatch_entry_i.operand_b.tag].rd.present,
             tag     : dispatch_entry_i.operand_b.tag,
             operand : dispatch_entry_i.operand_b.present ? dispatch_entry_i.operand_b.value
-                                                         : rob_entry_q[dispatch_entry_i.operand_b.tag].rd.result
+                                                         : rob_entry_q[dispatch_entry_i.operand_b.tag].rd.result,
+                                                    
+            rs      : dispatch_entry_i.rs2
         };
 
         for(int j = 0; j < FU_NUM; j++) begin
@@ -116,12 +122,16 @@ import apd_pkg::*;
         rs1        : rob_entry_rs_t'{
                         present : rs1_forwarding.present,
                         tag     : rs1_forwarding.tag,
-                        operand : rs1_forwarding.operand
+                        operand : rs1_forwarding.operand,
+
+                        rs      : dispatch_entry_i.rs1
                     },
         rs2         : rob_entry_rs_t'{
                         present : rs2_forwarding.present,
                         tag     : rs2_forwarding.tag,
-                        operand : rs2_forwarding.operand
+                        operand : rs2_forwarding.operand,
+
+                        rs      : dispatch_entry_i.rs2
                     },
         rd          : rob_entry_rd_t'{
                         completed : dispatch_entry_i.ex.valid, // do not issue instr with exception to ex, direct complete
@@ -396,6 +406,24 @@ import apd_pkg::*;
             resolved_branch_o = rob_entry_q[oldest_ptr].rd.resolved_branch;
         end
     end
+
+    // output to frontend RAS for branch predictor
+    logic is_call;
+    logic is_ret;
+    assign is_call =    rob_entry_q[oldest_ptr].opcode.fu inside {CTRL_FLOW} 
+                     && rob_entry_q[oldest_ptr].opcode.operator inside {JALR, ADD} // jalr or jal
+                     && rob_entry_q[oldest_ptr].rd.rd inside {5'd1, 5'd5};      
+    assign is_ret  =    rob_entry_q[oldest_ptr].opcode.operator inside {JALR} // only jalr
+                     && rob_entry_q[oldest_ptr].rs1.rs inside {5'd1, 5'd5}
+                     && rob_entry_q[oldest_ptr].rs1.rs != rob_entry_q[oldest_ptr].rd.rd;
+
+    assign rob2ras_commit_o = rob2ras_commit_t'{
+            valid           : commit_valid && !rob_empty_en,
+            is_call         : is_call,
+            is_ret          : is_ret,
+            target_address  : is_call ? rob_entry_q[oldest_ptr].rd.result 
+                                      : rob_entry_q[oldest_ptr].rs1.operand
+    };
 
     // ---------------------
     // rob_entry_q ff update

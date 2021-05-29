@@ -22,7 +22,7 @@ module frontend import apd_pkg::*; #(
     output inst_f2d_t                       inst_entry_f2d_o,
     input  logic                            inst_entry_d2f_ready_i,
 
-    // From EX stage, for branch mispredict
+    // From ROB, for branch mispredict
     input  bp_resolve_t                     resolved_branch_i
 );
 
@@ -151,7 +151,8 @@ module frontend import apd_pkg::*; #(
     generate
         for (i = 0; i < INSTR_PER_FETCH; i++) begin
             assign fetch_bp[i] = '{
-                valid           : btb_prediction[i].valid && bht_prediction[i].valid,
+                btb_valid       : btb_prediction[i].valid,
+                bht_valid       : bht_prediction[i].valid,
                 predict_taken   : bht_prediction[i].taken,
                 predict_address : btb_prediction[i].target_address
             };
@@ -259,5 +260,7 @@ module frontend import apd_pkg::*; #(
       .bht_update_i     ( bht_update       ),
       .bht_prediction_o ( bht_prediction   )
     );
+
+
 
 endmodule

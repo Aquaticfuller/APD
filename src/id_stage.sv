@@ -20,7 +20,10 @@ module id_stage import apd_pkg::*; #(
 
     // to control for bp flush fetch
     output logic                 bp_flush_o,
-    output logic [riscv_pkg::VLEN-1:0] bp_addr_o
+    output logic [riscv_pkg::VLEN-1:0] bp_addr_o,
+    
+    // From ROB to push and pop RAS
+    input rob2ras_commit_t                  rob2ras_commit_i
 );
     logic [apd_pkg::ISSUE_NUM-1:0][31:0]    inst_c2i; // instruction compressed inst to I inst
     logic [apd_pkg::ISSUE_NUM-1:0]          is_illegal_c2i;
@@ -73,6 +76,7 @@ module id_stage import apd_pkg::*; #(
     // branch predictor frontend solve unit
     //----------------
     bp_rob_t [ISSUE_NUM-1:0] bp_id_solve;
+    ras_t                    ras_prediction;
     logic    [ISSUE_NUM-1:0] bp_flush;
     logic [ISSUE_NUM-1:0][riscv_pkg::VLEN-1:0] bp_addr;
     generate
@@ -83,6 +87,10 @@ module id_stage import apd_pkg::*; #(
                 .bp_decoder_i   ( inst_decoded[i].bp                ),
                 .bp_fetch_i     ( inst_entry_f2d_i.issue_inst[i].bp ),
 
+                .ras_i          ( ras_prediction                    ),
+                .rs1_i          ( inst_decoded[i].rs1               ),
+                .rd_i           ( inst_decoded[i].rd                ),
+
                 .bp_o           ( bp_id_solve[i]                    ),
                 .bp_flush_o     ( bp_flush[i]                       ),
                 .bp_addr_o      ( bp_addr[i]                        )
@@ -92,6 +100,26 @@ module id_stage import apd_pkg::*; #(
 
     assign bp_flush_o   = |bp_flush && update_en;
     assign bp_addr_o    =  bp_flush[0] ? bp_addr[0] : bp_addr[1];
+
+    // --------------------
+    // RAS
+    // --------------------
+    logic push_ras, pop_ras;
+    assign push_ras =  rob2ras_commit_i.valid && rob2ras_commit_i.is_call;
+    assign pop_ras  =  rob2ras_commit_i.valid && rob2ras_commit_i.is_ret
+                    && rob2ras_commit_i.target_address == ras_prediction.ra;
+    ras #(
+        .DEPTH  (apd_pkg::ApdDefaultConfig.RASDepth)
+    ) ras_u (
+        .clk_i            ( clk_i            ),
+        .rst_ni           ( rst_ni           ),
+        .ras_flush_i      ( 1'b0             ), // TODO, recently no bp_flush needed
+        .push_i           ( push_ras         ),
+        .pop_i            ( pop_ras          ),
+        .data_i           ( rob2ras_commit_i.target_address ),
+        .data_o           ( ras_prediction   )
+    );
+
     // ---------------
     // Pipeline register
     // ---------------

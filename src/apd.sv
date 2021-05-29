@@ -37,6 +37,7 @@ import apd_pkg::*;
     logic [riscv_pkg::VLEN-1:0] flush_pc;
     dcache_req_dc2lsu_t dc2lsu; // TODO
     dcache_req_lsu2dc_t lsu2dc;
+    rob2ras_commit_t    rob2ras_commit;
     logic dcache_fence;
     logic sfence_vma_en;
 
@@ -98,7 +99,7 @@ import apd_pkg::*;
         .inst_entry_f2d_o ( fr2id               ),
         .inst_entry_d2f_ready_i ( id_ready_id2fr & ~flush_fr    ),
 
-        //
+        // from rob to update BTB and BHT
         .resolved_branch_i ( resolved_branch )
     );
     
@@ -141,7 +142,10 @@ import apd_pkg::*;
 
         // to control for bp flush fetch
         .bp_flush_o             ( bp_flush                ),
-        .bp_addr_o              ( bp_addr                 )
+        .bp_addr_o              ( bp_addr                 ),
+
+        // from rob to push and pop RAS
+        .rob2ras_commit_i       ( rob2ras_commit          )
     );
 
 
@@ -192,7 +196,10 @@ import apd_pkg::*;
         .ex2wb_i                ( ex2rob                ),
 
         // commit to control
-        .resolved_branch_o      ( resolved_branch       )
+        .resolved_branch_o      ( resolved_branch       ),
+
+        // to frontend ras for branch predictor
+        .rob2ras_commit_o       ( rob2ras_commit        )
     );
     // ---------------
     // EX stage

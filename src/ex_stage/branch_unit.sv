@@ -24,6 +24,9 @@ module branch_unit (
     logic addr_mismatch_en;
     assign addr_mismatch_en = target_address != branch_predict_i.predict_address;
 
+    logic bp_branch_taken;
+    assign bp_branch_taken = branch_predict_i.cf == apd_pkg::Branch;
+
    // here we handle the various possibilities of mis-predicts
     always_comb begin : mispredict_handler
         // set the jump base, for JALR we need to look at the register, for all other control flow instructions we can take the current PC
@@ -58,7 +61,7 @@ module branch_unit (
             // check the outcome of the branch speculation
             if (
                     apd_pkg::op_is_branch(fu_data_i.operator) 
-                &&  branch_comp_res_i != (branch_predict_i.cf == apd_pkg::Branch) ? 1'b1 : addr_mismatch_en
+                &&  branch_comp_res_i != bp_branch_taken ? 1'b1 : bp_branch_taken && addr_mismatch_en
                 ) begin
                 // we mis-predicted the outcome
                 // if the outcome doesn't match we've got a mis-predict

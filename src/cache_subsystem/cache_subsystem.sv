@@ -91,8 +91,8 @@ module cache_subsystem
     assign l1_st_wt_en        = cpu_st_en && !uncached_addr_range_en;
     assign dc_req_valid       = l1_ld_rd_en || l1_st_wt_en;
     assign dc_inst_finish_en  = (dc_req_valid ? (dcache_req_ports_o[0].data_rvalid || dcache_req_ports_o[1].data_wgrant) : '1);// || (top_u.dut.csr_regfile_u.cycle_q == 'h8a04e);
-    assign ic_inst_finish_en  = icache_req_i.req ? icache_req_o.valid : '1;
-    assign l2_inst_finish_en  = l1_to_l2.valid ? (l1_to_l2.rw_req ? l2_to_l1.ready : l2_to_l1.valid) : '1;
+    assign ic_inst_finish_en  = (icache_req_i.req ? icache_req_o.valid : '1);// || flush_i;
+    assign l2_inst_finish_en  = (l1_to_l2.valid ? (l1_to_l2.rw_req ? l2_to_l1.ready : l2_to_l1.valid) : '1);// || (flush_i && l1_to_l2.dc_ic);
 
     logic  l1_hit_en;
     logic  l1_hit_en_last;
@@ -279,7 +279,7 @@ module cache_subsystem
     // read miss
     .l2_rm_en_o                     ( ic_l2_rm_en            ),
     .l2_rm_addr_o                   ( ic_l2_rm_addr          ),
-    .l2_valid_en_i                  ( l2_to_l1.valid && l2_to_l1.dc_ic        ),
+    .l2_valid_en_i                  ( l2_to_l1.valid && l2_to_l1.dc_ic && l2_to_l1.paddr[PLEN-1:$clog2(LINE_BYTE)] == icache_req_i.paddr[PLEN-1:$clog2(LINE_BYTE)] ),
     .l2_addr_i                      ( l2_to_l1.paddr         ),
     .l2_data_i                      ( l2_to_l1.data          ),
     // uncached

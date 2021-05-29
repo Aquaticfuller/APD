@@ -19,7 +19,10 @@ module is_stage import apd_pkg::*; #(
     input  ex2wb_t   [FU_NUM-1:0] ex2wb_i,
 
     // commit to control
-    output bp_resolve_t           resolved_branch_o
+    output bp_resolve_t           resolved_branch_o,
+
+    // commit to fetch for push and pop RAS
+    output rob2ras_commit_t       rob2ras_commit_o
 );
     
     localparam FRONTEND_ISSUE_NUM_WIDTH = apd_pkg::ISSUE_NUM ? $clog2(apd_pkg::ISSUE_NUM) : 1;
@@ -136,6 +139,8 @@ module is_stage import apd_pkg::*; #(
         .rob2rf_renaming_o ( rob2rf_renaming),
         .renaming_ready_i ( renaming_ready  ),
         // to control for branch flush
-        .resolved_branch_o ( resolved_branch_o )
+        .resolved_branch_o ( resolved_branch_o ),
+        // to frontend ras for branch predictor
+        .rob2ras_commit_o ( rob2ras_commit_o )
     );
 endmodule

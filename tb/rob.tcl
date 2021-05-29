@@ -1,18 +1,21 @@
 # Begin_DVE_Session_Save_Info
 # DVE full session
-# Saved on Wed May 26 16:47:58 2021
+# Saved on Sat May 29 16:37:21 2021
 # Designs open: 1
 #   V1: vcdplus.vpd
 # Toplevel windows open: 2
 # 	TopLevel.1
 # 	TopLevel.2
-#   Source.1: testbench.top_u.dut.is_stage_u.rob_u
-#   Wave.1: 18 signals
-#   Group count = 4
+#   Source.1: testbench.top_u.dut.frontend_u.inst_buffer_u
+#   Wave.1: 64 signals
+#   Group count = 7
 #   Group rob signal count = 6
 #   Group global signal count = 8
+#   Group btb signal count = 3
+#   Group bht signal count = 9
 #   Group Group1 signal count = 4
-#   Group Group2 signal count = 0
+#   Group Group2 signal count = 34
+#   Group Group3 signal count = 0
 # End_DVE_Session_Save_Info
 
 # DVE version: Q-2020.03-SP2_Full64
@@ -71,7 +74,7 @@ if {![gui_exist_window -window TopLevel.1]} {
 } else { 
     set TopLevel.1 TopLevel.1
 }
-gui_show_window -window ${TopLevel.1} -show_state normal -rect {{2686 139} {4910 1351}}
+gui_show_window -window ${TopLevel.1} -show_state normal -rect {{2688 123} {4912 1335}}
 
 # ToolBar settings
 gui_set_toolbar_attributes -toolbar {TimeOperations} -dock_state top
@@ -218,7 +221,7 @@ gui_sync_global -id ${TopLevel.2} -option true
 # MDI window settings
 set Wave.1 [gui_create_window -type {Wave}  -parent ${TopLevel.2}]
 gui_show_window -window ${Wave.1} -show_state maximized
-gui_update_layout -id ${Wave.1} {{show_state maximized} {dock_state undocked} {dock_on_new_line false} {child_wave_left 743} {child_wave_right 1811} {child_wave_colname 192} {child_wave_colvalue 547} {child_wave_col1 0} {child_wave_col2 1}}
+gui_update_layout -id ${Wave.1} {{show_state maximized} {dock_state undocked} {dock_on_new_line false} {child_wave_left 743} {child_wave_right 1811} {child_wave_colname 218} {child_wave_colvalue 521} {child_wave_col1 0} {child_wave_col2 1}}
 
 # End MDI window settings
 
@@ -259,29 +262,52 @@ gui_set_time_units 1ps
 # Global: Signal Groups
 gui_load_child_values {testbench.top_u.dut.is_stage_u.issue_u}
 gui_load_child_values {testbench.top_u.dut.is_stage_u.issue_u.regfile_u}
+gui_load_child_values {testbench.top_u.dut.id_stage_u}
+gui_load_child_values {testbench.top_u.dut.frontend_u}
+gui_load_child_values {testbench.top_u.dut.frontend_u.btb_u}
 
 
-set _session_group_143 rob
-gui_sg_create "$_session_group_143"
-set rob "$_session_group_143"
+set _session_group_249 rob
+gui_sg_create "$_session_group_249"
+set rob "$_session_group_249"
 
-gui_sg_addsignal -group "$_session_group_143" { testbench.top_u.dut.is_stage_u.rob_u.dispatch_entry_i testbench.top_u.dut.is_stage_u.rob_u.ex2wb_i testbench.top_u.dut.ex_stage_u.ex_ready_o testbench.top_u.dut.is_stage_u.rob_u.rob_entry_q testbench.top_u.dut.is_stage_u.rob_u.is2ex_o testbench.top_u.dut.is_stage_u.rob_u.is2ex_valid_o }
+gui_sg_addsignal -group "$_session_group_249" { testbench.top_u.dut.is_stage_u.rob_u.dispatch_entry_i testbench.top_u.dut.is_stage_u.rob_u.ex2wb_i testbench.top_u.dut.ex_stage_u.ex_ready_o testbench.top_u.dut.is_stage_u.rob_u.rob_entry_q testbench.top_u.dut.is_stage_u.rob_u.is2ex_o testbench.top_u.dut.is_stage_u.rob_u.is2ex_valid_o }
 
-set _session_group_144 global
-gui_sg_create "$_session_group_144"
-set global "$_session_group_144"
+set _session_group_250 global
+gui_sg_create "$_session_group_250"
+set global "$_session_group_250"
 
-gui_sg_addsignal -group "$_session_group_144" { testbench.top_u.dut.is_stage_u.rob_u.clk_i testbench.top_u.dut.is_stage_u.rob_u.rst_ni testbench.top_u.dut.is_stage_u.rob_u.flush_i testbench.top_u.dut.csr_regfile_u.priv_lvl_o testbench.top_u.dut.csr_regfile_u.en_translation_o testbench.top_u.dut.csr_regfile_u.en_ld_st_translation_o testbench.top_u.dut.csr_regfile_u.cycle_q testbench.top_u.dut.is_stage_u.rob_u.wb_pc }
+gui_sg_addsignal -group "$_session_group_250" { testbench.top_u.dut.is_stage_u.rob_u.clk_i testbench.top_u.dut.is_stage_u.rob_u.rst_ni testbench.top_u.dut.is_stage_u.rob_u.flush_i testbench.top_u.dut.csr_regfile_u.priv_lvl_o testbench.top_u.dut.csr_regfile_u.en_translation_o testbench.top_u.dut.csr_regfile_u.en_ld_st_translation_o testbench.top_u.dut.csr_regfile_u.cycle_q testbench.top_u.dut.is_stage_u.rob_u.wb_pc }
 
-set _session_group_145 Group1
-gui_sg_create "$_session_group_145"
-set Group1 "$_session_group_145"
+set _session_group_251 btb
+gui_sg_create "$_session_group_251"
+set btb "$_session_group_251"
 
-gui_sg_addsignal -group "$_session_group_145" { testbench.top_u.dut.is_stage_u.issue_u.regfile_u.mem testbench.top_u.dut.is_stage_u.issue_u.rob2rf_renaming_i testbench.top_u.dut.is_stage_u.issue_u.rob2rf_commit_i testbench.top_u.dut.is_stage_u.issue_u.flush_i }
+gui_sg_addsignal -group "$_session_group_251" { testbench.top_u.dut.frontend_u.fetch_addr_q testbench.top_u.dut.frontend_u.btb_u.NR_ENTRIES testbench.top_u.dut.frontend_u.btb_update }
+gui_set_radix -radix {decimal} -signals {V1:testbench.top_u.dut.frontend_u.btb_u.NR_ENTRIES}
+gui_set_radix -radix {twosComplement} -signals {V1:testbench.top_u.dut.frontend_u.btb_u.NR_ENTRIES}
 
-set _session_group_146 Group2
-gui_sg_create "$_session_group_146"
-set Group2 "$_session_group_146"
+set _session_group_252 bht
+gui_sg_create "$_session_group_252"
+set bht "$_session_group_252"
+
+gui_sg_addsignal -group "$_session_group_252" { testbench.top_u.dut.frontend_u.fetch_addr_q testbench.top_u.dut.frontend_u.bht_update testbench.top_u.dut.frontend_u.bht_prediction testbench.top_u.dut.control_u.flush_csr_q testbench.top_u.dut.control_u.flush_misbp_q testbench.top_u.dut.control_u.resolved_branch_i.target_address testbench.top_u.dut.id_stage_u.inst_decoded testbench.top_u.dut.id_stage_u.bp_addr_o testbench.top_u.dut.control_u.flush_pc_o }
+
+set _session_group_253 Group1
+gui_sg_create "$_session_group_253"
+set Group1 "$_session_group_253"
+
+gui_sg_addsignal -group "$_session_group_253" { testbench.top_u.dut.is_stage_u.issue_u.regfile_u.mem testbench.top_u.dut.is_stage_u.issue_u.rob2rf_renaming_i testbench.top_u.dut.is_stage_u.issue_u.rob2rf_commit_i testbench.top_u.dut.is_stage_u.issue_u.flush_i }
+
+set _session_group_254 Group2
+gui_sg_create "$_session_group_254"
+set Group2 "$_session_group_254"
+
+gui_sg_addsignal -group "$_session_group_254" { testbench.top_u.dut.flush_fr testbench.top_u.dut.flush_id testbench.top_u.dut.flush_idfifo testbench.top_u.dut.flush_is testbench.top_u.dut.flush_ex testbench.top_u.dut.flush_cache testbench.top_u.dut.flush_rom testbench.top_u.dut.flush_mmu testbench.top_u.dut.flush_prof testbench.top_u.dut.flush_pc testbench.top_u.dut.frontend_u.btb_prediction testbench.top_u.dut.id_stage_u.inst_decoded testbench.top_u.dut.csr_regfile_u.cycle_q testbench.top_u.dut.is_stage_u.rob_u.wb_pc testbench.top_u.dut.frontend_u.fetch_addr_q testbench.top_u.dut.id_stage_u.issue_entry_d testbench.top_u.dut.id_stage_u.inst_entry_f2d_i testbench.top_u.dut.frontend_u.inst_buffer_u.rff_rd_ptr testbench.top_u.dut.frontend_u.inst_buffer_u.rff_wr_ptr testbench.top_u.dut.frontend_u.inst_buffer_u.rff_free_cnt testbench.top_u.dut.id_stage_u.bp_addr_o testbench.top_u.dut.frontend_u.inst_buffer_u.flush_order_nextcnt testbench.top_u.dut.frontend_u.inst_buffer_u.dff_flush_order testbench.top_u.dut.frontend_u.inst_buffer_u.rd_ptr_state_q testbench.top_u.dut.frontend_u.inst_buffer_u.rd_ptr_state_d testbench.top_u.dut.id_stage_u.issue_entry_id2issue_o testbench.top_u.dut.id_stage_u.bp_id_solve {testbench.top_u.dut.id_stage_u.genblk3[0].bp_unit_u.bp_fetch_i.predict_taken} {testbench.top_u.dut.id_stage_u.genblk3[0].bp_unit_u.bp_fetch_i.valid} testbench.top_u.dut.id_stage_u.issue_entry_id2issue_o testbench.top_u.dut.id_stage_u.bp_flush_o testbench.top_u.dut.frontend_u.flush_i testbench.top_u.dut.frontend_u.inst_buffer_u.line_valid_i testbench.top_u.dut.frontend_u.inst_buffer_u.rff_free_cnt }
+
+set _session_group_255 Group3
+gui_sg_create "$_session_group_255"
+set Group3 "$_session_group_255"
 
 
 # Global: Highlighting
@@ -292,7 +318,7 @@ gui_change_stack_mode -mode list
 # Post database loading setting...
 
 # Restore C1 time
-gui_set_time -C1_only 197385000
+gui_set_time -C1_only 366225000
 
 
 
@@ -320,15 +346,15 @@ gui_change_design -id ${Hier.1} -design V1
 catch {gui_list_expand -id ${Hier.1} testbench}
 catch {gui_list_expand -id ${Hier.1} testbench.top_u}
 catch {gui_list_expand -id ${Hier.1} testbench.top_u.dut}
-catch {gui_list_expand -id ${Hier.1} testbench.top_u.dut.is_stage_u}
-catch {gui_list_select -id ${Hier.1} {testbench.top_u.dut.is_stage_u.rob_u}}
+catch {gui_list_expand -id ${Hier.1} testbench.top_u.dut.frontend_u}
+catch {gui_list_select -id ${Hier.1} {testbench.top_u.dut.frontend_u.inst_buffer_u}}
 gui_view_scroll -id ${Hier.1} -vertical -set 0
 gui_view_scroll -id ${Hier.1} -horizontal -set 0
 
 # Data 'Data.1'
 gui_list_set_filter -id ${Data.1} -list { {Buffer 1} {Input 1} {Others 1} {Linkage 1} {Output 1} {LowPower 1} {Parameter 1} {All 1} {Aggregate 1} {LibBaseMember 1} {Event 1} {Assertion 1} {Constant 1} {Interface 1} {BaseMembers 1} {Signal 1} {$unit 1} {Inout 1} {Variable 1} }
 gui_list_set_filter -id ${Data.1} -text {*}
-gui_list_show_data -id ${Data.1} {testbench.top_u.dut.is_stage_u.rob_u}
+gui_list_show_data -id ${Data.1} {testbench.top_u.dut.frontend_u.inst_buffer_u}
 gui_view_scroll -id ${Data.1} -vertical -set 0
 gui_view_scroll -id ${Data.1} -horizontal -set 0
 gui_view_scroll -id ${Hier.1} -vertical -set 0
@@ -337,8 +363,8 @@ gui_view_scroll -id ${Hier.1} -horizontal -set 0
 # Source 'Source.1'
 gui_src_value_annotate -id ${Source.1} -switch false
 gui_set_env TOGGLE::VALUEANNOTATE 0
-gui_open_source -id ${Source.1}  -replace -active testbench.top_u.dut.is_stage_u.rob_u ../src/is_stage/rob.sv
-gui_view_scroll -id ${Source.1} -vertical -set 5400
+gui_open_source -id ${Source.1}  -replace -active testbench.top_u.dut.frontend_u.inst_buffer_u ../src/frontend/inst_buffer.sv
+gui_view_scroll -id ${Source.1} -vertical -set 2718
 gui_src_set_reusable -id ${Source.1}
 
 # View 'Wave.1'
@@ -350,18 +376,44 @@ gui_list_set_height -id Wave -height 25
 set origGroupCreationState [gui_list_create_group_when_add -wave]
 gui_list_create_group_when_add -wave -disable
 gui_marker_set_ref -id ${Wave.1}  C1
-gui_wv_zoom_timerange -id ${Wave.1} 197308877 197530766
+gui_wv_zoom_timerange -id ${Wave.1} 0 565249
 gui_list_add_group -id ${Wave.1} -after {New Group} {global}
+gui_list_add_group -id ${Wave.1} -after {New Group} {btb}
+gui_list_add_group -id ${Wave.1} -after {New Group} {bht}
 gui_list_add_group -id ${Wave.1} -after {New Group} {rob}
 gui_list_add_group -id ${Wave.1} -after {New Group} {Group1}
 gui_list_add_group -id ${Wave.1} -after {New Group} {Group2}
-gui_list_collapse -id ${Wave.1} rob
-gui_list_expand -id ${Wave.1} testbench.top_u.dut.is_stage_u.issue_u.regfile_u.mem
-gui_list_expand -id ${Wave.1} {testbench.top_u.dut.is_stage_u.issue_u.regfile_u.mem[26]}
-gui_list_expand -id ${Wave.1} {testbench.top_u.dut.is_stage_u.issue_u.regfile_u.mem[20]}
-gui_list_expand -id ${Wave.1} testbench.top_u.dut.is_stage_u.issue_u.rob2rf_renaming_i
-gui_list_expand -id ${Wave.1} testbench.top_u.dut.is_stage_u.issue_u.rob2rf_commit_i
-gui_list_select -id ${Wave.1} {testbench.top_u.dut.is_stage_u.rob_u.clk_i }
+gui_list_add_group -id ${Wave.1} -after {New Group} {Group3}
+gui_list_collapse -id ${Wave.1} Group1
+gui_list_expand -id ${Wave.1} testbench.top_u.dut.frontend_u.btb_update
+gui_list_expand -id ${Wave.1} testbench.top_u.dut.frontend_u.bht_update
+gui_list_expand -id ${Wave.1} testbench.top_u.dut.id_stage_u.inst_decoded
+gui_list_expand -id ${Wave.1} {testbench.top_u.dut.id_stage_u.inst_decoded[1]}
+gui_list_expand -id ${Wave.1} {testbench.top_u.dut.id_stage_u.inst_decoded[1].bp}
+gui_list_expand -id ${Wave.1} testbench.top_u.dut.is_stage_u.rob_u.rob_entry_q
+gui_list_expand -id ${Wave.1} {testbench.top_u.dut.is_stage_u.rob_u.rob_entry_q[0]}
+gui_list_expand -id ${Wave.1} {testbench.top_u.dut.is_stage_u.rob_u.rob_entry_q[0].opcode}
+gui_list_expand -id ${Wave.1} {testbench.top_u.dut.is_stage_u.rob_u.rob_entry_q[0].opcode.bp}
+gui_list_expand -id ${Wave.1} testbench.top_u.dut.id_stage_u.inst_entry_f2d_i
+gui_list_expand -id ${Wave.1} testbench.top_u.dut.id_stage_u.inst_entry_f2d_i.issue_inst
+gui_list_expand -id ${Wave.1} {testbench.top_u.dut.id_stage_u.inst_entry_f2d_i.issue_inst[1]}
+gui_list_expand -id ${Wave.1} {testbench.top_u.dut.id_stage_u.inst_entry_f2d_i.issue_inst[0]}
+gui_list_expand -id ${Wave.1} testbench.top_u.dut.id_stage_u.issue_entry_id2issue_o
+gui_list_expand -id ${Wave.1} testbench.top_u.dut.id_stage_u.issue_entry_id2issue_o.issue_inst
+gui_list_expand -id ${Wave.1} {testbench.top_u.dut.id_stage_u.issue_entry_id2issue_o.issue_inst[1]}
+gui_list_expand -id ${Wave.1} {testbench.top_u.dut.id_stage_u.issue_entry_id2issue_o.issue_inst[1].sbe}
+gui_list_expand -id ${Wave.1} {testbench.top_u.dut.id_stage_u.issue_entry_id2issue_o.issue_inst[0]}
+gui_list_expand -id ${Wave.1} {testbench.top_u.dut.id_stage_u.issue_entry_id2issue_o.issue_inst[0].sbe}
+gui_list_expand -id ${Wave.1} {testbench.top_u.dut.id_stage_u.issue_entry_id2issue_o.issue_inst[0].sbe.bp}
+gui_list_expand -id ${Wave.1} testbench.top_u.dut.id_stage_u.bp_id_solve
+gui_list_expand -id ${Wave.1} {testbench.top_u.dut.id_stage_u.bp_id_solve[1]}
+gui_list_expand -id ${Wave.1} {testbench.top_u.dut.id_stage_u.bp_id_solve[0]}
+gui_list_select -id ${Wave.1} {testbench.top_u.dut.is_stage_u.rob_u.wb_pc testbench.top_u.dut.frontend_u.fetch_addr_q {testbench.top_u.dut.id_stage_u.inst_entry_f2d_i.issue_inst[1].addr} {testbench.top_u.dut.id_stage_u.inst_entry_f2d_i.issue_inst[1].valid} {testbench.top_u.dut.id_stage_u.inst_entry_f2d_i.issue_inst[0].addr} {testbench.top_u.dut.id_stage_u.inst_entry_f2d_i.issue_inst[0].valid} testbench.top_u.dut.frontend_u.inst_buffer_u.rff_free_cnt }
+gui_set_radix -radix enum_toggle -signal {{testbench.top_u.dut.id_stage_u.issue_entry_id2issue_o.issue_inst[0].sbe.fu}}
+gui_set_radix -radix enum_toggle -signal {{testbench.top_u.dut.id_stage_u.issue_entry_id2issue_o.issue_inst[0].sbe.op}}
+gui_set_radix -radix enum_toggle -signal {{testbench.top_u.dut.id_stage_u.issue_entry_id2issue_o.issue_inst[0].sbe.bp.cf}}
+gui_set_radix -radix enum_toggle -signal {{testbench.top_u.dut.id_stage_u.bp_id_solve[1].cf}}
+gui_set_radix -radix enum_toggle -signal {{testbench.top_u.dut.id_stage_u.bp_id_solve[0].cf}}
 gui_seek_criteria -id ${Wave.1} {Any Edge}
 
 
@@ -377,9 +429,9 @@ if { $groupExD } {
 }
 gui_list_set_filter -id ${Wave.1} -list { {Buffer 1} {Input 1} {Others 1} {Linkage 1} {Output 1} {Parameter 1} {All 1} {Aggregate 1} {LibBaseMember 1} {Event 1} {Assertion 1} {Constant 1} {Interface 1} {BaseMembers 1} {Signal 1} {$unit 1} {Inout 1} {Variable 1} }
 gui_list_set_filter -id ${Wave.1} -text {*}
-gui_list_set_insertion_bar  -id ${Wave.1} -group global  -item testbench.top_u.dut.is_stage_u.rob_u.clk_i -position below
+gui_list_set_insertion_bar  -id ${Wave.1} -group Group2  -item {testbench.top_u.dut.frontend_u.inst_buffer_u.rd_ptr_state_d[31:0]} -position below
 
-gui_marker_move -id ${Wave.1} {C1} 197385000
+gui_marker_move -id ${Wave.1} {C1} 366225000
 gui_view_scroll -id ${Wave.1} -vertical -set 0
 gui_show_grid -id ${Wave.1} -enable false
 
@@ -401,11 +453,16 @@ gui_get_drivers -session -id ${DriverLoad.1} -signal {testbench.top_u.dut.cache_
 gui_get_drivers -session -id ${DriverLoad.1} -signal testbench.top_u.dut.lsu2dc.valid -time 175625000 -starttime 175635000
 gui_get_drivers -session -id ${DriverLoad.1} -signal testbench.top_u.dut.ex_stage_u.load_store_unit_u.lsu_data_in_fun.req_valid -time 175625000 -starttime 175635000
 gui_get_drivers -session -id ${DriverLoad.1} -signal testbench.top_u.dut.cache_subsystem_u.dc_ready -time 175625000 -starttime 175635000
+gui_get_drivers -session -id ${DriverLoad.1} -signal testbench.top_u.dut.csr_regfile_u.mstatus_d -time 0 -starttime 425000
+gui_get_drivers -session -id ${DriverLoad.1} -signal testbench.top_u.dut.id_stage_u.issue_entry_d -time 23505000 -starttime 23505000
+gui_get_drivers -session -id ${DriverLoad.1} -signal {testbench.top_u.dut.frontend_u.inst_buffer_u.flush_order_nextcnt[4:0]} -time 366165000 -starttime 366225000
+gui_get_drivers -session -id ${DriverLoad.1} -signal {testbench.top_u.dut.frontend_u.inst_buffer_u.rd_ptr_state_d[31:0]} -time 366195000 -starttime 366225000
 # Restore toplevel window zorder
 # The toplevel window could be closed if it has no view/pane
 if {[gui_exist_window -window ${TopLevel.1}]} {
 	gui_set_active_window -window ${TopLevel.1}
 	gui_set_active_window -window ${Source.1}
+	gui_set_active_window -window ${DriverLoad.1}
 }
 if {[gui_exist_window -window ${TopLevel.2}]} {
 	gui_set_active_window -window ${TopLevel.2}
