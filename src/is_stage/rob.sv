@@ -209,16 +209,16 @@ import apd_pkg::*;
             issue_index = oldest_ptr_plusn[1];
         end else if(issue_valid[oldest_ptr_plusn[2]]) begin
             issue_index = oldest_ptr_plusn[2];
-        // end else if(issue_valid[3]) begin
-        //     issue_index = 3;
-        // end else if(issue_valid[4]) begin
-        //     issue_index = 4;
-        // end else if(issue_valid[5]) begin
-        //     issue_index = 5;
-        // end else if(issue_valid[6]) begin
-        //     issue_index = 6;
-        // end else if(issue_valid[7]) begin
-        //     issue_index = 7;
+
+        end else if(issue_valid[oldest_ptr_plusn[3]]) begin
+            issue_index = oldest_ptr_plusn[3];
+        end else if(issue_valid[oldest_ptr_plusn[4]]) begin
+            issue_index = oldest_ptr_plusn[4];
+        end else if(issue_valid[oldest_ptr_plusn[5]]) begin
+            issue_index = oldest_ptr_plusn[5];
+        end else if(issue_valid[oldest_ptr_plusn[6]]) begin
+            issue_index = oldest_ptr_plusn[6];
+
         end else begin
             issue_index = oldest_ptr;
         end

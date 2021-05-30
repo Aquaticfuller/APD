@@ -279,7 +279,7 @@ module cache_subsystem
     // read miss
     .l2_rm_en_o                     ( ic_l2_rm_en            ),
     .l2_rm_addr_o                   ( ic_l2_rm_addr          ),
-    .l2_valid_en_i                  ( l2_to_l1.valid && l2_to_l1.dc_ic && l2_to_l1.paddr[PLEN-1:$clog2(LINE_BYTE)] == icache_req_i.paddr[PLEN-1:$clog2(LINE_BYTE)] ),
+    .l2_valid_en_i                  ( l2_to_l1.valid && l2_to_l1.dc_ic && l2_to_l1.paddr[PLEN-1:$clog2(LINE_BYTE)] == icache_req_i.paddr[PLEN-1:$clog2(LINE_BYTE)]),
     .l2_addr_i                      ( l2_to_l1.paddr         ),
     .l2_data_i                      ( l2_to_l1.data          ),
     // uncached

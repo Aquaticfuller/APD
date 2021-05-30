@@ -777,7 +777,7 @@ module data_cache_mesi
     assign l2_rm_en_o    = (uncached_addr_range_en ? readMiss_o & ~l2_valid_en_i & ~l2_ready_i_thisinst/*& ~rff_is_l2_resp*/ /*& l2_ready_i*/
                           : (TagHit ? (((MemR_en_i | MemW_en_i) & cacheInvalid) | (MemW_en_i & cacheShared))
                           : (MemR_en_i | MemW_en_i) & (cacheInvalid | cacheShared |cacheExclusive) )
-                          | (l2_wb_en_o_last_finished & l2_ready_i_last) | (l2_rm_en_o_last & ~l2_ready_i_last)) & !in_fence;
+                          | (l2_wb_en_o_last_finished & l2_ready_i_last) | (l2_rm_en_o_last & ~l2_ready_i_last)) & !in_fence & ~dc_new_inst_en;
     assign l2_rm_addr_o  = reqAddr; 
     //
     always_ff @ (posedge clk_i or negedge rst_ni) begin

@@ -44,7 +44,7 @@ package apd_pkg;
       // D$
       DCacheWidth: 512,
       // ROB
-      ROBEntries: 4
+      ROBEntries: 8
     };
 
     localparam ISSUE_NUM = 2;
