@@ -110,11 +110,11 @@ import apd_pkg::*;
                     end
 
                 end
-                if (ZERO_REG_ZERO) begin
-                  // mem[0] <= '0;
-                  mem[0].present <= 1'b1;
-                  mem[0].value   <= '0;
-                end
+            end
+            if (ZERO_REG_ZERO) begin
+                // mem[0] <= '0;
+                mem[0].present <= 1'b1;
+                mem[0].value   <= '0;
             end
         end
     end

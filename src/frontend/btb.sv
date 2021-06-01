@@ -26,7 +26,7 @@ module btb #(
     assign update_offset_idx    = btb_update_i.pc[BTB_OFFSET_LEN + IGNORED_LSB -1 : IGNORED_LSB];
     assign update_tag           = btb_update_i.pc[riscv_pkg::VLEN - 1 : riscv_pkg::VLEN - BTB_TAG_LEN];
 
-    apd_pkg::btb_entry_t btb_q[NR_ROWS-1:0][apd_pkg::INSTR_PER_FETCH-1:0];
+    apd_pkg::btb_entry_t [NR_ROWS-1:0][apd_pkg::INSTR_PER_FETCH-1:0] btb_q;
     apd_pkg::btb_entry_t btb_update;
 
     // ---------------------
@@ -34,7 +34,9 @@ module btb #(
     // ---------------------
     for (genvar i = 0; i < apd_pkg::INSTR_PER_FETCH; i++) begin
         // check the tag
-        assign btb_prediction_o[i].valid = (btb_q[output_idx][i].tag == output_tag) ? btb_q[output_idx][i].valid : 1'b0;
+        // assign btb_prediction_o[i].valid = (btb_q[output_idx][i].tag == output_tag) ? btb_q[output_idx][i].valid : 1'b0;
+        // do not check the tag actually produce better preformance
+        assign btb_prediction_o[i].valid = btb_q[output_idx][i].valid;
         // put out prediction result
         assign btb_prediction_o[i].target_address = btb_q[output_idx][i].target_address;
     end
@@ -42,7 +44,7 @@ module btb #(
     // ---------------------
     // Update BTB
     // ---------------------
-    assign btb_update.tag            = update_tag;
+    // assign btb_update.tag            = update_tag;
     assign btb_update.valid          = btb_update_i.valid;
     assign btb_update.target_address = btb_update_i.target_address;
 

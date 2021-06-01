@@ -27,9 +27,9 @@ module is_stage import apd_pkg::*; #(
     
     localparam FRONTEND_ISSUE_NUM_WIDTH = apd_pkg::ISSUE_NUM ? $clog2(apd_pkg::ISSUE_NUM) : 1;
     
-    id_per_issue_t pick_entry;
-    logic pick_entry_valid;
-    logic is_ready;
+    id_per_issue_t [BACK_END_ISSUE_NUM-1:0] pick_entry;
+    logic          [BACK_END_ISSUE_NUM-1:0] pick_entry_valid;
+    logic          [BACK_END_ISSUE_NUM-1:0] is_ready;
     // ----------------------
     // 1. pick inst from ID2IS FIFO
     // ----------------------
@@ -81,12 +81,12 @@ module is_stage import apd_pkg::*; #(
   // --------------------------------
   // 2. read regfile, issue instruction // TODO, change it into dispatch 
   // --------------------------------
-  logic rob_ready;
-  logic renaming_ready;
-  rob_data_t  dispatch2rob;
-  logic       dispatch2rob_valid;
-  rob2rf_commit_t     rob2rf_commit;
-  rob2rf_renaming_t   rob2rf_renaming;
+  logic [BACK_END_ISSUE_NUM-1:0] rob_ready;
+  logic                          renaming_ready;
+  rob_data_t[BACK_END_ISSUE_NUM-1:0] dispatch2rob;
+  logic     [BACK_END_ISSUE_NUM-1:0] dispatch2rob_valid;
+  rob2rf_commit_t   [BACK_END_ISSUE_NUM-1:0] rob2rf_commit;
+  rob2rf_renaming_t [BACK_END_ISSUE_NUM-1:0] rob2rf_renaming;
   issue issue_u (
       .clk_i        ( clk_i             ),
       .rst_ni       ( rst_ni            ),
@@ -122,6 +122,9 @@ module is_stage import apd_pkg::*; #(
         .dispatch_entry_i ( dispatch2rob    ),
         .dispatch_entry_valid_i ( dispatch2rob_valid ),
         .rob_ready_o  ( rob_ready           ), // TODO
+        // to register file for renaming
+        .rob2rf_renaming_o ( rob2rf_renaming),
+        .renaming_ready_i ( renaming_ready  ),
 
         // ISSUE
         // to ex stage
@@ -136,8 +139,6 @@ module is_stage import apd_pkg::*; #(
         // COMMIT
         // to register file
         .rob2rf_commit_o ( rob2rf_commit    ),
-        .rob2rf_renaming_o ( rob2rf_renaming),
-        .renaming_ready_i ( renaming_ready  ),
         // to control for branch flush
         .resolved_branch_o ( resolved_branch_o ),
         // to frontend ras for branch predictor

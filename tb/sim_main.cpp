@@ -22,7 +22,7 @@
 
 
 #define CSRNUM 9
-#define SPIKE_OFFSET 6 // spike has a few instrs start from addr 0x0, overlook them
+#define SPIKE_OFFSET 5 // spike has a few instrs start from addr 0x0, overlook them
 #define STEP 0
 #define SPIKE_STEP_NUM 1000000
 #define SPIKE_DEBUG_CSR
@@ -439,7 +439,9 @@ int cosim_spike(std::vector<state_t> &reg_record, std::vector<insn_t>  &inst_rec
 
 int cosim_compare(std::vector<state_t> &reg_record, std::vector<insn_t>  &inst_record, Vtop *top, int &step_num)
 {
-    static long pc_last   = 0;
+    static long unsigned int pc_last[2]   = {0, 0};
+    long unsigned int pc_this[2]   = {top->debug_o_wb_pc_0, top->debug_o_wb_pc_1};
+    int commit_valid[2]  = {top->debug_o_wb_valid_0, top->debug_o_wb_valid_1};
     int err = 0;
     int processor_start = 0;
 
@@ -466,109 +468,113 @@ int cosim_compare(std::vector<state_t> &reg_record, std::vector<insn_t>  &inst_r
 #endif
     disassembler_t* disassembler = new disassembler_t(32);
 
-    if( (pc_last != top->debug_o_wb_pc) && top->rstn == 1 && pc_last != 0)
+    for(int i = 0; i < 2; i++)
     {
-        int r;
-        unsigned long temp_gpr = 0;
         
-        
-        fprintf(stderr, "\n\n%-4s: 0x%08x\n", "pc", top->debug_o_wb_pc);//pc from processor
-
-
-        //processor
-
-        // fprintf(stderr, "processor: 0x%016" PRIx64 " (0x%016" PRIx64 ") %s\n",
-        //          pc_last, inst_last, disassembler->disassemble(inst_last).c_str());
-        fprintf(stderr, "processor: 0x%016" PRIx64 "\n", top->debug_o_wb_pc);
-
-        for ( r = 0; r < NXPR; ++r)
+        if( (/*pc_last[i] != pc_this[i] ||*/ commit_valid[i]) && top->rstn == 1 && top->clk == 0 && pc_last[i] != 0)
         {
-            temp_gpr = (long)(top->debug_o_wb_gpr[2*r]) + ((long)(top->debug_o_wb_gpr[2*r+1]) << 32);
-            fprintf(stderr, "%-4s: 0x%016" PRIx64 "  ", xpr_name[r], temp_gpr);
-            if ((r + 1) % 4 == 0)
-            {
-                fprintf(stderr, "\n");
-            }
-        }
-
-#ifdef SPIKE_DEBUG_CSR
-        for ( r = 0; r < CSRNUM; ++r)
-        {
-            fprintf(stderr, "%-4s: 0x%016" PRIx64 "  ", csrNames[r], csrValues[r]);
-            if ((r + 1) % 4 == 0)
-            {
-                fprintf(stderr, "\n");
-            }
-        }
-#endif
-        fprintf(stderr, "\n");
-        // printf("privilege level %d (0=user, 1=superviser, 2=hyperviser, 3=machine)\n", top->priv_lvl_ver);
+            int r;
+            unsigned long temp_gpr = 0;
+            
+            
+            fprintf(stderr, "\n\n%-4s: 0x%08x\n", "pc", pc_this[i]);//pc from processor
 
 
-        // spike simulator
-        // disasm from spike
-        uint64_t bits = inst_record[step_num-1].bits() & ((1ULL << (8 * insn_length(inst_record[step_num-1].bits()))) - 1);
-        fprintf(stderr, "\nsimulator: 0x%016" PRIx64 " (0x%016" PRIx64 ") %s\n",
-                    /* pc_last*/(reg_record.begin()+step_num-1)->pc, bits, disassembler->disassemble(inst_record[step_num-1]).c_str());
+            //processor
 
+            // fprintf(stderr, "processor: 0x%016" PRIx64 " (0x%016" PRIx64 ") %s\n",
+            //          pc_last, inst_last, disassembler->disassemble(inst_last).c_str());
+            fprintf(stderr, "processor: 0x%016" PRIx64 "\n", pc_this[i]);
 
-        for ( r = 0; r < NXPR; ++r)
-        {
-            // regfile_t.h:   template <class T, size_t N, bool zero_reg> class regfile_t
-            fprintf(stderr, "%-4s: 0x%016" PRIx64 "  ", xpr_name[r], (reg_record.begin()+step_num)->XPR[r] );
-            if ((r + 1) % 4 == 0)
-            {
-                fprintf(stderr, "\n");
-            }
-        }
-
-        // if( top->debug_o_wb_pc != (reg_record.begin()+step_num-1)->pc)  // only compare pc
-        // {
-        if(!(top->debug_o_wb_pc >= 0x80000048 && top->debug_o_wb_pc <= 0x800000c0) ) // reg reset finished
-        {
             for ( r = 0; r < NXPR; ++r)
             {
-                // processor inconsistent against spike sim
                 temp_gpr = (long)(top->debug_o_wb_gpr[2*r]) + ((long)(top->debug_o_wb_gpr[2*r+1]) << 32);
-                if((temp_gpr) != ((reg_record.begin()+step_num)->XPR[r])
-                )
+                fprintf(stderr, "%-4s: 0x%016" PRIx64 "  ", xpr_name[r], temp_gpr);
+                if ((r + 1) % 4 == 0)
                 {
-                    if( 1 )
-                    {
-                        fprintf(stderr, "inconsistency found, reg:%-4s\nprocessor:0x%016llx\nspike    :0x%016llx\n",
-                                xpr_name[r], temp_gpr, unsigned((reg_record.begin()+step_num)->XPR[r]) );
-                        //err = 1;
-                        // if( !(r == 1 || r == 17 || r == 5) )
-                        {
-                            getchar();
-                        }
-                    }
-                }
-                if(unsigned(top->debug_o_wb_pc) != unsigned((reg_record.begin()+step_num-1)->pc))  // add comparing pc
-                {
-                    fprintf(stderr, "inconsistency found, reg:pc\nprocessor:0x%016llx\nspike    :0x%016llx\n",
-                            unsigned(top->debug_o_wb_pc), unsigned((reg_record.begin()+step_num-1)->pc) );
-                    //err = 1;
-                    getchar();
+                    fprintf(stderr, "\n");
                 }
             }
-            printf("step %d\n", step_num);
-        }
-        // }
 
-        pc_last = top->debug_o_wb_pc;
-        step_num++;
-        if(step_num >= SPIKE_STEP_NUM) // spike sim max
+    #ifdef SPIKE_DEBUG_CSR
+            for ( r = 0; r < CSRNUM; ++r)
+            {
+                fprintf(stderr, "%-4s: 0x%016" PRIx64 "  ", csrNames[r], csrValues[r]);
+                if ((r + 1) % 4 == 0)
+                {
+                    fprintf(stderr, "\n");
+                }
+            }
+    #endif
+            fprintf(stderr, "\n");
+            // printf("privilege level %d (0=user, 1=superviser, 2=hyperviser, 3=machine)\n", top->priv_lvl_ver);
+
+
+            // spike simulator
+            // disasm from spike
+            uint64_t bits = inst_record[step_num-1].bits() & ((1ULL << (8 * insn_length(inst_record[step_num-1].bits()))) - 1);
+            fprintf(stderr, "\nsimulator: 0x%016" PRIx64 " (0x%016" PRIx64 ") %s\n",
+                        /* pc_last*/(reg_record.begin()+step_num-1)->pc, bits, disassembler->disassemble(inst_record[step_num-1]).c_str());
+
+
+            for ( r = 0; r < NXPR; ++r)
+            {
+                // regfile_t.h:   template <class T, size_t N, bool zero_reg> class regfile_t
+                fprintf(stderr, "%-4s: 0x%016" PRIx64 "  ", xpr_name[r], (reg_record.begin()+step_num)->XPR[r] );
+                if ((r + 1) % 4 == 0)
+                {
+                    fprintf(stderr, "\n");
+                }
+            }
+
+            // if( top->debug_o_wb_pc != (reg_record.begin()+step_num-1)->pc)  // only compare pc
+            // {
+            if(!(pc_this[i] >= 0x80000048 && pc_this[i] <= 0x800000c0) ) // reg reset finished
+            {
+                for ( r = 0; r < NXPR; ++r)
+                {
+                    // processor inconsistent against spike sim
+                    temp_gpr = (long)(top->debug_o_wb_gpr[2*r]) + ((long)(top->debug_o_wb_gpr[2*r+1]) << 32);
+                    if((temp_gpr) != ((reg_record.begin()+step_num)->XPR[r])
+                    )
+                    {
+                        if( 1 )
+                        {
+                            fprintf(stderr, "inconsistency found, reg:%-4s\nprocessor:0x%016llx\nspike    :0x%016llx\n",
+                                    xpr_name[r], temp_gpr, unsigned((reg_record.begin()+step_num)->XPR[r]) );
+                            //err = 1;
+                             if( i == 1 || commit_valid[1] == 0 )
+                            {
+                                getchar();
+                            }
+                        }
+                    }
+                    if(unsigned(pc_this[i]) != unsigned((reg_record.begin()+step_num-1)->pc))  // add comparing pc
+                    {
+                        fprintf(stderr, "inconsistency found, reg:pc\nprocessor:0x%016llx\nspike    :0x%016llx\n",
+                                unsigned(pc_this[i]), unsigned((reg_record.begin()+step_num-1)->pc) );
+                        //err = 1;
+                        getchar();
+                    }
+                }
+                printf("step %d\n", step_num);
+            }
+            // }
+
+            pc_last[i] = pc_this[i];
+            step_num++;
+            if(step_num >= SPIKE_STEP_NUM) // spike sim max
+            {
+                printf("spike sim ended at %d instr, exit...\n", step_num);
+                err = 1;
+            }
+        }
+        if(pc_last[i] == 0)
         {
-            printf("spike sim ended at %d instr, exit...\n", step_num);
-            err = 1;
+            pc_last[i] = pc_this[i];
         }
     }
 
-    if(pc_last == 0)
-    {
-        pc_last = top->debug_o_wb_pc;
-    }
 
     delete disassembler;
 #if STEP

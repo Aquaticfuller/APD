@@ -9,9 +9,12 @@ import apd_pkg::*;
   
   // DISPATCH
   // from is dispatch
-  input  rob_data_t           dispatch_entry_i,
-  input  logic                dispatch_entry_valid_i,
-  output logic                rob_ready_o,
+  input  rob_data_t [BACK_END_ISSUE_NUM-1:0] dispatch_entry_i,
+  input  logic      [BACK_END_ISSUE_NUM-1:0] dispatch_entry_valid_i,
+  output logic      [BACK_END_ISSUE_NUM-1:0] rob_ready_o, // rob_ready_o[0]=1 means rob has 1 free entry, rob_ready_o[1]=1 means rob has 2 free entry...
+  // to register file for renaming
+  output rob2rf_renaming_t [BACK_END_ISSUE_NUM-1:0] rob2rf_renaming_o,
+  input  logic                                      renaming_ready_i,
 
   // ISSUE
   // to ex stage
@@ -25,9 +28,7 @@ import apd_pkg::*;
 
   // COMMIT
   // to register file
-  output rob2rf_commit_t      rob2rf_commit_o,
-  output rob2rf_renaming_t    rob2rf_renaming_o,
-  input  logic                renaming_ready_i,
+  output rob2rf_commit_t   [BACK_END_ISSUE_NUM-1:0] rob2rf_commit_o,
   // to control for branch flush
   output bp_resolve_t         resolved_branch_o,
   // to frontend ras for branch predictor
@@ -36,15 +37,16 @@ import apd_pkg::*;
 
     genvar i;
     rob_entry_t [ROB_ENTRY_NUM-1:0] rob_entry_q;
-    rob_entry_t                     rob_entry_new_d;
+    rob_entry_t [BACK_END_ISSUE_NUM-1:0] rob_entry_new_d;
     rob_entry_t [FU_NUM-1:0]        rob_entry_complete_d;
-    logic [ROB_ENTRY_NUM_INDEX-1:0] free_ptr;
-    logic [ROB_ENTRY_NUM_INDEX-1:0] oldest_ptr;
+    logic [ROB_ENTRY_NUM_INDEX-1:0] free_ptr, free_ptr_d;
+    logic [ROB_ENTRY_NUM_INDEX-1:0] oldest_ptr, oldest_ptr_d;
     logic [ROB_ENTRY_NUM_INDEX:0]   free_cnt_q, free_cnt_d, free_cnt_diff;
+    logic [BACK_END_ISSUE_NUM-1:0]  dispatch_valid;
     logic [ROB_ENTRY_NUM-1:0]       issue_valid;
     logic                           issue_valid_comb;
     logic [ROB_ENTRY_NUM_INDEX-1:0] issue_index;
-    logic commit_valid;
+    logic [BACK_END_ISSUE_NUM-1:0]  commit_valid;
     logic rob_empty_en, rob_full_en;
     logic free_ptr_inc_en;
     logic oldest_ptr_inc_en;
@@ -55,100 +57,164 @@ import apd_pkg::*;
     logic commit_a_lsu_instr_en;
     logic commit_a_lsu_instr_finish_en;
 
+    logic commit_a_misbp_instr_en;
+
     // control signals
-    assign rob_ready_o  = !rob_full_en && renaming_ready_i;
+    assign rob_ready_o[0]  = !rob_full_en && renaming_ready_i;
+    generate
+        if(BACK_END_ISSUE_NUM > 1) begin
+            for(i = 1; i < BACK_END_ISSUE_NUM; i++) begin
+                assign rob_ready_o[i]  = (free_cnt_q > i) && renaming_ready_i;
+            end
+        end
+    endgenerate
+    // assign rob_ready_o  = !rob_full_en && renaming_ready_i;
     assign rob_empty_en = free_cnt_q == ROB_ENTRY_NUM;
     assign rob_full_en  = free_cnt_q == '0;
 
     // ---------------------
     // 1. Dispatch
     // ---------------------
-    // common data bus forwarding
-    rob_entry_rs_t rs1_forwarding, rs2_forwarding;
-    always_comb begin : cdb_forwarding
-        rs1_forwarding = '{
-            present : dispatch_entry_i.operand_a.present ? 1'b1 
-                                                         : rob_entry_q[dispatch_entry_i.operand_a.tag].rd.present,
-            tag     : dispatch_entry_i.operand_a.tag,
-            operand : dispatch_entry_i.operand_a.present ? dispatch_entry_i.operand_a.value
-                                                         : rob_entry_q[dispatch_entry_i.operand_a.tag].rd.result,
-                                                    
-            rs      : dispatch_entry_i.rs1
-        };
-        rs2_forwarding = '{
-            present : dispatch_entry_i.operand_b.present ? 1'b1 
-                                                         : rob_entry_q[dispatch_entry_i.operand_b.tag].rd.present,
-            tag     : dispatch_entry_i.operand_b.tag,
-            operand : dispatch_entry_i.operand_b.present ? dispatch_entry_i.operand_b.value
-                                                         : rob_entry_q[dispatch_entry_i.operand_b.tag].rd.result,
-                                                    
-            rs      : dispatch_entry_i.rs2
-        };
+    // dispatch valid into rob_entry_q
+    generate
+        for(i = 0; i < BACK_END_ISSUE_NUM; i++) begin
+            assign dispatch_valid[i] = dispatch_entry_valid_i[i] && rob_ready_o[i];
+        end
+    endgenerate
 
-        for(int j = 0; j < FU_NUM; j++) begin
-            if(ex2wb_i[j].valid) begin 
-                for(int k = 0; k < ROB_ENTRY_NUM; k++) begin
-                    if(
-                        !dispatch_entry_i.operand_a.present
-                        && (dispatch_entry_i.operand_a.tag == ex2wb_i[j].tag)
-                    ) begin
-                        rs1_forwarding.present = 1'b1;
-                        rs1_forwarding.operand = ex2wb_i[j].data;
+    assign free_ptr_d = free_ptr + (dispatch_valid[0] && dispatch_valid[1] ? 2 : (dispatch_valid[0] ? 1 : 0));
+    
+    // common data bus forwarding
+    rob_entry_rs_t [BACK_END_ISSUE_NUM-1:0] rs1_forwarding, rs2_forwarding;
+    generate
+        for(i = 0; i < BACK_END_ISSUE_NUM; i++) begin
+            always_comb begin : cdb_forwarding
+                rs1_forwarding[i] = '{
+                    present : dispatch_entry_i[i].operand_a.present ? 1'b1 
+                                                                    : rob_entry_q[dispatch_entry_i[i].operand_a.tag].rd.present,
+                    tag     : dispatch_entry_i[i].operand_a.tag,
+                    operand : dispatch_entry_i[i].operand_a.present ? dispatch_entry_i[i].operand_a.value
+                                                                    : rob_entry_q[dispatch_entry_i[i].operand_a.tag].rd.result,
+                                                            
+                    rs      : dispatch_entry_i[i].rs1
+                };
+                rs2_forwarding[i] = '{
+                    present : dispatch_entry_i[i].operand_b.present ? 1'b1 
+                                                                    : rob_entry_q[dispatch_entry_i[i].operand_b.tag].rd.present,
+                    tag     : dispatch_entry_i[i].operand_b.tag,
+                    operand : dispatch_entry_i[i].operand_b.present ? dispatch_entry_i[i].operand_b.value
+                                                                    : rob_entry_q[dispatch_entry_i[i].operand_b.tag].rd.result,
+                                                            
+                    rs      : dispatch_entry_i[i].rs2
+                };
+
+                for(int j = 0; j < FU_NUM; j++) begin
+                    if(ex2wb_i[j].valid) begin 
+                        for(int k = 0; k < ROB_ENTRY_NUM; k++) begin
+                            if(
+                                !dispatch_entry_i[i].operand_a.present
+                                && (dispatch_entry_i[i].operand_a.tag == ex2wb_i[j].tag)
+                            ) begin
+                                rs1_forwarding[i].present = 1'b1;
+                                rs1_forwarding[i].operand = ex2wb_i[j].data;
+                            end
+                            if(
+                                !dispatch_entry_i[i].operand_b.present
+                                && (dispatch_entry_i[i].operand_b.tag == ex2wb_i[j].tag)
+                            ) begin
+                                rs2_forwarding[i].present = 1'b1;
+                                rs2_forwarding[i].operand = ex2wb_i[j].data;
+                            end
+                        end
                     end
-                    if(
-                        !dispatch_entry_i.operand_b.present
-                        && (dispatch_entry_i.operand_b.tag == ex2wb_i[j].tag)
-                    ) begin
-                        rs2_forwarding.present = 1'b1;
-                        rs2_forwarding.operand = ex2wb_i[j].data;
+                end
+
+                if(i > 0) begin // for the second instr in dual-issue, do rename forwarding when instr1 rs depends on instr0 rd
+                    for(int j = 0; j < i; j++) begin
+                        if(    dispatch_entry_i[i].rs1 == dispatch_entry_i[j].rd
+                            && dispatch_entry_i[j].rd != '0) begin
+                            rs1_forwarding[i].present = 1'b0;
+                            rs1_forwarding[i].tag     = free_ptr + j[ROB_ENTRY_NUM_INDEX-1 : 0];
+                        end
+                        if(    dispatch_entry_i[i].rs2 == dispatch_entry_i[j].rd
+                            && dispatch_entry_i[j].rd != '0) begin
+                            rs2_forwarding[i].present = 1'b0;
+                            rs2_forwarding[i].tag     = free_ptr + j[ROB_ENTRY_NUM_INDEX-1 : 0];
+                        end
                     end
                 end
             end
         end
-    end
+    endgenerate
+    
     // write to free ptr rob entry
-    assign rob_entry_new_d = '{
-        dispatched : 1'b1,
-        issued     : 1'b0, // TODO
-        opcode     : rob_entry_opcode_t'{
-                        fu      : dispatch_entry_i.fu,
-                        pc      : dispatch_entry_i.pc,
-                        operator: dispatch_entry_i.operator,
-                        is_rvc  : dispatch_entry_i.is_rvc,
-                        bp      : dispatch_entry_i.bp,
-                        imm     : dispatch_entry_i.imm,
-                        rd_en   : dispatch_entry_i.rd_en
-                    },
-        rs1        : rob_entry_rs_t'{
-                        present : rs1_forwarding.present,
-                        tag     : rs1_forwarding.tag,
-                        operand : rs1_forwarding.operand,
+    generate
+        for(i = 0; i < BACK_END_ISSUE_NUM; i++) begin
+            assign rob_entry_new_d[i] = rob_entry_t'{
+                dispatched : 1'b1,
+                issued     : 1'b0, // TODO
+                opcode     : rob_entry_opcode_t'{
+                                fu      : dispatch_entry_i[i].fu,
+                                pc      : dispatch_entry_i[i].pc,
+                                operator: dispatch_entry_i[i].operator,
+                                is_rvc  : dispatch_entry_i[i].is_rvc,
+                                bp      : dispatch_entry_i[i].bp,
+                                imm     : dispatch_entry_i[i].imm,
+                                rd_en   : dispatch_entry_i[i].rd_en
+                            },
+                rs1        : rob_entry_rs_t'{
+                                present : rs1_forwarding[i].present,
+                                tag     : rs1_forwarding[i].tag,
+                                operand : rs1_forwarding[i].operand,
 
-                        rs      : dispatch_entry_i.rs1
-                    },
-        rs2         : rob_entry_rs_t'{
-                        present : rs2_forwarding.present,
-                        tag     : rs2_forwarding.tag,
-                        operand : rs2_forwarding.operand,
+                                rs      : dispatch_entry_i[i].rs1
+                            },
+                rs2         : rob_entry_rs_t'{
+                                present : rs2_forwarding[i].present,
+                                tag     : rs2_forwarding[i].tag,
+                                operand : rs2_forwarding[i].operand,
 
-                        rs      : dispatch_entry_i.rs2
-                    },
-        rd          : rob_entry_rd_t'{
-                        completed : dispatch_entry_i.ex.valid, // do not issue instr with exception to ex, direct complete
-                        present   : 1'b0, 
-                        rd        : dispatch_entry_i.rd,
-                        result    : '0, // TODO
-                        exception : dispatch_entry_i.ex, // TODO
-                        resolved_branch: '0
-                    }
-    };
+                                rs      : dispatch_entry_i[i].rs2
+                            },
+                rd          : rob_entry_rd_t'{
+                                completed : dispatch_entry_i[i].ex.valid, // do not issue instr with exception to ex, direct complete
+                                present   : 1'b0, 
+                                rd        : dispatch_entry_i[i].rd,
+                                result    : '0, // TODO
+                                exception : dispatch_entry_i[i].ex, // TODO
+                                resolved_branch: '0
+                            }
+            };
+        end
+    endgenerate
+
     // change renaming table for rd
-    assign rob2rf_renaming_o = '{
-        valid   : dispatch_entry_valid_i & rob_ready_o,
-        rd      : dispatch_entry_i.rd,
-        tag     : free_ptr,
-        pc      : dispatch_entry_i.pc
-    };
+    logic [BACK_END_ISSUE_NUM-1:0] renaming_not_covered; // for muti-issue, if more than 1 instr share the same rd, rename as the last one
+    always_comb begin : renaming_not_covered_comb
+        renaming_not_covered = '1;
+        for(int i = 0; i < BACK_END_ISSUE_NUM; i++) begin
+            for(int j = i + 1; j < BACK_END_ISSUE_NUM; j++) begin
+                if( dispatch_entry_i[i].rd == dispatch_entry_i[j].rd 
+                    && dispatch_entry_i[j].rd_en
+                    && dispatch_valid[j]
+                    ) begin
+                    renaming_not_covered[i] = 0;
+                end
+            end
+        end 
+    end
+
+    generate
+        for(i = 0; i < BACK_END_ISSUE_NUM; i++) begin
+            assign rob2rf_renaming_o[i] = rob2rf_renaming_t'{
+                valid   : dispatch_valid[i] & renaming_not_covered[i],
+                rd      : dispatch_entry_i[i].rd,
+                tag     : free_ptr + i,
+                pc      : dispatch_entry_i[i].pc
+            };
+        end
+    endgenerate
+    
 
     // ---------------------
     // 2. Issue to EX stage
@@ -202,28 +268,44 @@ import apd_pkg::*;
             assign oldest_ptr_plusn[i] = oldest_ptr + (i[ROB_ENTRY_NUM_INDEX-1:0]+1);
         end
     endgenerate
-    always_comb begin : issue_index_comb
-        if(issue_valid[oldest_ptr_plusn[0]]) begin
-            issue_index = oldest_ptr_plusn[0];
-        end else if(issue_valid[oldest_ptr_plusn[1]]) begin
-            issue_index = oldest_ptr_plusn[1];
-        end else if(issue_valid[oldest_ptr_plusn[2]]) begin
-            issue_index = oldest_ptr_plusn[2];
 
-        end else if(issue_valid[oldest_ptr_plusn[3]]) begin
-            issue_index = oldest_ptr_plusn[3];
-        end else if(issue_valid[oldest_ptr_plusn[4]]) begin
-            issue_index = oldest_ptr_plusn[4];
-        end else if(issue_valid[oldest_ptr_plusn[5]]) begin
-            issue_index = oldest_ptr_plusn[5];
-        end else if(issue_valid[oldest_ptr_plusn[6]]) begin
-            issue_index = oldest_ptr_plusn[6];
-
+    generate
+        if(ROB_ENTRY_NUM == 4) begin
+            always_comb begin : issue_index_comb
+                if(issue_valid[oldest_ptr_plusn[0]]) begin
+                    issue_index = oldest_ptr_plusn[0];
+                end else if(issue_valid[oldest_ptr_plusn[1]]) begin
+                    issue_index = oldest_ptr_plusn[1];
+                end else if(issue_valid[oldest_ptr_plusn[2]]) begin
+                    issue_index = oldest_ptr_plusn[2];
+                end else begin
+                    issue_index = oldest_ptr;
+                end
+            end
         end else begin
-            issue_index = oldest_ptr;
-        end
-    end
+            always_comb begin : issue_index_comb
+                if(issue_valid[oldest_ptr_plusn[0]]) begin
+                    issue_index = oldest_ptr_plusn[0];
+                end else if(issue_valid[oldest_ptr_plusn[1]]) begin
+                    issue_index = oldest_ptr_plusn[1];
+                end else if(issue_valid[oldest_ptr_plusn[2]]) begin
+                    issue_index = oldest_ptr_plusn[2];
 
+                end else if(issue_valid[oldest_ptr_plusn[3]]) begin
+                    issue_index = oldest_ptr_plusn[3];
+                end else if(issue_valid[oldest_ptr_plusn[4]]) begin
+                    issue_index = oldest_ptr_plusn[4];
+                end else if(issue_valid[oldest_ptr_plusn[5]]) begin
+                    issue_index = oldest_ptr_plusn[5];
+                end else if(issue_valid[oldest_ptr_plusn[6]]) begin
+                    issue_index = oldest_ptr_plusn[6];
+
+                end else begin
+                    issue_index = oldest_ptr;
+                end
+            end
+        end
+    endgenerate
     // output to ex
     logic [FU_NUM-1:0] issue_fu_valid; // ALU 0, MULT 1, BRANCH 2, LSU 3, CSR 4
     always_comb begin : fu_select
@@ -350,6 +432,14 @@ import apd_pkg::*;
     assign commit_a_csr_instr_finish_en = commit_a_csr_instr_en & ex_ready_i.csr_ready;
 
     // operate a lsu instr when commit it
+    // logic a_dispatched;
+    // logic a_fu;
+    // logic a_ex;
+    // logic[38:0] a_pc;
+    // assign a_dispatched = rob_entry_q[0].dispatched;
+    // assign a_fu = rob_entry_q[0].opcode.fu inside { LOAD, STORE };
+    // assign a_ex = ~rob_entry_q[0].rd.exception.valid;
+    // assign a_pc = rob_entry_q[0].opcode.pc;
     assign commit_a_lsu_instr_en = rob_entry_q[oldest_ptr].dispatched & ~flush_i &
                                     (
                                         rob_entry_q[oldest_ptr].opcode.fu inside { LOAD, STORE }    // lsu instr
@@ -363,49 +453,71 @@ import apd_pkg::*;
                                         & (ex2wb_i[FU_NUM-2].tag == oldest_ptr)
                                         )
                                     );
+    // the earliest instr to commit is a mis-predicted branch
+    assign commit_a_misbp_instr_en  = commit_valid[0] 
+                                    && rob_entry_q[oldest_ptr].rd.resolved_branch.valid
+                                    && rob_entry_q[oldest_ptr].rd.resolved_branch.is_mispredict;
 
     // judge commit valid on oldest ptr
-    assign commit_valid = rob_entry_q[oldest_ptr].dispatched 
-                        & (rob_entry_q[oldest_ptr].issued | commit_a_csr_instr_finish_en | commit_a_lsu_instr_finish_en)
-                        & rob_entry_q[oldest_ptr].rs1.present
-                        & rob_entry_q[oldest_ptr].rs2.present
-                        & (rob_entry_q[oldest_ptr].rd.completed | commit_a_csr_instr_finish_en | commit_a_lsu_instr_finish_en)
-                        & (~rob_entry_q[oldest_ptr].rd.exception.valid | commit_a_csr_instr_finish_en | commit_a_lsu_instr_finish_en)
-                        & ~flush_i;
+    assign commit_valid[0] = rob_entry_q[oldest_ptr].dispatched 
+                                    & (rob_entry_q[oldest_ptr].issued | commit_a_csr_instr_finish_en | commit_a_lsu_instr_finish_en)
+                                    & rob_entry_q[oldest_ptr].rs1.present
+                                    & rob_entry_q[oldest_ptr].rs2.present
+                                    & (rob_entry_q[oldest_ptr].rd.completed | commit_a_csr_instr_finish_en | commit_a_lsu_instr_finish_en)
+                                    & (~rob_entry_q[oldest_ptr].rd.exception.valid | commit_a_csr_instr_finish_en | commit_a_lsu_instr_finish_en)
+                                    & ~flush_i;
+    generate
+        for(i = 1; i < BACK_END_ISSUE_NUM; i++) begin // do not commit if the earlier instr to commit is a CSR or LSU or mispredicted BRANCH/JUMP
+            assign commit_valid[i] = rob_entry_q[oldest_ptr+i[ROB_ENTRY_NUM_INDEX-1:0]].dispatched 
+                                    & rob_entry_q[oldest_ptr+i[ROB_ENTRY_NUM_INDEX-1:0]].issued
+                                    & rob_entry_q[oldest_ptr+i[ROB_ENTRY_NUM_INDEX-1:0]].rs1.present
+                                    & rob_entry_q[oldest_ptr+i[ROB_ENTRY_NUM_INDEX-1:0]].rs2.present
+                                    & rob_entry_q[oldest_ptr+i[ROB_ENTRY_NUM_INDEX-1:0]].rd.completed
+                                    & ~(rob_entry_q[oldest_ptr+i[ROB_ENTRY_NUM_INDEX-1:0]].rd.exception.valid | commit_a_csr_instr_en | commit_a_lsu_instr_en | commit_a_misbp_instr_en)
+                                    & ~flush_i
+                                    & commit_valid[0];
+        end
+    endgenerate
+
+    assign oldest_ptr_d = commit_valid[0] && commit_valid[1] ? oldest_ptr_plusn[1] : (commit_valid[0] ? oldest_ptr_plusn[0] : oldest_ptr);
 
     // output to register to write back, also do forwarding when CSR operation && LOAD operation need to write gpr
-    always_comb begin : rob2regfile_comb
-        rob2rf_commit_o   = '0;
-        resolved_branch_o = '0;
-        if((commit_valid && (!rob_empty_en))) begin
-            rob2rf_commit_o = '{
-                wb_valid    :  (        rob_entry_q[oldest_ptr].rd.present 
-                                    || (
-                                            commit_a_csr_instr_finish_en 
-                                        &&  rob_entry_q[oldest_ptr].opcode.rd_en
-                                        &&  !rob_entry_q[oldest_ptr].rd.exception.valid
-                                        &&  !ex2wb_i[FU_NUM-1].ex.valid
-                                        ) 
-                                    || (
-                                            commit_a_lsu_instr_finish_en
-                                        &&  rob_entry_q[oldest_ptr].opcode.rd_en
-                                        &&  !rob_entry_q[oldest_ptr].rd.exception.valid
-                                        &&  !ex2wb_i[FU_NUM-2].ex.valid
-                                        )
-                                ) 
-                            && !rob_entry_q[oldest_ptr].rd.exception.valid,
-                wb_data     :  (    commit_a_csr_instr_finish_en ? ex2wb_i[FU_NUM-1].data 
-                                :   commit_a_lsu_instr_finish_en ? ex2wb_i[FU_NUM-2].data 
-                                :   rob_entry_q[oldest_ptr].rd.result
-                                ),
-                wb_rd       : rob_entry_q[oldest_ptr].rd.rd,
 
-                pc          : rob_entry_q[oldest_ptr].opcode.pc,
-                tag         : oldest_ptr
-            };
-            resolved_branch_o = rob_entry_q[oldest_ptr].rd.resolved_branch;
+    always_comb begin : rob2regfile_comb
+        resolved_branch_o    = '0;
+        for(int i = 0; i < BACK_END_ISSUE_NUM; i++) begin
+            rob2rf_commit_o[i]   = '0;
+            if((commit_valid[i] && (!rob_empty_en))) begin
+                rob2rf_commit_o[i] = rob2rf_commit_t'{
+                    wb_valid    :  (        rob_entry_q[oldest_ptr+i[ROB_ENTRY_NUM_INDEX-1:0]].rd.present 
+                                        || (
+                                                commit_a_csr_instr_finish_en 
+                                            &&  rob_entry_q[oldest_ptr+i[ROB_ENTRY_NUM_INDEX-1:0]].opcode.rd_en
+                                            &&  !rob_entry_q[oldest_ptr+i[ROB_ENTRY_NUM_INDEX-1:0]].rd.exception.valid
+                                            &&  !ex2wb_i[FU_NUM-1].ex.valid
+                                            ) 
+                                        || (
+                                                commit_a_lsu_instr_finish_en
+                                            &&  rob_entry_q[oldest_ptr+i[ROB_ENTRY_NUM_INDEX-1:0]].opcode.rd_en
+                                            &&  !rob_entry_q[oldest_ptr+i[ROB_ENTRY_NUM_INDEX-1:0]].rd.exception.valid
+                                            &&  !ex2wb_i[FU_NUM-2].ex.valid
+                                            )
+                                    ) 
+                                && !rob_entry_q[oldest_ptr+i[ROB_ENTRY_NUM_INDEX-1:0]].rd.exception.valid,
+                    wb_data     :  (    commit_a_csr_instr_finish_en ? ex2wb_i[FU_NUM-1].data 
+                                    :   commit_a_lsu_instr_finish_en ? ex2wb_i[FU_NUM-2].data 
+                                    :   rob_entry_q[oldest_ptr+i[ROB_ENTRY_NUM_INDEX-1:0]].rd.result
+                                    ),
+                    wb_rd       : rob_entry_q[oldest_ptr+i[ROB_ENTRY_NUM_INDEX-1:0]].rd.rd,
+
+                    pc          : rob_entry_q[oldest_ptr+i[ROB_ENTRY_NUM_INDEX-1:0]].opcode.pc,
+                    tag         : oldest_ptr+i[ROB_ENTRY_NUM_INDEX-1:0]
+                };
+                resolved_branch_o = rob_entry_q[oldest_ptr+i[ROB_ENTRY_NUM_INDEX-1:0]].rd.resolved_branch;
+            end
         end
     end
+
 
     // output to frontend RAS for branch predictor
     logic is_call;
@@ -418,7 +530,7 @@ import apd_pkg::*;
                      && rob_entry_q[oldest_ptr].rs1.rs != rob_entry_q[oldest_ptr].rd.rd;
 
     assign rob2ras_commit_o = rob2ras_commit_t'{
-            valid           : commit_valid && !rob_empty_en,
+            valid           : commit_valid[0] && !rob_empty_en,
             is_call         : is_call,
             is_ret          : is_ret,
             target_address  : is_call ? rob_entry_q[oldest_ptr].rd.result 
@@ -428,6 +540,7 @@ import apd_pkg::*;
     // ---------------------
     // rob_entry_q ff update
     // ---------------------
+    logic [BACK_END_ISSUE_NUM-1:0][ROB_ENTRY_NUM_INDEX-1:0] a_index; // for verilator, or it would operate weirdly
     always_ff @(posedge clk_i or negedge rst_ni) begin : rob_entry_q_update
         if(!rst_ni) begin
             rob_entry_q <= '0;
@@ -437,9 +550,15 @@ import apd_pkg::*;
             end
         end else begin
             // 1. Dispatch
-            if(free_ptr_inc_en) begin
-                rob_entry_q[free_ptr] <= rob_entry_new_d;
+            for(int i = 0; i < BACK_END_ISSUE_NUM; i++) begin
+                if(dispatch_valid[i]) begin
+                    a_index[i] = free_ptr[ROB_ENTRY_NUM_INDEX-1:0]+i[ROB_ENTRY_NUM_INDEX-1:0];
+                    rob_entry_q[a_index[i]] <= rob_entry_new_d[i];
+                end
             end
+            // if(free_ptr_inc_en) begin
+            //     rob_entry_q[free_ptr] <= rob_entry_new_d;
+            // end
             // 2. Issue
             if(issue_valid_comb && (!rob_empty_en)) begin
                 rob_entry_q[issue_index].issued <= 1'b1;
@@ -481,8 +600,10 @@ import apd_pkg::*;
                 end
             end
             // 4. Commit
-            if(oldest_ptr_inc_en) begin
-                rob_entry_q[oldest_ptr].dispatched <= 1'b0;
+            for(int i = 0; i < BACK_END_ISSUE_NUM; i++) begin
+                if(commit_valid[i] && (!rob_empty_en)) begin
+                    rob_entry_q[oldest_ptr+i[ROB_ENTRY_NUM_INDEX-1:0]].dispatched <= 1'b0;
+                end
             end
         end
     end
@@ -490,8 +611,8 @@ import apd_pkg::*;
     // ---------------------
     // free/oldest ptr, free_cnt ff update
     // ---------------------
-    assign free_ptr_inc_en      = dispatch_entry_valid_i && rob_ready_o;
-    assign oldest_ptr_inc_en    = commit_valid && (!rob_empty_en);
+    assign free_ptr_inc_en      = dispatch_valid[0];
+    assign oldest_ptr_inc_en    = commit_valid[0] && (!rob_empty_en);
 
     always_ff @(posedge clk_i or negedge rst_ni) begin : free_ptr_update
         if(!rst_ni) begin
@@ -499,7 +620,7 @@ import apd_pkg::*;
         end else if(flush_i) begin
             free_ptr    <= '0;
         end else if(free_ptr_inc_en) begin
-            free_ptr    <= free_ptr + 1;
+            free_ptr    <= free_ptr_d;
         end
     end
 
@@ -509,13 +630,30 @@ import apd_pkg::*;
         end else if(flush_i) begin
             oldest_ptr  <= '0;
         end else if(oldest_ptr_inc_en) begin
-            oldest_ptr  <= oldest_ptr_plusn[0];
+            oldest_ptr  <= oldest_ptr_d;
         end
     end
 
-    assign free_cnt_diff = free_ptr_inc_en & oldest_ptr_inc_en ? '0
-                         : (free_ptr_inc_en ? -1 : 1);
-    assign free_cnt_d = free_cnt_q + free_cnt_diff;
+    // assign free_cnt_diff = free_ptr_inc_en & oldest_ptr_inc_en ? '0
+    //                      : (free_ptr_inc_en ? -1 : 1);
+
+    always_comb begin : free_cnt_diff_comb
+        case({commit_valid[0], commit_valid[1], dispatch_valid[0], dispatch_valid[1]})
+            4'b0001,
+            4'b0010,
+            4'b0111,
+            4'b1011: free_cnt_diff = -1;
+            4'b0011: free_cnt_diff = -2;
+            4'b0100,
+            4'b1000,
+            4'b1101,
+            4'b1110: free_cnt_diff = 1;
+            4'b1100: free_cnt_diff = 2;
+            default: free_cnt_diff = 0;
+        endcase
+    end
+
+    assign free_cnt_d       = free_cnt_q + free_cnt_diff;
     
     always_ff @(posedge clk_i or negedge rst_ni) begin : cnt_update
         if(!rst_ni) begin
@@ -542,12 +680,19 @@ import apd_pkg::*;
     
     //synthesis translate_on
 
-    logic [riscv_pkg::VLEN-1:0] wb_pc;
+    logic [BACK_END_ISSUE_NUM-1:0][riscv_pkg::VLEN-1:0] wb_pc;
+    logic [BACK_END_ISSUE_NUM-1:0]                      commit_valid_q;
     always_ff @(posedge clk_i or negedge rst_ni) begin
-        if(!rst_ni) begin
-            wb_pc <= 'h80000000;
-        end else if(oldest_ptr_inc_en) begin
-            wb_pc <= rob_entry_q[oldest_ptr].opcode.pc;
+        for(int i = 0; i < BACK_END_ISSUE_NUM; i++) begin
+            if(!rst_ni) begin
+                wb_pc[i] <= 'h80000000;
+                commit_valid_q[i] <= 0;
+            end else if(commit_valid[i]) begin
+                wb_pc[i] <= rob_entry_q[oldest_ptr+i[ROB_ENTRY_NUM_INDEX-1:0]].opcode.pc;
+                commit_valid_q[i] <= 1;
+            end else begin
+                commit_valid_q[i] <= 0;
+            end
         end
     end
 

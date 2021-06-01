@@ -44,11 +44,11 @@ package apd_pkg;
       // D$
       DCacheWidth: 512,
       // ROB
-      ROBEntries: 8
+      ROBEntries: 4
     };
 
     localparam ISSUE_NUM = 2;
-    localparam BACK_END_ISSUE_NUM = 1;
+    localparam BACK_END_ISSUE_NUM = 2;
     
     // ROB
     parameter ROB_ENTRY_NUM         = ApdDefaultConfig.ROBEntries;
@@ -162,7 +162,7 @@ package apd_pkg;
 
     typedef struct packed {
         logic                       valid;
-        logic [BTB_TAG_LEN - 1:0]   tag;
+        // logic [BTB_TAG_LEN - 1:0]   tag;
         logic [riscv_pkg::VLEN-1:0] target_address;
     } btb_entry_t;
 
@@ -377,7 +377,7 @@ package apd_pkg;
     
     localparam NR_SB_ENTRIES = 8; // number of scoreboard entries
     localparam TRANS_ID_BITS = $clog2(NR_SB_ENTRIES); // depending on the number of scoreboard entries we need that many bits                      
-    localparam REG_ADDR_SIZE = 6;
+    localparam REG_ADDR_SIZE = 5;
     
     typedef struct packed {
         logic [riscv_pkg::VLEN-1:0]   pc;            // PC of instruction

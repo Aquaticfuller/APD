@@ -17,10 +17,12 @@ import apd_pkg::*;
     output [riscv_pkg::VLEN-1:0] bp_addr_o
 );
     logic is_unconditional_jump_en;
+    logic is_conditional_jump_en;
     logic is_ret;
     logic use_ras;
     
     assign is_unconditional_jump_en = bp_decoder_i.cf inside { Jump, JumpR };
+    assign is_conditional_jump_en   = bp_decoder_i.cf inside { Branch };
     assign is_ret   =   bp_decoder_i.cf inside { JumpR } 
                     &&  rs1_i inside {5'd1, 5'd5}
                     &&  rs1_i != rd_i;
@@ -28,9 +30,14 @@ import apd_pkg::*;
     assign use_ras  = is_ret && ras_i.valid;
 
     assign bp_o = '{
-        cf              :     use_ras ? Return 
-                            : (((bp_fetch_i.predict_taken && bp_fetch_i.bht_valid) || is_unconditional_jump_en) 
-                              && bp_fetch_i.btb_valid) ? bp_decoder_i.cf : NoCF, 
+        cf              :     // have the jump direction: ret
+                              use_ras ? Return // is is_ret, use ras
+                              // predict the jump direction: branch / have the jump direction: unconditional jump 
+                            : (((bp_fetch_i.predict_taken && bp_fetch_i.bht_valid) || is_unconditional_jump_en) && bp_fetch_i.btb_valid) ? bp_decoder_i.cf 
+                              // not have/predict the jump direction, but know it is a branch and have btb valid, static predict: taken
+                            // : is_conditional_jump_en && bp_fetch_i.btb_valid ? bp_decoder_i.cf
+                              // it is not a jump / no btb predition jump
+                            : NoCF, 
         predict_address : use_ras ? ras_i.ra : bp_fetch_i.predict_address
     };
     assign bp_flush_o   = !bp_o.cf inside {NoCF} && instr_valid_i;

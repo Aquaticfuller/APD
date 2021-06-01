@@ -135,7 +135,7 @@ verilator_spike:
 verilator_run:
 	-mkdir logs
 	make -j$(JOBS) -C ./test_program/benchmarks
-	cd obj_dir/ && ./$(TOP_NAME) ../$(BIN_PATH)   #../test_program/isa_2/isa_verilator/rv64uc-p-rvc  # +trace 
+	cd obj_dir/ && ./$(TOP_NAME) ../$(BIN_PATH) # +trace 
 
 
 

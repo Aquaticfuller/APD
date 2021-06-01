@@ -15,7 +15,10 @@ module testbench
 //
 //    output logic             rd_en,
 //    output logic             wr_en,
-    output logic [39-1:0]    debug_o_wb_pc,
+    output logic [39-1:0]    debug_o_wb_pc_0,
+    output logic [39-1:0]    debug_o_wb_pc_1,
+    output logic             debug_o_wb_valid_0,
+    output logic             debug_o_wb_valid_1,
     output logic [31:0]      exit_verilator
 `endif
 
@@ -320,7 +323,10 @@ initial begin
     $display("%t Get image_f %s", $time, image_f);
 end
 
-assign debug_o_wb_pc  = top_u.dut.is_stage_u.rob_u.wb_pc;
+assign debug_o_wb_pc_0  = top_u.dut.is_stage_u.rob_u.wb_pc[0];
+assign debug_o_wb_pc_1  = top_u.dut.is_stage_u.rob_u.wb_pc[1];
+assign debug_o_wb_valid_0 = top_u.dut.is_stage_u.rob_u.commit_valid_q[0];
+assign debug_o_wb_valid_1 = top_u.dut.is_stage_u.rob_u.commit_valid_q[1];
 assign if_pc = top_u.dut.frontend_u.fetch_addr_q;
 `ifndef LAB_TEST2
 `ifndef VCS
