@@ -35,7 +35,7 @@ import apd_pkg::*;
   output rob2ras_commit_t     rob2ras_commit_o
 );
 
-    genvar i;
+    genvar i, j;
     rob_entry_t [ROB_ENTRY_NUM-1:0] rob_entry_q;
     rob_entry_t [BACK_END_ISSUE_NUM-1:0] rob_entry_new_d;
     rob_entry_t [FU_NUM-1:0]        rob_entry_complete_d;
@@ -43,9 +43,14 @@ import apd_pkg::*;
     logic [ROB_ENTRY_NUM_INDEX-1:0] oldest_ptr, oldest_ptr_d;
     logic [ROB_ENTRY_NUM_INDEX:0]   free_cnt_q, free_cnt_d, free_cnt_diff;
     logic [BACK_END_ISSUE_NUM-1:0]  dispatch_valid;
+
     logic [ROB_ENTRY_NUM-1:0]       issue_valid;
-    logic                           issue_valid_comb;
-    logic [ROB_ENTRY_NUM_INDEX-1:0] issue_index;
+    logic [ROB_ENTRY_NUM-1:0]       issue_valid_reordered; // reorder the make the oldest inster on the top
+    logic [ROB2EX_ISSUE_NUM-1:0]    issue_valid_comb;
+    logic [ROB2EX_ISSUE_NUM-1:0][ROB_ENTRY_NUM_INDEX-1:0] issue_index;
+    logic [ROB2EX_ISSUE_NUM-1:0][FU_NUM-1:0]              issue_fu_select;
+    logic [FU_NUM-1:0]                                    issue_fu_valid; // ALU 0, MULT 1, BRANCH 2, LSU 3, CSR 4
+    
     logic [BACK_END_ISSUE_NUM-1:0]  commit_valid;
     logic rob_empty_en, rob_full_en;
     logic free_ptr_inc_en;
@@ -254,129 +259,258 @@ import apd_pkg::*;
     // issue index select
     generate
         for(i = 0; i < ROB_ENTRY_NUM; i++) begin
-            assign issue_valid[i] =  rob_entry_q[i].dispatched
-                                  & ~rob_entry_q[i].issued
-                                  &  rob_entry_q[i].rs1.present
-                                  &  rob_entry_q[i].rs2.present
-                                  &  issue_fu_ready[i]
-                                  & ~(rob_entry_q[i].opcode.fu inside { LOAD, STORE });  
+            assign issue_valid[i]   =  rob_entry_q[i].dispatched
+                                    & ~rob_entry_q[i].issued
+                                    &  rob_entry_q[i].rs1.present
+                                    &  rob_entry_q[i].rs2.present
+                                    &  issue_fu_ready[i]
+                                    & ~(rob_entry_q[i].opcode.fu inside { LOAD, STORE });  
+        end
+    endgenerate
+
+
+    generate
+        for(i = 0; i < ROB_ENTRY_NUM; i++) begin
+            assign issue_valid_reordered[i] = issue_valid[oldest_ptr_plusn[i]] & !flush_i;
         end
     endgenerate
     
-    assign issue_valid_comb = (|issue_valid) && !flush_i;
+    // assign issue_valid_comb = (|issue_valid) && !flush_i;
 
-    // always_comb begin : issue_index_comb
-    //     priority case(issue_valid)
-    //         8'b???????1: begin issue_index = 0; end
-    //         8'b??????1?: begin issue_index = 1; end
-    //         8'b?????1??: begin issue_index = 2; end
-    //         8'b????1???: begin issue_index = 3; end
-    //         8'b???1????: begin issue_index = 4; end
-    //         8'b??1?????: begin issue_index = 5; end
-    //         8'b?1??????: begin issue_index = 6; end
-    //         default:     begin issue_index = 7; end
-    //     endcase
-    // end
+    // generate
+    //     if(ROB_ENTRY_NUM == 4) begin
+    //         always_comb begin : issue_index_comb
+    //             if(issue_valid[oldest_ptr_plusn[1]]) begin
+    //                 issue_index = oldest_ptr_plusn[1];
+    //             end else if(issue_valid[oldest_ptr_plusn[2]]) begin
+    //                 issue_index = oldest_ptr_plusn[2];
+    //             end else if(issue_valid[oldest_ptr_plusn[3]]) begin
+    //                 issue_index = oldest_ptr_plusn[3];
+    //             end else begin
+    //                 issue_index = oldest_ptr;
+    //             end
+    //         end
+    //     end else begin
+    //         always_comb begin : issue_index_comb
+    //             if(issue_valid[oldest_ptr_plusn[1]]) begin
+    //                 issue_index = oldest_ptr_plusn[1];
+    //             end else if(issue_valid[oldest_ptr_plusn[2]]) begin
+    //                 issue_index = oldest_ptr_plusn[2];
+    //             end else if(issue_valid[oldest_ptr_plusn[3]]) begin
+    //                 issue_index = oldest_ptr_plusn[3];
 
+    //             end else if(issue_valid[oldest_ptr_plusn[4]]) begin
+    //                 issue_index = oldest_ptr_plusn[4];
+    //             end else if(issue_valid[oldest_ptr_plusn[5]]) begin
+    //                 issue_index = oldest_ptr_plusn[5];
+    //             end else if(issue_valid[oldest_ptr_plusn[6]]) begin
+    //                 issue_index = oldest_ptr_plusn[6];
+    //             end else if(issue_valid[oldest_ptr_plusn[7]]) begin
+    //                 issue_index = oldest_ptr_plusn[7];
 
-    generate
-        if(ROB_ENTRY_NUM == 4) begin
-            always_comb begin : issue_index_comb
-                if(issue_valid[oldest_ptr_plusn[1]]) begin
-                    issue_index = oldest_ptr_plusn[1];
-                end else if(issue_valid[oldest_ptr_plusn[2]]) begin
-                    issue_index = oldest_ptr_plusn[2];
-                end else if(issue_valid[oldest_ptr_plusn[3]]) begin
-                    issue_index = oldest_ptr_plusn[3];
-                end else begin
-                    issue_index = oldest_ptr;
-                end
+    //             end else begin
+    //                 issue_index = oldest_ptr;
+    //             end
+    //         end
+    //     end
+    // endgenerate
+    // -------------------------------------------
+    // auto generated mux by rob_issue_gen.c
+    // -------------------------------------------
+    always_comb begin : issue_valid_reordered_select_comb
+        unique case(issue_valid_reordered)
+            4'b0: begin
+                issue_valid_comb[0] = 0;
+                issue_valid_comb[1] = 0;
             end
-        end else begin
-            always_comb begin : issue_index_comb
-                if(issue_valid[oldest_ptr_plusn[1]]) begin
-                    issue_index = oldest_ptr_plusn[1];
-                end else if(issue_valid[oldest_ptr_plusn[2]]) begin
-                    issue_index = oldest_ptr_plusn[2];
-                end else if(issue_valid[oldest_ptr_plusn[3]]) begin
-                    issue_index = oldest_ptr_plusn[3];
+            4'b1: begin
+                issue_valid_comb[0] = 1;
+                issue_index[0]      = oldest_ptr_plusn[0];
+                issue_valid_comb[1] = 0;
+            end
+            4'b10: begin
+                issue_valid_comb[0] = 1;
+                issue_index[0]      = oldest_ptr_plusn[1];
+                issue_valid_comb[1] = 0;
+            end
+            4'b11: begin
+                issue_valid_comb[0] = 1;
+                issue_index[0]      = oldest_ptr_plusn[0];
+                issue_valid_comb[1] = 1;
+                issue_index[1]      = oldest_ptr_plusn[1];
+            end
+            4'b100: begin
+                issue_valid_comb[0] = 1;
+                issue_index[0]      = oldest_ptr_plusn[2];
+                issue_valid_comb[1] = 0;
+            end
+            4'b101: begin
+                issue_valid_comb[0] = 1;
+                issue_index[0]      = oldest_ptr_plusn[0];
+                issue_valid_comb[1] = 1;
+                issue_index[1]      = oldest_ptr_plusn[2];
+            end
+            4'b110: begin
+                issue_valid_comb[0] = 1;
+                issue_index[0]      = oldest_ptr_plusn[1];
+                issue_valid_comb[1] = 1;
+                issue_index[1]      = oldest_ptr_plusn[2];
+            end
+            4'b111: begin
+                issue_valid_comb[0] = 1;
+                issue_index[0]      = oldest_ptr_plusn[0];
+                issue_valid_comb[1] = 1;
+                issue_index[1]      = oldest_ptr_plusn[1];
+            end
+            4'b1000: begin
+                issue_valid_comb[0] = 1;
+                issue_index[0]      = oldest_ptr_plusn[3];
+                issue_valid_comb[1] = 0;
+            end
+            4'b1001: begin
+                issue_valid_comb[0] = 1;
+                issue_index[0]      = oldest_ptr_plusn[0];
+                issue_valid_comb[1] = 1;
+                issue_index[1]      = oldest_ptr_plusn[3];
+            end
+            4'b1010: begin
+                issue_valid_comb[0] = 1;
+                issue_index[0]      = oldest_ptr_plusn[1];
+                issue_valid_comb[1] = 1;
+                issue_index[1]      = oldest_ptr_plusn[3];
+            end
+            4'b1011: begin
+                issue_valid_comb[0] = 1;
+                issue_index[0]      = oldest_ptr_plusn[0];
+                issue_valid_comb[1] = 1;
+                issue_index[1]      = oldest_ptr_plusn[1];
+            end
+            4'b1100: begin
+                issue_valid_comb[0] = 1;
+                issue_index[0]      = oldest_ptr_plusn[2];
+                issue_valid_comb[1] = 1;
+                issue_index[1]      = oldest_ptr_plusn[3];
+            end
+            4'b1101: begin
+                issue_valid_comb[0] = 1;
+                issue_index[0]      = oldest_ptr_plusn[0];
+                issue_valid_comb[1] = 1;
+                issue_index[1]      = oldest_ptr_plusn[2];
+            end
+            4'b1110: begin
+                issue_valid_comb[0] = 1;
+                issue_index[0]      = oldest_ptr_plusn[1];
+                issue_valid_comb[1] = 1;
+                issue_index[1]      = oldest_ptr_plusn[2];
+            end
+            4'b1111: begin
+                issue_valid_comb[0] = 1;
+                issue_index[0]      = oldest_ptr_plusn[0];
+                issue_valid_comb[1] = 1;
+                issue_index[1]      = oldest_ptr_plusn[1];
+            end
+            default: begin
+                issue_valid_comb[0] = 0;
+                issue_valid_comb[1] = 0;
+            end
+        endcase
+    end
 
-                end else if(issue_valid[oldest_ptr_plusn[4]]) begin
-                    issue_index = oldest_ptr_plusn[4];
-                end else if(issue_valid[oldest_ptr_plusn[5]]) begin
-                    issue_index = oldest_ptr_plusn[5];
-                end else if(issue_valid[oldest_ptr_plusn[6]]) begin
-                    issue_index = oldest_ptr_plusn[6];
-                end else if(issue_valid[oldest_ptr_plusn[7]]) begin
-                    issue_index = oldest_ptr_plusn[7];
 
-                end else begin
-                    issue_index = oldest_ptr;
+    // output to ex
+    generate
+        for(i = 0; i < ROB2EX_ISSUE_NUM; i++) begin
+            always_comb begin : fu_select
+                issue_fu_select[i] = '0;
+                if (issue_valid_comb[i]) begin
+                    unique case (rob_entry_q[issue_index[i]].opcode.fu)
+                        ALU: begin
+                            issue_fu_select[i][0]         = 1'b1;
+                            for(int j = 0; j < i; j++) begin
+                                if(issue_fu_select[j][0]) begin
+                                    issue_fu_select[i][0] = 1'b0;
+                                end
+                            end
+                        end
+                        MULT: begin
+                            issue_fu_select[i][1]         = 1'b1;
+                            for(int j = 0; j < i; j++) begin
+                                if(issue_fu_select[j][1]) begin
+                                    issue_fu_select[i][1] = 1'b0;
+                                end
+                            end
+                        end
+                        CTRL_FLOW: begin
+                            issue_fu_select[i][2]        = 1'b1;
+                            for(int j = 0; j < i; j++) begin
+                                if(issue_fu_select[j][2]) begin
+                                    issue_fu_select[i][2] = 1'b0;
+                                end
+                            end
+                        end
+                        LOAD, STORE: begin
+                        end
+                        CSR: begin // -1: issue csr inster when commit it, and we set the last FU is always CSR
+                        end
+                        default:;
+                    endcase
                 end
             end
         end
     endgenerate
-    // output to ex
-    logic [FU_NUM-1:0] issue_fu_valid; // ALU 0, MULT 1, BRANCH 2, LSU 3, CSR 4
-    always_comb begin : fu_select
-        is2ex_valid_o  = '0;
-        issue_fu_valid = '0;
-        if (issue_valid_comb) begin
-            unique case (rob_entry_q[issue_index].opcode.fu)
-                ALU: begin
-                    is2ex_valid_o.alu_valid    = 1'b1;
-                    issue_fu_valid[0]          = 1'b1;
-                end
-                MULT: begin
-                    is2ex_valid_o.mult_valid   = 1'b1;
-                    issue_fu_valid[1]          = 1'b1;
-                end
-                CTRL_FLOW: begin
-                    is2ex_valid_o.branch_valid = 1'b1;
-                    issue_fu_valid[2]          = 1'b1;
-                end
-                LOAD, STORE: begin
-                    // is2ex_valid_o.lsu_valid    = 1'b1;
-                    // issue_fu_valid[3]          = 1'b1;
-                end
-                CSR: begin // -1: issue csr inster when commit it, and we set the last FU is always CSR
-                    // is2ex_valid_o.csr_valid    = 1'b1;
-                    // issue_fu_valid[4]          = 1'b1;
-                end
-                default:;
-            endcase
-        end
 
-        if(commit_a_csr_instr_en) begin
-            is2ex_valid_o.csr_valid    = 1'b1;
-        end
-
-        if(commit_a_lsu_instr_en) begin
-            is2ex_valid_o.lsu_valid    = 1'b1;
-        end
+    always_comb begin : trans
+        is2ex_valid_o = '0;
+        if(issue_fu_valid[0]) is2ex_valid_o.alu_valid       = 1'b1;
+        if(issue_fu_valid[1]) is2ex_valid_o.mult_valid      = 1'b1;
+        if(issue_fu_valid[2]) is2ex_valid_o.branch_valid    = 1'b1;
+        if(issue_fu_valid[FU_NUM-2]) is2ex_valid_o.lsu_valid       = 1'b1;
+        if(issue_fu_valid[FU_NUM-1]) is2ex_valid_o.csr_valid       = 1'b1;
     end
 
     generate
-        // -1: issue csr instr when commit it, and we set the last FU is always CSR
-        // -2: issue lsu instr when commit it, and we set the second last FU is always LSU
-        for(i = 0; i < FU_NUM - 2; i++) begin 
-            always_comb begin : is2ex_o_comb
-                is2ex_o[i] = '0;
-                if(issue_fu_valid[i]) begin
-                    is2ex_o[i].fu           = rob_entry_q[issue_index].opcode.fu;
-                    is2ex_o[i].ex           = rob_entry_q[issue_index].rd.exception;
-                    is2ex_o[i].pc           = rob_entry_q[issue_index].opcode.pc;
-                    is2ex_o[i].operator     = rob_entry_q[issue_index].opcode.operator;
-                    is2ex_o[i].operand_a    = rob_entry_q[issue_index].rs1.operand;
-                    is2ex_o[i].operand_b    = rob_entry_q[issue_index].rs2.operand;
-                    is2ex_o[i].is_rvc       = rob_entry_q[issue_index].opcode.is_rvc;
-                    is2ex_o[i].bp           = rob_entry_q[issue_index].opcode.bp;
-                    is2ex_o[i].imm          = rob_entry_q[issue_index].opcode.imm;
-                    is2ex_o[i].tag          = issue_index;
+        always_comb begin : fu_select
+            issue_fu_valid = '0;
+            for(int i = 0; i < FU_NUM-2; i++) begin
+                for(int j = 0; j < ROB2EX_ISSUE_NUM; j++) begin
+                    if(issue_fu_select[j][i]) begin
+                        issue_fu_valid[i] = 1'b1;
+                    end
                 end
+            end
+
+            if(commit_a_csr_instr_en) begin
+                issue_fu_valid[FU_NUM-1]    = 1'b1;
+            end
+
+            if(commit_a_lsu_instr_en) begin
+                issue_fu_valid[FU_NUM-2]    = 1'b1;
             end
         end
     endgenerate
+
+
+        // -1: issue csr instr when commit it, and we set the last FU is always CSR
+        // -2: issue lsu instr when commit it, and we set the second last FU is always LSU
+    always_comb begin : is2ex_o_comb
+        for(int i = 0; i < FU_NUM - 2; i++) begin 
+            is2ex_o[i] = '0;
+            for(int j = ROB2EX_ISSUE_NUM-1; j >= 0; j--) begin
+                if(issue_fu_select[j][i]) begin
+                    is2ex_o[i].fu           = rob_entry_q[issue_index[j]].opcode.fu;
+                    is2ex_o[i].ex           = rob_entry_q[issue_index[j]].rd.exception;
+                    is2ex_o[i].pc           = rob_entry_q[issue_index[j]].opcode.pc;
+                    is2ex_o[i].operator     = rob_entry_q[issue_index[j]].opcode.operator;
+                    is2ex_o[i].operand_a    = rob_entry_q[issue_index[j]].rs1.operand;
+                    is2ex_o[i].operand_b    = rob_entry_q[issue_index[j]].rs2.operand;
+                    is2ex_o[i].is_rvc       = rob_entry_q[issue_index[j]].opcode.is_rvc;
+                    is2ex_o[i].bp           = rob_entry_q[issue_index[j]].opcode.bp;
+                    is2ex_o[i].imm          = rob_entry_q[issue_index[j]].opcode.imm;
+                    is2ex_o[i].tag          = issue_index[j];
+                end
+            end
+        end
+    end
 
     always_comb begin : is2ex_o_csr_comb
         is2ex_o[FU_NUM-1] = '0;
@@ -568,14 +702,12 @@ import apd_pkg::*;
             //     rob_entry_q[free_ptr] <= rob_entry_new_d;
             // end
             // 2. Issue
-            if(issue_valid_comb && (!rob_empty_en)) begin
-                rob_entry_q[issue_index].issued <= 1'b1;
-
-                // TODO, this is a workqround, that complete a store when it commit, because stores don't need to wb, but can't handle store exception in this way
-                // if(rob_entry_q[issue_index].opcode.fu inside {STORE}) begin
-                //     rob_entry_q[issue_index].rd.completed <= 1'b1;
-                // end
+            for(int i = 0; i < ROB2EX_ISSUE_NUM; i++) begin
+                if((|issue_fu_select[i]) && (!rob_empty_en)) begin
+                    rob_entry_q[issue_index[i]].issued <= 1'b1;
+                end
             end
+            
             // 3. Complete
             for(int j = 0; j < FU_NUM; j++) begin 
                 if(ex2wb_i[j].valid && (!rob_empty_en)) begin 

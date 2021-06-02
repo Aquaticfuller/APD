@@ -49,6 +49,7 @@ package apd_pkg;
 
     localparam ISSUE_NUM = 2;
     localparam BACK_END_ISSUE_NUM = 2;
+    localparam ROB2EX_ISSUE_NUM = 2;
     
     // ROB
     parameter ROB_ENTRY_NUM         = ApdDefaultConfig.ROBEntries;
@@ -553,6 +554,7 @@ package apd_pkg;
         logic               lsu_valid;
         logic               csr_valid;
     } fu_valid_t;
+    // typedef logic [FU_NUM-1:0] fu_valid_t;
     typedef struct packed {
         logic               alu_ready;
         logic               mult_ready;
