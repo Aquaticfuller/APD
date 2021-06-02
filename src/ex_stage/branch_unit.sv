@@ -69,18 +69,18 @@ module branch_unit (
                 resolved_branch_o.cf_type = apd_pkg::Branch;
             end
 
-            if (fu_data_i.operator == apd_pkg::JALR
+            if (!apd_pkg::op_is_branch(fu_data_i.operator) // JALR, JAL
                 // check if the address of the jump register is correct and that we actually predicted
                 && (branch_predict_i.cf == apd_pkg::NoCF || addr_mismatch_en)) begin
                 resolved_branch_o.is_mispredict  = 1'b1;
-                // update BTB only if this wasn't a return // TODO
-                // if (branch_predict_i.cf != apd_pkg::Return) resolved_branch_o.cf_type = apd_pkg::JumpR;
+                // update BTB only if this wasn't a return 
+                if (branch_predict_i.cf != apd_pkg::Return) resolved_branch_o.cf_type = apd_pkg::JumpR;
             end
             
-            if(fu_data_i.operator != apd_pkg::JALR && !apd_pkg::op_is_branch(fu_data_i.operator) // JAL
-                && (branch_predict_i.cf == apd_pkg::NoCF || addr_mismatch_en)) begin
-                resolved_branch_o.is_mispredict  = 1'b1;
-            end
+            // if(fu_data_i.operator != apd_pkg::JALR && !apd_pkg::op_is_branch(fu_data_i.operator) // JAL
+            //     && (branch_predict_i.cf == apd_pkg::NoCF || addr_mismatch_en)) begin
+            //     resolved_branch_o.is_mispredict  = 1'b1;
+            // end
             
             // to resolve the branch in ID
 //            resolve_branch_o = 1'b1;

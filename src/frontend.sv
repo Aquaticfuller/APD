@@ -1,5 +1,7 @@
 
-module frontend import apd_pkg::*; #(
+module frontend 
+import riscv_pkg::*;
+import apd_pkg::*; #(
     parameter apd_pkg::apd_cfg_t ApdCfg = apd_pkg::ApdDefaultConfig
 ) (
     input  logic                            clk_i,
@@ -235,7 +237,7 @@ module frontend import apd_pkg::*; #(
         .clk_i          ( clk_i                 ),
         .rst_ni         ( rst_ni                ),
         .btb_flush_i    ( 1'b0                  ), // TODO, recently no bp_flush needed
-        .vpc_i          ( fetch_addr_q          ), // TODO
+        .vpc_i          ( fetch_addr_q & {{(VLEN-BTB_OFFSET_LEN){1'b1}}, {BTB_OFFSET_LEN{1'b0}}} ), // TODO
         .btb_update_i   ( btb_update            ), // TODO, from ex
         .btb_prediction_o ( btb_prediction      )
     );
@@ -256,7 +258,7 @@ module frontend import apd_pkg::*; #(
       .clk_i            ( clk_i            ),
       .rst_ni           ( rst_ni           ),
       .bht_flush_i      ( 1'b0             ), // TODO, recently no bp_flush needed
-      .vpc_i            ( fetch_addr_q     ),
+      .vpc_i            ( fetch_addr_q & {{(VLEN-BTB_OFFSET_LEN){1'b1}}, {BTB_OFFSET_LEN{1'b0}}} ),
       .bht_update_i     ( bht_update       ),
       .bht_prediction_o ( bht_prediction   )
     );

@@ -20,9 +20,11 @@ module btb #(
     logic [BTB_INDEX_LEN-1:0]   output_idx, update_idx;
     logic [BTB_OFFSET_LEN-1:0]  update_offset_idx;
     logic [BTB_TAG_LEN-1:0]     output_tag, update_tag;
-    assign output_idx           = vpc_i[BTB_INDEX_LEN + BTB_OFFSET_LEN + IGNORED_LSB -1 : BTB_OFFSET_LEN + IGNORED_LSB];
+    assign output_idx           = vpc_i[BTB_INDEX_LEN + BTB_OFFSET_LEN + IGNORED_LSB -1 : BTB_OFFSET_LEN + IGNORED_LSB]
+                                ^ vpc_i[BTB_INDEX_LEN + BTB_OFFSET_LEN + IGNORED_LSB + BTB_INDEX_LEN -1 : BTB_INDEX_LEN + BTB_OFFSET_LEN + IGNORED_LSB];
     assign output_tag           = vpc_i[riscv_pkg::VLEN - 1 : riscv_pkg::VLEN - BTB_TAG_LEN];
-    assign update_idx           = btb_update_i.pc[BTB_INDEX_LEN + BTB_OFFSET_LEN + IGNORED_LSB -1 : BTB_OFFSET_LEN + IGNORED_LSB];
+    assign update_idx           = btb_update_i.pc[BTB_INDEX_LEN + BTB_OFFSET_LEN + IGNORED_LSB -1 : BTB_OFFSET_LEN + IGNORED_LSB] 
+                                ^ btb_update_i.pc[BTB_INDEX_LEN + BTB_OFFSET_LEN + IGNORED_LSB + BTB_INDEX_LEN -1 : BTB_INDEX_LEN + BTB_OFFSET_LEN + IGNORED_LSB];
     assign update_offset_idx    = btb_update_i.pc[BTB_OFFSET_LEN + IGNORED_LSB -1 : IGNORED_LSB];
     assign update_tag           = btb_update_i.pc[riscv_pkg::VLEN - 1 : riscv_pkg::VLEN - BTB_TAG_LEN];
 
@@ -61,7 +63,7 @@ module btb #(
                         btb_q[i][j].valid <= 1'b0;
                     end
                 end
-            end else begin
+            end else if (btb_update.valid) begin
                btb_q[update_idx][update_offset_idx] <= btb_update;
             end
         end 

@@ -16,7 +16,7 @@ import apd_pkg::*;
     output logic                  flush_o,
     output logic                  halt_csr_o, // halt requested
     // commit acknowledge
-    input  logic [NrCommitPorts-1:0]              commit_ack_i, // Commit acknowledged a instruction -> increase instret CSR
+    input  logic [NrCommitPorts-1:0] commit_ack_i, // Commit acknowledged a instruction -> increase instret CSR
     // Core and Cluster ID
     input  logic[riscv_pkg::VLEN-1:0] boot_addr_i, // Address from which to start booting, mtvec is set to the same address
     input  logic[riscv_pkg::XLEN-1:0] hart_id_i, // Hart id in a multicore environment (reflected in a CSR)

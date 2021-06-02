@@ -22,7 +22,12 @@ module is_stage import apd_pkg::*; #(
     output bp_resolve_t           resolved_branch_o,
 
     // commit to fetch for push and pop RAS
-    output rob2ras_commit_t       rob2ras_commit_o
+    output rob2ras_commit_t       rob2ras_commit_o,
+
+    // to performance counter/csr counter
+    output logic [BACK_END_ISSUE_NUM-1:0] commit_valid_o,
+    output logic [BACK_END_ISSUE_NUM-1:0] bp_hit_o,
+    output logic [BACK_END_ISSUE_NUM-1:0] bp_miss_o
 );
     
     localparam FRONTEND_ISSUE_NUM_WIDTH = apd_pkg::ISSUE_NUM ? $clog2(apd_pkg::ISSUE_NUM) : 1;
@@ -142,6 +147,11 @@ module is_stage import apd_pkg::*; #(
         // to control for branch flush
         .resolved_branch_o ( resolved_branch_o ),
         // to frontend ras for branch predictor
-        .rob2ras_commit_o ( rob2ras_commit_o )
+        .rob2ras_commit_o ( rob2ras_commit_o ),
+
+        // to performance counter/csr counter
+        .commit_valid_o  ( commit_valid_o     ),
+        .bp_hit_o        ( bp_hit_o           ),
+        .bp_miss_o       ( bp_miss_o          )
     );
 endmodule

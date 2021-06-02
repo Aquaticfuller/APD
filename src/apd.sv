@@ -68,9 +68,13 @@ import apd_pkg::*;
     logic                       bp_flush;
     logic [riscv_pkg::VLEN-1:0] bp_addr;
 
+    logic [BACK_END_ISSUE_NUM-1:0] bp_hit;
+    logic [BACK_END_ISSUE_NUM-1:0] bp_miss;
+
     cache_perf_counter_t l1i2perf;
     cache_perf_counter_t l1d2perf;
     cache_perf_counter_t l22perf;
+    logic [BACK_END_ISSUE_NUM-1:0] commit_valid;
     // ---------------------
     // Front End
     // ---------------------
@@ -199,7 +203,12 @@ import apd_pkg::*;
         .resolved_branch_o      ( resolved_branch       ),
 
         // to frontend ras for branch predictor
-        .rob2ras_commit_o       ( rob2ras_commit        )
+        .rob2ras_commit_o       ( rob2ras_commit        ),
+
+        // to performance counter/csr counter
+        .commit_valid_o         ( commit_valid          ),
+        .bp_hit_o               ( bp_hit                ),
+        .bp_miss_o              ( bp_miss               )
     );
     // ---------------
     // EX stage
@@ -347,16 +356,16 @@ import apd_pkg::*;
    
    
    csr_regfile #(
-       .AsidWidth       ( riscv_pkg::ASIDW ),
-       .NrCommitPorts   ( 2  ),
-       .NrPMPEntries    ( 8  )
+       .AsidWidth       ( riscv_pkg::ASIDW   ),
+       .NrCommitPorts   ( BACK_END_ISSUE_NUM ),
+       .NrPMPEntries    ( 8                  )
    ) csr_regfile_u (
        .clk_i           ( clk_i             ),
        .rst_ni          ( rst_ni            ),
        .time_irq_i      ( '0                ), 
        .flush_o         ( flush_csr           ), // TODO
        .halt_csr_o      ( halt_csr        ), // TODO, wfi
-       .commit_ack_i    ( {1'b0, 1'b0}    ), // TODO
+       .commit_ack_i    ( commit_valid    ), // TODO
        .boot_addr_i     ( boot_addr_i       ),
        .hart_id_i       ( hart_id_i         ),
        .ex_i            ( csr_data.ex       ), 
@@ -492,7 +501,11 @@ import apd_pkg::*;
     // performance counter
       .l1i2perf_i         ( l1i2perf            ),
       .l1d2perf_i         ( l1d2perf            ),
-      .l22perf_i          ( l22perf             )
+      .l22perf_i          ( l22perf             ),
+
+      .bp_hit_i           ( bp_hit                ),
+      .bp_miss_i          ( bp_miss               ),
+      .rob2ras_commit_i   ( rob2ras_commit        )
 
     );
 

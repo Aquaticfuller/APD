@@ -32,7 +32,12 @@ import apd_pkg::*;
   // to control for branch flush
   output bp_resolve_t         resolved_branch_o,
   // to frontend ras for branch predictor
-  output rob2ras_commit_t     rob2ras_commit_o
+  output rob2ras_commit_t     rob2ras_commit_o,
+
+  // to performance counter/csr counter
+  output logic [BACK_END_ISSUE_NUM-1:0] commit_valid_o,
+  output logic [BACK_END_ISSUE_NUM-1:0] bp_hit_o,
+  output logic [BACK_END_ISSUE_NUM-1:0] bp_miss_o
 );
 
     genvar i, j;
@@ -317,104 +322,15 @@ import apd_pkg::*;
     // -------------------------------------------
     // auto generated mux by rob_issue_gen.c
     // -------------------------------------------
-    always_comb begin : issue_valid_reordered_select_comb
-        unique case(issue_valid_reordered)
-            4'b0: begin
-                issue_valid_comb[0] = 0;
-                issue_valid_comb[1] = 0;
-            end
-            4'b1: begin
-                issue_valid_comb[0] = 1;
-                issue_index[0]      = oldest_ptr_plusn[0];
-                issue_valid_comb[1] = 0;
-            end
-            4'b10: begin
-                issue_valid_comb[0] = 1;
-                issue_index[0]      = oldest_ptr_plusn[1];
-                issue_valid_comb[1] = 0;
-            end
-            4'b11: begin
-                issue_valid_comb[0] = 1;
-                issue_index[0]      = oldest_ptr_plusn[0];
-                issue_valid_comb[1] = 1;
-                issue_index[1]      = oldest_ptr_plusn[1];
-            end
-            4'b100: begin
-                issue_valid_comb[0] = 1;
-                issue_index[0]      = oldest_ptr_plusn[2];
-                issue_valid_comb[1] = 0;
-            end
-            4'b101: begin
-                issue_valid_comb[0] = 1;
-                issue_index[0]      = oldest_ptr_plusn[0];
-                issue_valid_comb[1] = 1;
-                issue_index[1]      = oldest_ptr_plusn[2];
-            end
-            4'b110: begin
-                issue_valid_comb[0] = 1;
-                issue_index[0]      = oldest_ptr_plusn[1];
-                issue_valid_comb[1] = 1;
-                issue_index[1]      = oldest_ptr_plusn[2];
-            end
-            4'b111: begin
-                issue_valid_comb[0] = 1;
-                issue_index[0]      = oldest_ptr_plusn[0];
-                issue_valid_comb[1] = 1;
-                issue_index[1]      = oldest_ptr_plusn[1];
-            end
-            4'b1000: begin
-                issue_valid_comb[0] = 1;
-                issue_index[0]      = oldest_ptr_plusn[3];
-                issue_valid_comb[1] = 0;
-            end
-            4'b1001: begin
-                issue_valid_comb[0] = 1;
-                issue_index[0]      = oldest_ptr_plusn[0];
-                issue_valid_comb[1] = 1;
-                issue_index[1]      = oldest_ptr_plusn[3];
-            end
-            4'b1010: begin
-                issue_valid_comb[0] = 1;
-                issue_index[0]      = oldest_ptr_plusn[1];
-                issue_valid_comb[1] = 1;
-                issue_index[1]      = oldest_ptr_plusn[3];
-            end
-            4'b1011: begin
-                issue_valid_comb[0] = 1;
-                issue_index[0]      = oldest_ptr_plusn[0];
-                issue_valid_comb[1] = 1;
-                issue_index[1]      = oldest_ptr_plusn[1];
-            end
-            4'b1100: begin
-                issue_valid_comb[0] = 1;
-                issue_index[0]      = oldest_ptr_plusn[2];
-                issue_valid_comb[1] = 1;
-                issue_index[1]      = oldest_ptr_plusn[3];
-            end
-            4'b1101: begin
-                issue_valid_comb[0] = 1;
-                issue_index[0]      = oldest_ptr_plusn[0];
-                issue_valid_comb[1] = 1;
-                issue_index[1]      = oldest_ptr_plusn[2];
-            end
-            4'b1110: begin
-                issue_valid_comb[0] = 1;
-                issue_index[0]      = oldest_ptr_plusn[1];
-                issue_valid_comb[1] = 1;
-                issue_index[1]      = oldest_ptr_plusn[2];
-            end
-            4'b1111: begin
-                issue_valid_comb[0] = 1;
-                issue_index[0]      = oldest_ptr_plusn[0];
-                issue_valid_comb[1] = 1;
-                issue_index[1]      = oldest_ptr_plusn[1];
-            end
-            default: begin
-                issue_valid_comb[0] = 0;
-                issue_valid_comb[1] = 0;
-            end
-        endcase
-    end
+    
+    rob_issue_select rob_issue_select_u
+    (
+        .issue_valid_reordered  ( issue_valid_reordered ),
+        .oldest_ptr_plusn       ( oldest_ptr_plusn      ),
+
+        .issue_valid_comb       ( issue_valid_comb      ),
+        .issue_index            ( issue_index           )
+    );
 
 
     // output to ex
@@ -631,7 +547,13 @@ import apd_pkg::*;
         end
     endgenerate
 
-    assign oldest_ptr_d = commit_valid[0] && commit_valid[1] ? oldest_ptr_plusn[2] : (commit_valid[0] ? oldest_ptr_plusn[1] : oldest_ptr);
+    generate
+        if(ROB_ENTRY_NUM > 2 ) begin
+            assign oldest_ptr_d = commit_valid[0] && commit_valid[1] ? oldest_ptr_plusn[2] : (commit_valid[0] ? oldest_ptr_plusn[1] : oldest_ptr);
+        end else begin
+            assign oldest_ptr_d = commit_valid[0] && commit_valid[1] ? oldest_ptr_plusn[0] : (commit_valid[0] ? oldest_ptr_plusn[1] : oldest_ptr);
+        end
+    endgenerate
 
     // output to register to write back, also do forwarding when CSR operation && LOAD operation need to write gpr
 
@@ -674,19 +596,22 @@ import apd_pkg::*;
     // output to frontend RAS for branch predictor
     logic is_call;
     logic is_ret;
-    assign is_call =    rob_entry_q[oldest_ptr].opcode.fu inside {CTRL_FLOW} 
-                     && rob_entry_q[oldest_ptr].opcode.operator inside {JALR, ADD} // jalr or jal
-                     && rob_entry_q[oldest_ptr].rd.rd inside {5'd1, 5'd5};      
-    assign is_ret  =    rob_entry_q[oldest_ptr].opcode.operator inside {JALR} // only jalr
-                     && rob_entry_q[oldest_ptr].rs1.rs inside {5'd1, 5'd5}
-                     && rob_entry_q[oldest_ptr].rs1.rs != rob_entry_q[oldest_ptr].rd.rd;
+    logic [ROB_ENTRY_NUM_INDEX-1:0] jump_ptr;
+    assign jump_ptr = commit_valid[1] ? oldest_ptr_plusn[1] : oldest_ptr;
+    assign is_call =    rob_entry_q[jump_ptr].opcode.fu inside {CTRL_FLOW} 
+                     && rob_entry_q[jump_ptr].opcode.operator inside {JALR, ADD} // jalr or jal
+                     && rob_entry_q[jump_ptr].rd.rd inside {5'd1, 5'd5};      
+    assign is_ret  =    rob_entry_q[jump_ptr].opcode.operator inside {JALR} // only jalr
+                     && rob_entry_q[jump_ptr].rs1.rs inside {5'd1, 5'd5}
+                     && rob_entry_q[jump_ptr].rs1.rs != rob_entry_q[jump_ptr].rd.rd;
 
     assign rob2ras_commit_o = rob2ras_commit_t'{
             valid           : commit_valid[0] && !rob_empty_en,
             is_call         : is_call,
             is_ret          : is_ret,
-            target_address  : is_call ? rob_entry_q[oldest_ptr].rd.result 
-                                      : rob_entry_q[oldest_ptr].rs1.operand
+            target_address  : is_call ? rob_entry_q[jump_ptr].rd.result 
+                                      : rob_entry_q[jump_ptr].rs1.operand,
+            pc              : rob_entry_q[jump_ptr].opcode.pc
     };
 
     // ---------------------
@@ -813,6 +738,22 @@ import apd_pkg::*;
         end
     end
 
+
+    // ---------------------
+    // performance counter
+    // ---------------------
+    generate
+        for(i = 0; i < BACK_END_ISSUE_NUM; i++) begin
+            assign commit_valid_o[i] = commit_valid[i];
+
+            assign bp_hit_o[i]    =  commit_valid[i] 
+                                && rob_entry_q[oldest_ptr_plusn[i]].rd.resolved_branch.valid
+                                && !rob_entry_q[oldest_ptr_plusn[i]].rd.resolved_branch.is_mispredict;
+            assign bp_miss_o[i]   =  commit_valid[i] 
+                                && rob_entry_q[oldest_ptr_plusn[i]].rd.resolved_branch.valid
+                                && rob_entry_q[oldest_ptr_plusn[i]].rd.resolved_branch.is_mispredict;
+        end
+    endgenerate
 
 
     //synthesis translate_off

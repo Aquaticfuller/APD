@@ -34,17 +34,17 @@ package apd_pkg;
 
     localparam apd_cfg_t ApdDefaultConfig = '{
       // BPs
-      RASDepth: 4,
+      RASDepth: 8,
       BTBEntries: 32*16,
       BHTEntries: 32*16,
       // I$
       ICacheWidth: 512,
-      ICacheLineNum: 1024,
-      ICacheWayNum: 1,
+      ICacheLineNum: 128,
+      ICacheWayNum: 4,
       // D$
       DCacheWidth: 512,
       // ROB
-      ROBEntries: 4
+      ROBEntries: 8
     };
 
     localparam ISSUE_NUM = 2;
@@ -531,6 +531,7 @@ package apd_pkg;
         logic                       is_call;
         logic                       is_ret;
         logic [riscv_pkg::VLEN-1:0] target_address; // for call=rd value, for ret=rs1 value
+        logic [riscv_pkg::VLEN-1:0] pc;           // for debug info
     } rob2ras_commit_t;
 
     // RENAME

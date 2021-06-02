@@ -25,8 +25,10 @@ module bht #(
     logic [ROW_ADDR_BITS-1:0]    update_row_index;
     logic [1:0]                  saturation_counter;
 
-    assign index     = vpc_i[PREDICTION_BITS - 1:ROW_ADDR_BITS + OFFSET];
-    assign update_pc = bht_update_i.pc[PREDICTION_BITS - 1:ROW_ADDR_BITS + OFFSET];
+    assign index     = vpc_i[PREDICTION_BITS - 1 : ROW_ADDR_BITS + OFFSET];
+                    //  ^ vpc_i[PREDICTION_BITS + $clog2(NR_ROWS) - 1 : PREDICTION_BITS];
+    assign update_pc = bht_update_i.pc[PREDICTION_BITS - 1 : ROW_ADDR_BITS + OFFSET];
+                    //  ^ bht_update_i.pc[PREDICTION_BITS + $clog2(NR_ROWS) - 1 : PREDICTION_BITS];
     assign update_row_index = bht_update_i.pc[ROW_ADDR_BITS + OFFSET - 1:OFFSET];
 
     // prediction assignment

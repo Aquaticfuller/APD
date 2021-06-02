@@ -381,7 +381,20 @@ module rom_ideal
                 $display("l1d_hit_cycles_q  = %d,", top_u.dut.performance_counter_u.l1d_hit_cycles_q );
                 $display("l1d_miss_cycles_q = %d,", top_u.dut.performance_counter_u.l1d_miss_cycles_q );
                 $display("l2_hit_cycles_q   = %d,", top_u.dut.performance_counter_u.l2_hit_cycles_q );
-                $display("l2_miss_cycles_q  = %d\n", top_u.dut.performance_counter_u.l2_miss_cycles_q );
+                $display("l2_miss_cycles_q  = %d,\n", top_u.dut.performance_counter_u.l2_miss_cycles_q );
+
+                $display("bp_hit_q          = %d,", top_u.dut.performance_counter_u.bp_hit_q );
+                $display("bp_miss_q         = %d,", top_u.dut.performance_counter_u.bp_miss_q );
+                $display("bp hit rate       = %f%s\n", top_u.dut.performance_counter_u.bp_hit_q *1.0 
+                                                    / (top_u.dut.performance_counter_u.bp_hit_q + top_u.dut.performance_counter_u.bp_miss_q ) * 1.0 * 100.0,
+                                                    "%");
+                $display("bp_call_q         = %d,", top_u.dut.performance_counter_u.bp_call_q );
+                $display("bp_ret_q          = %d,", top_u.dut.performance_counter_u.bp_ret_q );
+                $display("bp_call_miss_q    = %d,", top_u.dut.performance_counter_u.bp_call_miss_q );
+                $display("bp_ret_miss_q     = %d,", top_u.dut.performance_counter_u.bp_ret_miss_q );
+                $display("ras hit rate      = %f%s\n", 100.0 - (top_u.dut.performance_counter_u.bp_ret_miss_q *1.0 )
+                                                    / (top_u.dut.performance_counter_u.bp_ret_q * 1.0) * 100.0,
+                                                    "%");
 `else
             if (cc2mem_i.data[0:0] == 1'b1) begin
                  $fwrite(fdebug, "%x\n", cc2mem_i.data[63:0]);
