@@ -72,6 +72,21 @@ import apd_pkg::*;
     assign rob_empty_en = free_cnt_q == ROB_ENTRY_NUM;
     assign rob_full_en  = free_cnt_q == '0;
 
+    logic [ROB_ENTRY_NUM-1:0][ROB_ENTRY_NUM_INDEX-1:0] oldest_ptr_plusn; // plus 0 ~ ROB_ENTRY_NUM-1
+    logic [BACK_END_ISSUE_NUM-1:0][ROB_ENTRY_NUM_INDEX-1:0] free_ptr_plusn; // plus 0 ~ BACK_END_ISSUE_NUM-1 // for verilator, or it would operate weirdly
+    
+    generate
+        for(i = 0; i < ROB_ENTRY_NUM; i++) begin
+            assign oldest_ptr_plusn[i] = oldest_ptr + (i[ROB_ENTRY_NUM_INDEX-1:0]);
+        end
+    endgenerate
+    
+    generate
+        for(i = 0; i < BACK_END_ISSUE_NUM; i++) begin
+            assign free_ptr_plusn[i] = free_ptr + (i[ROB_ENTRY_NUM_INDEX-1:0]);
+        end
+    endgenerate
+
     // ---------------------
     // 1. Dispatch
     // ---------------------
@@ -134,12 +149,12 @@ import apd_pkg::*;
                         if(    dispatch_entry_i[i].rs1 == dispatch_entry_i[j].rd
                             && dispatch_entry_i[j].rd != '0) begin
                             rs1_forwarding[i].present = 1'b0;
-                            rs1_forwarding[i].tag     = free_ptr + j[ROB_ENTRY_NUM_INDEX-1 : 0];
+                            rs1_forwarding[i].tag     = free_ptr_plusn[j];
                         end
                         if(    dispatch_entry_i[i].rs2 == dispatch_entry_i[j].rd
                             && dispatch_entry_i[j].rd != '0) begin
                             rs2_forwarding[i].present = 1'b0;
-                            rs2_forwarding[i].tag     = free_ptr + j[ROB_ENTRY_NUM_INDEX-1 : 0];
+                            rs2_forwarding[i].tag     = free_ptr_plusn[j];
                         end
                     end
                 end
@@ -209,7 +224,7 @@ import apd_pkg::*;
             assign rob2rf_renaming_o[i] = rob2rf_renaming_t'{
                 valid   : dispatch_valid[i] & renaming_not_covered[i],
                 rd      : dispatch_entry_i[i].rd,
-                tag     : free_ptr + i,
+                tag     : free_ptr_plusn[i],
                 pc      : dispatch_entry_i[i].pc
             };
         end
@@ -262,43 +277,38 @@ import apd_pkg::*;
     //         default:     begin issue_index = 7; end
     //     endcase
     // end
-    logic [ROB_ENTRY_NUM-2:0][ROB_ENTRY_NUM_INDEX-1:0] oldest_ptr_plusn; // plus 1 ~ ROB_ENTRY_NUM-1
-    generate
-        for(i = 0; i < ROB_ENTRY_NUM-1; i++) begin
-            assign oldest_ptr_plusn[i] = oldest_ptr + (i[ROB_ENTRY_NUM_INDEX-1:0]+1);
-        end
-    endgenerate
+
 
     generate
         if(ROB_ENTRY_NUM == 4) begin
             always_comb begin : issue_index_comb
-                if(issue_valid[oldest_ptr_plusn[0]]) begin
-                    issue_index = oldest_ptr_plusn[0];
-                end else if(issue_valid[oldest_ptr_plusn[1]]) begin
+                if(issue_valid[oldest_ptr_plusn[1]]) begin
                     issue_index = oldest_ptr_plusn[1];
                 end else if(issue_valid[oldest_ptr_plusn[2]]) begin
                     issue_index = oldest_ptr_plusn[2];
+                end else if(issue_valid[oldest_ptr_plusn[3]]) begin
+                    issue_index = oldest_ptr_plusn[3];
                 end else begin
                     issue_index = oldest_ptr;
                 end
             end
         end else begin
             always_comb begin : issue_index_comb
-                if(issue_valid[oldest_ptr_plusn[0]]) begin
-                    issue_index = oldest_ptr_plusn[0];
-                end else if(issue_valid[oldest_ptr_plusn[1]]) begin
+                if(issue_valid[oldest_ptr_plusn[1]]) begin
                     issue_index = oldest_ptr_plusn[1];
                 end else if(issue_valid[oldest_ptr_plusn[2]]) begin
                     issue_index = oldest_ptr_plusn[2];
-
                 end else if(issue_valid[oldest_ptr_plusn[3]]) begin
                     issue_index = oldest_ptr_plusn[3];
+
                 end else if(issue_valid[oldest_ptr_plusn[4]]) begin
                     issue_index = oldest_ptr_plusn[4];
                 end else if(issue_valid[oldest_ptr_plusn[5]]) begin
                     issue_index = oldest_ptr_plusn[5];
                 end else if(issue_valid[oldest_ptr_plusn[6]]) begin
                     issue_index = oldest_ptr_plusn[6];
+                end else if(issue_valid[oldest_ptr_plusn[7]]) begin
+                    issue_index = oldest_ptr_plusn[7];
 
                 end else begin
                     issue_index = oldest_ptr;
@@ -468,18 +478,18 @@ import apd_pkg::*;
                                     & ~flush_i;
     generate
         for(i = 1; i < BACK_END_ISSUE_NUM; i++) begin // do not commit if the earlier instr to commit is a CSR or LSU or mispredicted BRANCH/JUMP
-            assign commit_valid[i] = rob_entry_q[oldest_ptr+i[ROB_ENTRY_NUM_INDEX-1:0]].dispatched 
-                                    & rob_entry_q[oldest_ptr+i[ROB_ENTRY_NUM_INDEX-1:0]].issued
-                                    & rob_entry_q[oldest_ptr+i[ROB_ENTRY_NUM_INDEX-1:0]].rs1.present
-                                    & rob_entry_q[oldest_ptr+i[ROB_ENTRY_NUM_INDEX-1:0]].rs2.present
-                                    & rob_entry_q[oldest_ptr+i[ROB_ENTRY_NUM_INDEX-1:0]].rd.completed
-                                    & ~(rob_entry_q[oldest_ptr+i[ROB_ENTRY_NUM_INDEX-1:0]].rd.exception.valid | commit_a_csr_instr_en | commit_a_lsu_instr_en | commit_a_misbp_instr_en)
+            assign commit_valid[i] = rob_entry_q[oldest_ptr_plusn[i]].dispatched 
+                                    & rob_entry_q[oldest_ptr_plusn[i]].issued
+                                    & rob_entry_q[oldest_ptr_plusn[i]].rs1.present
+                                    & rob_entry_q[oldest_ptr_plusn[i]].rs2.present
+                                    & rob_entry_q[oldest_ptr_plusn[i]].rd.completed
+                                    & ~(rob_entry_q[oldest_ptr_plusn[i]].rd.exception.valid | commit_a_csr_instr_en | commit_a_lsu_instr_en | commit_a_misbp_instr_en)
                                     & ~flush_i
                                     & commit_valid[0];
         end
     endgenerate
 
-    assign oldest_ptr_d = commit_valid[0] && commit_valid[1] ? oldest_ptr_plusn[1] : (commit_valid[0] ? oldest_ptr_plusn[0] : oldest_ptr);
+    assign oldest_ptr_d = commit_valid[0] && commit_valid[1] ? oldest_ptr_plusn[2] : (commit_valid[0] ? oldest_ptr_plusn[1] : oldest_ptr);
 
     // output to register to write back, also do forwarding when CSR operation && LOAD operation need to write gpr
 
@@ -489,31 +499,31 @@ import apd_pkg::*;
             rob2rf_commit_o[i]   = '0;
             if((commit_valid[i] && (!rob_empty_en))) begin
                 rob2rf_commit_o[i] = rob2rf_commit_t'{
-                    wb_valid    :  (        rob_entry_q[oldest_ptr+i[ROB_ENTRY_NUM_INDEX-1:0]].rd.present 
+                    wb_valid    :  (        rob_entry_q[oldest_ptr_plusn[i]].rd.present 
                                         || (
                                                 commit_a_csr_instr_finish_en 
-                                            &&  rob_entry_q[oldest_ptr+i[ROB_ENTRY_NUM_INDEX-1:0]].opcode.rd_en
-                                            &&  !rob_entry_q[oldest_ptr+i[ROB_ENTRY_NUM_INDEX-1:0]].rd.exception.valid
+                                            &&  rob_entry_q[oldest_ptr_plusn[i]].opcode.rd_en
+                                            &&  !rob_entry_q[oldest_ptr_plusn[i]].rd.exception.valid
                                             &&  !ex2wb_i[FU_NUM-1].ex.valid
                                             ) 
                                         || (
                                                 commit_a_lsu_instr_finish_en
-                                            &&  rob_entry_q[oldest_ptr+i[ROB_ENTRY_NUM_INDEX-1:0]].opcode.rd_en
-                                            &&  !rob_entry_q[oldest_ptr+i[ROB_ENTRY_NUM_INDEX-1:0]].rd.exception.valid
+                                            &&  rob_entry_q[oldest_ptr_plusn[i]].opcode.rd_en
+                                            &&  !rob_entry_q[oldest_ptr_plusn[i]].rd.exception.valid
                                             &&  !ex2wb_i[FU_NUM-2].ex.valid
                                             )
                                     ) 
-                                && !rob_entry_q[oldest_ptr+i[ROB_ENTRY_NUM_INDEX-1:0]].rd.exception.valid,
+                                && !rob_entry_q[oldest_ptr_plusn[i]].rd.exception.valid,
                     wb_data     :  (    commit_a_csr_instr_finish_en ? ex2wb_i[FU_NUM-1].data 
                                     :   commit_a_lsu_instr_finish_en ? ex2wb_i[FU_NUM-2].data 
-                                    :   rob_entry_q[oldest_ptr+i[ROB_ENTRY_NUM_INDEX-1:0]].rd.result
+                                    :   rob_entry_q[oldest_ptr_plusn[i]].rd.result
                                     ),
-                    wb_rd       : rob_entry_q[oldest_ptr+i[ROB_ENTRY_NUM_INDEX-1:0]].rd.rd,
+                    wb_rd       : rob_entry_q[oldest_ptr_plusn[i]].rd.rd,
 
-                    pc          : rob_entry_q[oldest_ptr+i[ROB_ENTRY_NUM_INDEX-1:0]].opcode.pc,
-                    tag         : oldest_ptr+i[ROB_ENTRY_NUM_INDEX-1:0]
+                    pc          : rob_entry_q[oldest_ptr_plusn[i]].opcode.pc,
+                    tag         : oldest_ptr_plusn[i]
                 };
-                resolved_branch_o = rob_entry_q[oldest_ptr+i[ROB_ENTRY_NUM_INDEX-1:0]].rd.resolved_branch;
+                resolved_branch_o = rob_entry_q[oldest_ptr_plusn[i]].rd.resolved_branch;
             end
         end
     end
@@ -540,7 +550,6 @@ import apd_pkg::*;
     // ---------------------
     // rob_entry_q ff update
     // ---------------------
-    logic [BACK_END_ISSUE_NUM-1:0][ROB_ENTRY_NUM_INDEX-1:0] a_index; // for verilator, or it would operate weirdly
     always_ff @(posedge clk_i or negedge rst_ni) begin : rob_entry_q_update
         if(!rst_ni) begin
             rob_entry_q <= '0;
@@ -552,8 +561,7 @@ import apd_pkg::*;
             // 1. Dispatch
             for(int i = 0; i < BACK_END_ISSUE_NUM; i++) begin
                 if(dispatch_valid[i]) begin
-                    a_index[i] = free_ptr[ROB_ENTRY_NUM_INDEX-1:0]+i[ROB_ENTRY_NUM_INDEX-1:0];
-                    rob_entry_q[a_index[i]] <= rob_entry_new_d[i];
+                    rob_entry_q[free_ptr_plusn[i]] <= rob_entry_new_d[i];
                 end
             end
             // if(free_ptr_inc_en) begin
@@ -602,7 +610,7 @@ import apd_pkg::*;
             // 4. Commit
             for(int i = 0; i < BACK_END_ISSUE_NUM; i++) begin
                 if(commit_valid[i] && (!rob_empty_en)) begin
-                    rob_entry_q[oldest_ptr+i[ROB_ENTRY_NUM_INDEX-1:0]].dispatched <= 1'b0;
+                    rob_entry_q[oldest_ptr_plusn[i]].dispatched <= 1'b0;
                 end
             end
         end
@@ -688,7 +696,7 @@ import apd_pkg::*;
                 wb_pc[i] <= 'h80000000;
                 commit_valid_q[i] <= 0;
             end else if(commit_valid[i]) begin
-                wb_pc[i] <= rob_entry_q[oldest_ptr+i[ROB_ENTRY_NUM_INDEX-1:0]].opcode.pc;
+                wb_pc[i] <= rob_entry_q[oldest_ptr_plusn[i]].opcode.pc;
                 commit_valid_q[i] <= 1;
             end else begin
                 commit_valid_q[i] <= 0;
