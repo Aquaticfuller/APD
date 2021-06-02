@@ -50,13 +50,14 @@ package apd_pkg;
     localparam ISSUE_NUM = 2;
     localparam BACK_END_ISSUE_NUM = 2;
     localparam ROB2EX_ISSUE_NUM = 2;
-    
+    localparam ALU_NUM = 2;
+
     // ROB
     parameter ROB_ENTRY_NUM         = ApdDefaultConfig.ROBEntries;
     parameter ROB_ENTRY_NUM_INDEX   = $clog2(ROB_ENTRY_NUM);
     // function unit number in ex stage
     // ALU, MULT, BRANCH, LSU, CSR
-    parameter FU_NUM = 5; 
+    parameter FU_NUM = ALU_NUM + 4; 
 
 
     localparam riscv_pkg::xlen_t APD_MARCHID = {{riscv_pkg::XLEN-32{1'b0}}, 32'd3};
@@ -548,7 +549,7 @@ package apd_pkg;
     endfunction
 
     typedef struct packed {
-        logic               alu_valid;
+        logic [ALU_NUM-1:0] alu_valid;
         logic               mult_valid;
         logic               branch_valid;
         logic               lsu_valid;
@@ -556,7 +557,7 @@ package apd_pkg;
     } fu_valid_t;
     // typedef logic [FU_NUM-1:0] fu_valid_t;
     typedef struct packed {
-        logic               alu_ready;
+        logic [ALU_NUM-1:0] alu_ready;
         logic               mult_ready;
         logic               branch_ready;
         logic               lsu_ready;

@@ -40,7 +40,8 @@ import apd_pkg::*;
     // ---------------
     // Function units
     // ---------------
-    riscv_pkg::xlen_t alu_result, mult_result, lsu_result, csr_result; 
+    riscv_pkg::xlen_t mult_result, lsu_result, csr_result; 
+    riscv_pkg::xlen_t [ALU_NUM-1:0] alu_result;
     logic mult_valid;
     logic mult_ready;
     logic lsu_valid; // load valid
@@ -49,8 +50,8 @@ import apd_pkg::*;
     exception_t     lsu_exception;
     bp_resolve_t    resolved_branch;
 
-    fu_data_t alu_data_pipe;
-    logic     alu_data_pipe_valid;
+    fu_data_t[ALU_NUM-1:0] alu_data_pipe;
+    logic    [ALU_NUM-1:0] alu_data_pipe_valid;
     fu_data_t mult_data_pipe;
     logic     mult_data_pipe_valid;
     fu_data_t branch_data_pipe;
@@ -88,7 +89,8 @@ import apd_pkg::*;
     // end
     
     assign ex_ready_o = '{
-        alu_ready       : 1'b1,
+        // alu_ready       : 1'b1,
+        default         : 1'b1,
         mult_ready      : mult_ready,
         branch_ready    : 1'b1,
         lsu_ready       : lsu_ready,
@@ -100,16 +102,22 @@ import apd_pkg::*;
     // -------------
     // ALU, MULT, BRANCH, LSU, CSR
     // alu
-    assign ex2rob_o[0] = ex2wb_t'{
-        valid   : is_entry_valid_i.alu_valid,
-        data    : alu_result,
-        ex      : '0,
-        resolved_branch : '0,
-        tag     : alu_data_pipe.tag,
-        pc      : alu_data_pipe.pc
-    };
+    genvar i;
+    generate
+        for(i = 0; i < ALU_NUM; i++) begin
+            assign ex2rob_o[i] = ex2wb_t'{
+                valid   : is_entry_valid_i.alu_valid[i],
+                data    : alu_result[i],
+                ex      : '0,
+                resolved_branch : '0,
+                tag     : alu_data_pipe[i].tag,
+                pc      : alu_data_pipe[i].pc
+            };
+        end
+    endgenerate
+    
     // mult
-    assign ex2rob_o[1] = ex2wb_t'{
+    assign ex2rob_o[ALU_NUM] = ex2wb_t'{
         valid   : mult_valid,
         data    : mult_result,
         ex      : '0,
@@ -118,7 +126,7 @@ import apd_pkg::*;
         pc      : mult_data_pipe.pc
     };
     // branch
-    assign ex2rob_o[2] = ex2wb_t'{
+    assign ex2rob_o[ALU_NUM+1] = ex2wb_t'{
         valid   : is_entry_valid_i.branch_valid,
         data    : branch_result_rd,
         ex      : '0,
@@ -127,7 +135,7 @@ import apd_pkg::*;
         pc      : branch_data_pipe.pc
     };
     // lsu
-    assign ex2rob_o[3] = ex2wb_t'{
+    assign ex2rob_o[FU_NUM-2] = ex2wb_t'{
         valid   : (lsu_valid && lsu_data_pipe.fu inside { LOAD }) || lsu_exception.valid,
         data    : lsu_result,
         ex      : lsu_exception,
@@ -136,7 +144,7 @@ import apd_pkg::*;
         pc      : lsu_data_pipe.pc
     };
     // csr
-    assign ex2rob_o[4] = ex2wb_t'{
+    assign ex2rob_o[FU_NUM-1] = ex2wb_t'{
         valid   : is_entry_valid_i.csr_valid,
         data    : csr_result,
         ex      : csr_exception_i,
@@ -196,33 +204,40 @@ import apd_pkg::*;
     // --------------------------------------
     // ALU latency 1 cycle, all combinational
     // --------------------------------------
-    fu_data_t alu_data_in_func;
-    assign alu_data_in_func = is_entry_valid_i.alu_valid ? is_entry_i[0] : '0;
-
-    ex_pipeline_reg alu_reg
-    (
-        .clk_i              ( clk_i         ),
-        .rst_ni             ( rst_ni        ),
-        .flush_i            ( flush_i       ),
+    fu_data_t [ALU_NUM-1:0] alu_data_in_func;
     
-        // from ISSUE
-        .is_entry_i         ( is_entry_i[0]     ),
-        .is_entry_valid_i   ( is_entry_valid_i.alu_valid  ),
-        .fu_ready_i         ( '1                ), // alu always ready
-        // to EX
-        .ex_entry_valid_in_fun_o ( alu_data_pipe_valid ),
-        .ex_entry_in_fun_o  ( alu_data_pipe     )
-    );
-    alu alu_u (
-        .fu_data_i          ( alu_data_in_func ),
-        .result_o           ( alu_result        )
-    );
+    generate
+        for(i = 0; i < ALU_NUM; i++) begin
+            assign alu_data_in_func[i] = is_entry_valid_i.alu_valid[i] ? is_entry_i[i] : '0;
+
+            ex_pipeline_reg alu_reg
+            (
+                .clk_i              ( clk_i         ),
+                .rst_ni             ( rst_ni        ),
+                .flush_i            ( flush_i       ),
+            
+                // from ISSUE
+                .is_entry_i         ( is_entry_i[i]     ),
+                .is_entry_valid_i   ( is_entry_valid_i.alu_valid[i]  ),
+                .fu_ready_i         ( '1                ), // alu always ready
+                // to EX
+                .ex_entry_valid_in_fun_o ( alu_data_pipe_valid[i] ),
+                .ex_entry_in_fun_o  ( alu_data_pipe[i]     )
+            );
+
+            alu alu_u (
+                .fu_data_i          ( alu_data_in_func[i] ),
+                .result_o           ( alu_result[i]        )
+            );
+        end
+    endgenerate
+
     
     // ------------------------------------
     // MUL DIV dynamic latency, handshake 
     // ------------------------------------
     fu_data_t mult_data_in_func;
-    assign mult_data_in_func = is_entry_valid_i.mult_valid ? is_entry_i[1] : '0;
+    assign mult_data_in_func = is_entry_valid_i.mult_valid ? is_entry_i[ALU_NUM] : '0;
     ex_pipeline_reg mult_reg
     (
         .clk_i              ( clk_i         ),
@@ -230,7 +245,7 @@ import apd_pkg::*;
         .flush_i            ( flush_i       ),
     
         // from ISSUE
-        .is_entry_i         ( is_entry_i[1]     ),
+        .is_entry_i         ( is_entry_i[ALU_NUM]     ),
         .is_entry_valid_i   ( is_entry_valid_i.mult_valid  ),
         .fu_ready_i         ( mult_ready        ), 
         // to EX
@@ -255,7 +270,7 @@ import apd_pkg::*;
     logic     branch_res; // branch comparison result
 
     fu_data_t branch_data_in_func;
-    assign branch_data_in_func = is_entry_i[2];
+    assign branch_data_in_func = is_entry_i[ALU_NUM+1];
 
     ex_pipeline_reg branch_reg
     (
@@ -264,7 +279,7 @@ import apd_pkg::*;
         .flush_i            ( flush_i       ),
     
         // from ISSUE
-        .is_entry_i         ( is_entry_i[2] ),
+        .is_entry_i         ( is_entry_i[ALU_NUM+1] ),
         .is_entry_valid_i   ( is_entry_valid_i.branch_valid ),
         .fu_ready_i         ( '1            ), // branch unit always ready
         // to EX
@@ -293,7 +308,7 @@ import apd_pkg::*;
     // Load Store Unit dynamic latency, handshake 
     // ----------------
     fu_data_t   lsu_data_in_func;
-    assign lsu_data_in_func = is_entry_valid_i.lsu_valid ? is_entry_i[3] : '0;
+    assign lsu_data_in_func = is_entry_valid_i.lsu_valid ? is_entry_i[FU_NUM-2] : '0;
 
     ex_pipeline_reg lsu_reg
     (
@@ -302,7 +317,7 @@ import apd_pkg::*;
         .flush_i            ( flush_i       ),
     
         // from ISSUE
-        .is_entry_i         ( is_entry_i[3] ),
+        .is_entry_i         ( is_entry_i[FU_NUM-2] ),
         .is_entry_valid_i   ( is_entry_valid_i.lsu_valid ),
         .fu_ready_i         ( lsu_ready     ), 
         // to EX
@@ -381,7 +396,7 @@ import apd_pkg::*;
     // CSR, csr read & write, latency 1 cycle
     // --------
     fu_data_t   csr_data_in_func;
-    assign csr_data_in_func = is_entry_valid_i.csr_valid ? is_entry_i[4] : '0;
+    assign csr_data_in_func = is_entry_valid_i.csr_valid ? is_entry_i[FU_NUM-1] : '0;
     ex_pipeline_reg csr_reg
     (
         .clk_i              ( clk_i         ),
@@ -389,7 +404,7 @@ import apd_pkg::*;
         .flush_i            ( flush_i       ),
     
         // from ISSUE
-        .is_entry_i         ( is_entry_i[4] ),
+        .is_entry_i         ( is_entry_i[FU_NUM-1] ),
         .is_entry_valid_i   ( is_entry_valid_i.csr_valid ),
         .fu_ready_i         ( '1            ), // csr regfile is always ready 
         // to EX

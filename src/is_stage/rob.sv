@@ -245,7 +245,7 @@ import apd_pkg::*;
             always_comb begin : issue_fu_ready_comb
                 issue_fu_ready[i] = 1'b0;
                 case(rob_entry_q[i].opcode.fu)
-                    ALU         :   issue_fu_ready[i] = ex_ready_i.alu_ready;
+                    ALU         :   issue_fu_ready[i] = |ex_ready_i.alu_ready;
                     MULT        :   issue_fu_ready[i] = ex_ready_i.mult_ready;
                     CTRL_FLOW   :   issue_fu_ready[i] = ex_ready_i.branch_ready;
                     LOAD, STORE :   issue_fu_ready[i] = ex_ready_i.lsu_ready;
@@ -429,22 +429,28 @@ import apd_pkg::*;
                             for(int j = 0; j < i; j++) begin
                                 if(issue_fu_select[j][0]) begin
                                     issue_fu_select[i][0] = 1'b0;
+                                    issue_fu_select[i][1] = 1'b1;
+                                    for(int k = j; k <i; k++) begin
+                                        if(issue_fu_select[j][1]) begin
+                                            issue_fu_select[i][1] = 1'b0;
+                                        end
+                                    end
                                 end
                             end
                         end
                         MULT: begin
-                            issue_fu_select[i][1]         = 1'b1;
+                            issue_fu_select[i][ALU_NUM]         = 1'b1;
                             for(int j = 0; j < i; j++) begin
-                                if(issue_fu_select[j][1]) begin
-                                    issue_fu_select[i][1] = 1'b0;
+                                if(issue_fu_select[j][ALU_NUM]) begin
+                                    issue_fu_select[i][ALU_NUM] = 1'b0;
                                 end
                             end
                         end
                         CTRL_FLOW: begin
-                            issue_fu_select[i][2]        = 1'b1;
+                            issue_fu_select[i][ALU_NUM+1]        = 1'b1;
                             for(int j = 0; j < i; j++) begin
-                                if(issue_fu_select[j][2]) begin
-                                    issue_fu_select[i][2] = 1'b0;
+                                if(issue_fu_select[j][ALU_NUM+1]) begin
+                                    issue_fu_select[i][ALU_NUM+1] = 1'b0;
                                 end
                             end
                         end
@@ -461,11 +467,13 @@ import apd_pkg::*;
 
     always_comb begin : trans
         is2ex_valid_o = '0;
-        if(issue_fu_valid[0]) is2ex_valid_o.alu_valid       = 1'b1;
-        if(issue_fu_valid[1]) is2ex_valid_o.mult_valid      = 1'b1;
-        if(issue_fu_valid[2]) is2ex_valid_o.branch_valid    = 1'b1;
-        if(issue_fu_valid[FU_NUM-2]) is2ex_valid_o.lsu_valid       = 1'b1;
-        if(issue_fu_valid[FU_NUM-1]) is2ex_valid_o.csr_valid       = 1'b1;
+        for(int i = 0; i < ALU_NUM; i++) begin
+            if(issue_fu_valid[i]) is2ex_valid_o.alu_valid[i]        = 1'b1;
+        end
+        if(issue_fu_valid[ALU_NUM]) is2ex_valid_o.mult_valid        = 1'b1;
+        if(issue_fu_valid[ALU_NUM+1]) is2ex_valid_o.branch_valid    = 1'b1;
+        if(issue_fu_valid[FU_NUM-2]) is2ex_valid_o.lsu_valid        = 1'b1;
+        if(issue_fu_valid[FU_NUM-1]) is2ex_valid_o.csr_valid        = 1'b1;
     end
 
     generate
