@@ -108,21 +108,38 @@ import apd_pkg::*;
     );
     
     // ---------------------
-    // Instruction Cache
+    // Memory
     // ---------------------
 `ifndef SYNTHESIS
-    rom_ideal #(
-        .ROM_LINE_WIDTH  ( ApdDefaultConfig.ICacheWidth      ),
-        .ROM_ROW_NUM     ( 4096 )
-    ) rom_ideal_u (
-        .clk_i          ( clk_i          ),
-        .rst_ni         ( rst_ni         ),
-        .flush_i        ( flush_mmu      ),       // TODO
-        .mmu2mem_i      ( mmu2mem        ),        // TODO
-        .mem2mmu_o      ( mem2mmu        ),
-        .cc2mem_i       ( cc2mem         ), //TODO
-        .mem2cc_o       ( mem2cc         ) //TODO
-    );
+    `ifdef UNCACHED
+        rom_ideal_uncached #(
+            .ROM_LINE_WIDTH  ( ApdDefaultConfig.ICacheWidth      ),
+            .ROM_ROW_NUM     ( 4096 )
+        ) rom_ideal_u (
+            .clk_i          ( clk_i          ),
+            .rst_ni         ( rst_ni         ),
+            .flush_i        ( '0          ),       // TODO
+            .fr2ic_i        ( fr2ic          ),        // TODO
+            .ic2fr_o        ( ic2fr          ),
+            .mmu2mem_i      ( mmu2mem        ),        // TODO
+            .mem2mmu_o      ( mem2mmu        ),
+            .lsu2dc_i       ( lsu2dc         ), //TODO
+            .dc2lsu_o       ( dc2lsu         )  //TODO
+        );
+    `else
+        rom_ideal #(
+            .ROM_LINE_WIDTH  ( ApdDefaultConfig.ICacheWidth      ),
+            .ROM_ROW_NUM     ( 4096 )
+        ) rom_ideal_u (
+            .clk_i          ( clk_i          ),
+            .rst_ni         ( rst_ni         ),
+            .flush_i        ( flush_mmu      ),       // TODO
+            .mmu2mem_i      ( mmu2mem        ),        // TODO
+            .mem2mmu_o      ( mem2mmu        ),
+            .cc2mem_i       ( cc2mem         ), //TODO
+            .mem2cc_o       ( mem2cc         )  //TODO
+        );
+    `endif
 `endif    
     // --------------------
     // Instruction Decoder
@@ -270,7 +287,7 @@ import apd_pkg::*;
       end
     endgenerate
     
-
+`ifndef UNCACHED
     logic l1d_in_fence_en, l2_in_fence_en;
     assign dc2lsu_mid = '{
       ready:    dcache_ready,
@@ -281,39 +298,43 @@ import apd_pkg::*;
       l1d_in_fence_en   : l1d_in_fence_en,
       l2_in_fence_en    : l2_in_fence_en
     };
-    
-    cache_subsystem #(
-      .ADDR_SIZE  ( riscv_pkg::PLEN       ),
-      .LINE_BYTE  ( apd_pkg::BYTE_PER_LINE)
-    ) cache_subsystem_u (
-      .clk_i              ( clk_i               ),
-      .rst_ni             ( rst_ni              ),
-      .flush_i            ( flush_cache         ),
-      .l1d_in_fence_en_o  ( l1d_in_fence_en     ),
-      .l2_in_fence_en_o   ( l2_in_fence_en      ),
-      // dcache
-      .dcache_enable_i    ( '1                  ),  // TODO, from CSR
-      .dcache_flush_i     ( '0                  ),  // TODO, fence
-      .dcache_fence_i     ( dcache_fence        ),
-      .dcache_flush_ack_o,                          // TODO, fence
-      .dcache_miss_o,                               // TODO, performance counter
-      .dcache_req_ports_i ( lsu2dc_mid          ),
-      .dcache_req_ports_o ( dcache_req_ports    ),
-      .dcache_ready_o     ( dcache_ready        ),
-      // icache
-      .icache_enable_i    ( '1                  ),   // TODO, from CSR
-      .icache_fence_i     ( '0                  ),   // TODO, fence.i
-      .icache_req_i       ( fr2ic               ),
-      .icache_req_o       ( ic2fr               ),
-     // mem interface
-      .cc2mem_o           ( cc2mem              ),
-      .mem2cc_i           ( mem2cc              ),
-     // performance counter
-      .l1i2perf_o         ( l1i2perf            ),
-      .l1d2perf_o         ( l1d2perf            ),
-      .l22perf_o          ( l22perf             )
-    );
-    
+`else
+    assign dc2lsu_mid = dc2lsu;
+`endif
+
+`ifndef UNCACHED
+            cache_subsystem #(
+            .ADDR_SIZE  ( riscv_pkg::PLEN       ),
+            .LINE_BYTE  ( apd_pkg::BYTE_PER_LINE)
+            ) cache_subsystem_u (
+            .clk_i              ( clk_i               ),
+            .rst_ni             ( rst_ni              ),
+            .flush_i            ( flush_cache         ),
+            .l1d_in_fence_en_o  ( l1d_in_fence_en     ),
+            .l2_in_fence_en_o   ( l2_in_fence_en      ),
+            // dcache
+            .dcache_enable_i    ( '1                  ),  // TODO, from CSR
+            .dcache_flush_i     ( '0                  ),  // TODO, fence
+            .dcache_fence_i     ( dcache_fence        ),
+            .dcache_flush_ack_o,                          // TODO, fence
+            .dcache_miss_o,                               // TODO, performance counter
+            .dcache_req_ports_i ( lsu2dc_mid          ),
+            .dcache_req_ports_o ( dcache_req_ports    ),
+            .dcache_ready_o     ( dcache_ready        ),
+            // icache
+            .icache_enable_i    ( '1                  ),   // TODO, from CSR
+            .icache_fence_i     ( '0                  ),   // TODO, fence.i
+            .icache_req_i       ( fr2ic               ),
+            .icache_req_o       ( ic2fr               ),
+            // mem interface
+            .cc2mem_o           ( cc2mem              ),
+            .mem2cc_i           ( mem2cc              ),
+            // performance counter
+            .l1i2perf_o         ( l1i2perf            ),
+            .l1d2perf_o         ( l1d2perf            ),
+            .l22perf_o          ( l22perf             )
+            );
+`endif
     // -------------
     // COMMIT stage
     // -------------

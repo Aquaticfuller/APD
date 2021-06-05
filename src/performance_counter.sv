@@ -175,7 +175,7 @@ import riscv_pkg::*;
 
           if(rob2ras_commit_i.is_call && rob2ras_commit_i.valid) begin
               bp_call_q <= bp_call_q + 1;
-              // $display("call, mcycle 0x%x, instr pc: 0x%x, target pc: 0x%x, %s", top_u.dut.csr_regfile_u.cycle_q, rob2ras_commit_i.pc, rob2ras_commit_i.target_address, bp_miss_i ? "miss" : "hit");
+              // $display("call, mcycle 0x%x, instr pc: 0x%x, target pc: 0x%x, call, %s", top_u.dut.csr_regfile_u.cycle_q, rob2ras_commit_i.pc, rob2ras_commit_i.target_address, bp_miss_i ? "miss" : "hit");
               if(bp_miss_i) begin
                   bp_call_miss_q <= bp_call_miss_q + 1;
               end
@@ -183,7 +183,7 @@ import riscv_pkg::*;
 
           if(rob2ras_commit_i.is_ret  && rob2ras_commit_i.valid) begin
               bp_ret_q  <= bp_ret_q  + 1;
-              // $display("ret, mcycle 0x%x, instr pc: 0x%x, target pc: 0x%x, %s", top_u.dut.csr_regfile_u.cycle_q, rob2ras_commit_i.pc, rob2ras_commit_i.target_address, bp_miss_i ? "miss" : "hit");
+              // $display("ret, mcycle 0x%x, instr pc: 0x%x, target pc: 0x%x, ret, %s", top_u.dut.csr_regfile_u.cycle_q, rob2ras_commit_i.pc, rob2ras_commit_i.target_address, bp_miss_i ? "miss" : "hit");
               if(bp_miss_i) begin
                   bp_ret_miss_q <= bp_ret_miss_q + 1;
               end

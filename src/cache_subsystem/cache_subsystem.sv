@@ -1,5 +1,5 @@
 // `define UNCACHED
-`undef UNCACHED
+// `undef UNCACHED
 module cache_subsystem 
   import riscv_pkg::*;
   import apd_pkg::*;
@@ -68,11 +68,18 @@ module cache_subsystem
     // Uncached
     logic  uncached_addr_range_en; //TODO
 
-`ifndef UNCACHED
-    assign uncached_addr_range_en = 0;
-`else  
+generate
+  if(UNCACHED) begin
     assign uncached_addr_range_en = 1;
-`endif
+  end else begin
+    assign uncached_addr_range_en = 0;
+  end
+endgenerate
+// `ifndef UNCACHED
+//     assign uncached_addr_range_en = 0;
+// `else  
+//     assign uncached_addr_range_en = 1;
+// `endif
     
     // Control signal
     logic  cpu_ld_en;

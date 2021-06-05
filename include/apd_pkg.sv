@@ -35,7 +35,7 @@ package apd_pkg;
     localparam apd_cfg_t ApdDefaultConfig = '{
       // BPs
       RASDepth: 8,
-      BTBEntries: 32*16,
+      BTBEntries: 32*32,
       BHTEntries: 32*16,
       // I$
       ICacheWidth: 512,
@@ -51,7 +51,12 @@ package apd_pkg;
     localparam BACK_END_ISSUE_NUM = 2;
     localparam ROB2EX_ISSUE_NUM = 2;
     localparam ALU_NUM = 2;
-
+    `define UNCACHED
+    `ifdef UNCACHED
+        localparam UNCACHED = 1;
+    `else
+        localparam UNCACHED = 0;
+    `endif
     // ROB
     parameter ROB_ENTRY_NUM         = ApdDefaultConfig.ROBEntries;
     parameter ROB_ENTRY_NUM_INDEX   = $clog2(ROB_ENTRY_NUM);

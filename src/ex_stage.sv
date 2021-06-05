@@ -417,7 +417,14 @@ import apd_pkg::*;
     assign csr_data_o   = csr_data_in_func;
     assign csr_result   = csr_result_i;
 
-    assign fence_en      = csr_data_in_func.operator inside {FENCE};
+    generate
+        if(UNCACHED) begin
+            assign fence_en      = 0;
+        end else begin
+            assign fence_en      = csr_data_in_func.operator inside {FENCE};
+        end
+    endgenerate
+    
     assign sfence_vma_en = csr_data_in_func.operator inside {SFENCE_VMA};
     assign sfence_vma_en_o = sfence_vma_en;
 

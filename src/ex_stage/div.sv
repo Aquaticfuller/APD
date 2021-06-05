@@ -1,6 +1,5 @@
 // 64bit serial divider
 
-
 module div import apd_pkg::*; #(
   parameter WIDTH       = 64
 ) (
