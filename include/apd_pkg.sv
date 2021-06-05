@@ -201,6 +201,19 @@ package apd_pkg;
         logic [riscv_pkg::VLEN-1:0] ra;
     } ras_t;
 
+    // bp chooser
+    typedef struct packed {
+        logic                   valid;
+        logic [riscv_pkg::VLEN-1:0] pc;          // update at PC
+        logic                   mis_predict;
+        logic [2-1:0]           use_ras;
+    } bpc_update_t;
+
+    typedef struct packed {
+        logic         valid;
+        logic [2-1:0] use_ras;
+    } bpc_prediction_t;
+
     // -------------------
     // Icache to frontend
     // -------------------
@@ -378,6 +391,7 @@ package apd_pkg;
     typedef struct packed {
         cf_t                    cf;              // type of control flow prediction
         logic [riscv_pkg::VLEN-1:0] predict_address; // target address at which to jump, or not
+        logic [2-1:0]           use_ras; // 0: ras_commit, 1: ras_id
     } bp_rob_t           ; // TODO
     
     
@@ -536,7 +550,9 @@ package apd_pkg;
         logic                       is_call;
         logic                       is_ret;
         logic [riscv_pkg::VLEN-1:0] target_address; // for call=rd value, for ret=rs1 value
-        logic [riscv_pkg::VLEN-1:0] pc;           // for debug info
+        logic [riscv_pkg::VLEN-1:0] pc; 
+        logic [2-1:0]           use_ras; // 0: ras_commit, 1: ras_id
+        logic                   mis_predict;
     } rob2ras_commit_t;
 
     // RENAME

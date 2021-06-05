@@ -611,7 +611,9 @@ import apd_pkg::*;
             is_ret          : is_ret,
             target_address  : is_call ? rob_entry_q[jump_ptr].rd.result 
                                       : rob_entry_q[jump_ptr].rs1.operand,
-            pc              : rob_entry_q[jump_ptr].opcode.pc
+            pc              : rob_entry_q[jump_ptr].opcode.pc,
+            use_ras         : rob_entry_q[jump_ptr].opcode.bp.use_ras,
+            mis_predict     : rob_entry_q[jump_ptr].rd.resolved_branch.is_mispredict
     };
 
     // ---------------------

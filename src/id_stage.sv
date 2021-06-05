@@ -72,13 +72,43 @@ module id_stage import apd_pkg::*; #(
         end
     endgenerate
     
+    // ------------------------
+    // branch predictor chooser
+    // ------------------------
+    bpc_update_t        bpc_update;
+    bpc_prediction_t [ISSUE_NUM-1:0] bpc_predict;
+    assign bpc_update = bpc_update_t'{
+        valid       : rob2ras_commit_i.valid && rob2ras_commit_i.is_ret,
+        pc          : rob2ras_commit_i.pc,
+        mis_predict : rob2ras_commit_i.mis_predict,
+        use_ras     : rob2ras_commit_i.use_ras
+    };
+    
+    bp_chooser #(
+        .NR_ENTRIES(32)
+    ) bp_chooser_u
+    (
+        .clk_i              ( clk_i             ),
+        .rst_ni             ( rst_ni            ),
+        .bp_flush_i         ( '0                ),
+        .vpc_i              ( { inst_entry_f2d_i.issue_inst[1].addr, 
+                                inst_entry_f2d_i.issue_inst[0].addr } ),
+        .bpc_update_i       ( bpc_update        ),
+
+        .is_ret             ( rob2ras_commit_i.valid && rob2ras_commit_i.is_ret ),
+        .is_call            ( rob2ras_commit_i.valid && rob2ras_commit_i.is_call),
+
+        .bpc_prediction_o   ( bpc_predict       )
+    );
+
     // ---------------
     // branch predictor frontend solve unit
     //----------------
     bp_rob_t [ISSUE_NUM-1:0] bp_id_solve;
-    ras_t                    ras_prediction;
+    ras_t                    ras_prediction_commit, ras_prediction_id;
     logic    [ISSUE_NUM-1:0] bp_flush;
-    logic [ISSUE_NUM-1:0][riscv_pkg::VLEN-1:0] bp_addr;
+    logic    [ISSUE_NUM-1:0][riscv_pkg::VLEN-1:0] bp_addr;
+    logic    [ISSUE_NUM-1:0] is_call_id, is_ret_id;
     generate
         for(i = 0; i < apd_pkg::ISSUE_NUM; i++) begin
             bp_unit bp_unit_u
@@ -86,14 +116,18 @@ module id_stage import apd_pkg::*; #(
                 .instr_valid_i  ( inst_entry_f2d_i.issue_inst[i].valid),
                 .bp_decoder_i   ( inst_decoded[i].bp                ),
                 .bp_fetch_i     ( inst_entry_f2d_i.issue_inst[i].bp ),
+                .bpc_predict_i  ( bpc_predict[i]                    ),
 
-                .ras_i          ( ras_prediction                    ),
+                .ras_i          ( {ras_prediction_id, ras_prediction_commit} ),
                 .rs1_i          ( inst_decoded[i].rs1               ),
                 .rd_i           ( inst_decoded[i].rd                ),
 
                 .bp_o           ( bp_id_solve[i]                    ),
                 .bp_flush_o     ( bp_flush[i]                       ),
-                .bp_addr_o      ( bp_addr[i]                        )
+                .bp_addr_o      ( bp_addr[i]                        ),
+
+                .is_call_o      ( is_call_id[i]                     ),
+                .is_ret_o       ( is_ret_id[i]                      )
             );
         end
     endgenerate
@@ -104,20 +138,40 @@ module id_stage import apd_pkg::*; #(
     // --------------------
     // RAS
     // --------------------
-    logic push_ras, pop_ras;
-    assign push_ras =  rob2ras_commit_i.valid && rob2ras_commit_i.is_call;
-    assign pop_ras  =  rob2ras_commit_i.valid && rob2ras_commit_i.is_ret
-                    && rob2ras_commit_i.target_address == ras_prediction.ra;
+    logic push_ras_commit, pop_ras_commit;
+    assign push_ras_commit =  rob2ras_commit_i.valid && rob2ras_commit_i.is_call;
+    assign pop_ras_commit  =  rob2ras_commit_i.valid && rob2ras_commit_i.is_ret
+                    && rob2ras_commit_i.target_address == ras_prediction_commit.ra;
     ras #(
         .DEPTH  (apd_pkg::ApdDefaultConfig.RASDepth)
-    ) ras_u (
+    ) ras_commit_u (
         .clk_i            ( clk_i            ),
         .rst_ni           ( rst_ni           ),
         .ras_flush_i      ( 1'b0             ), // TODO, recently no bp_flush needed
-        .push_i           ( push_ras         ),
-        .pop_i            ( pop_ras          ),
+        .push_i           ( push_ras_commit  ),
+        .pop_i            ( pop_ras_commit   ),
         .data_i           ( rob2ras_commit_i.target_address ),
-        .data_o           ( ras_prediction   )
+        .data_o           ( ras_prediction_commit )
+    );
+
+    logic push_ras_id, pop_ras_id;
+    logic [riscv_pkg::VLEN-1:0] push_addr_id; 
+    assign push_ras_id  = (inst_entry_f2d_i.issue_inst[1].valid && is_call_id[1] && inst_entry_f2d_i.issue_inst[1].bp.btb_valid)
+                        ||(inst_entry_f2d_i.issue_inst[0].valid && is_call_id[0] && inst_entry_f2d_i.issue_inst[0].bp.btb_valid);
+    assign pop_ras_id   = (inst_entry_f2d_i.issue_inst[1].valid && is_ret_id[1])
+                        ||(inst_entry_f2d_i.issue_inst[0].valid && is_ret_id[0]);
+    assign push_addr_id = (inst_entry_f2d_i.issue_inst[1].valid && is_call_id[1] && inst_entry_f2d_i.issue_inst[1].bp.btb_valid) 
+                        ? inst_entry_f2d_i.issue_inst[1].bp.predict_address : inst_entry_f2d_i.issue_inst[0].bp.predict_address;
+    ras #(
+        .DEPTH  (apd_pkg::ApdDefaultConfig.RASDepth)
+    ) ras_id_u (
+        .clk_i            ( clk_i            ),
+        .rst_ni           ( rst_ni           ),
+        .ras_flush_i      ( flush_i          ), // TODO, recently no bp_flush needed
+        .push_i           ( push_ras_id      ),
+        .pop_i            ( pop_ras_id       ),
+        .data_i           ( push_addr_id     ),
+        .data_o           ( ras_prediction_id   )
     );
 
     // ---------------

@@ -239,6 +239,9 @@ import apd_pkg::*; #(
         .btb_flush_i    ( 1'b0                  ), // TODO, recently no bp_flush needed
         .vpc_i          ( fetch_addr_q & {{(VLEN-BTB_OFFSET_LEN){1'b1}}, {BTB_OFFSET_LEN{1'b0}}} ), // TODO
         .btb_update_i   ( btb_update            ), // TODO, from ex
+        // .taken_i        ( bht_update.taken      ),
+        // .taken_valid_i  ( bht_update.valid      ),
+
         .btb_prediction_o ( btb_prediction      )
     );
 
@@ -247,12 +250,12 @@ import apd_pkg::*; #(
     // ----------------------
     assign bht_update = '{
         valid           :   resolved_branch_i.valid
-                         && (resolved_branch_i.cf_type inside { Branch, Jump, JumpR }),
+                         && (resolved_branch_i.cf_type inside { Branch }),
         pc              : resolved_branch_i.pc,
         taken           : resolved_branch_i.is_taken
     };
 
-    bht #(
+    bht_1bit #(
       .NR_ENTRIES (apd_pkg::ApdDefaultConfig.BHTEntries)
     ) bht_u (
       .clk_i            ( clk_i            ),
