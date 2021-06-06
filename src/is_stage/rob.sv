@@ -452,19 +452,20 @@ import apd_pkg::*;
         end
     end
 
+    logic [ROB_ENTRY_NUM_INDEX-1:0] lsu_instr_commit_ptr, nonlsu_instr_commit_ptr;
     always_comb begin : is2ex_o_lsu_comb
         is2ex_o[FU_NUM-2] = '0;
         if(commit_a_lsu_instr_en) begin
-            is2ex_o[FU_NUM-2].fu           = rob_entry_q[oldest_ptr].opcode.fu;
-            is2ex_o[FU_NUM-2].ex           = rob_entry_q[oldest_ptr].rd.exception;
-            is2ex_o[FU_NUM-2].pc           = rob_entry_q[oldest_ptr].opcode.pc;
-            is2ex_o[FU_NUM-2].operator     = rob_entry_q[oldest_ptr].opcode.operator;
-            is2ex_o[FU_NUM-2].operand_a    = rob_entry_q[oldest_ptr].rs1.operand;
-            is2ex_o[FU_NUM-2].operand_b    = rob_entry_q[oldest_ptr].rs2.operand;
-            is2ex_o[FU_NUM-2].is_rvc       = rob_entry_q[oldest_ptr].opcode.is_rvc;
-            is2ex_o[FU_NUM-2].bp           = rob_entry_q[oldest_ptr].opcode.bp;
-            is2ex_o[FU_NUM-2].imm          = rob_entry_q[oldest_ptr].opcode.imm;
-            is2ex_o[FU_NUM-2].tag          = oldest_ptr;
+            is2ex_o[FU_NUM-2].fu           = rob_entry_q[lsu_instr_commit_ptr].opcode.fu;
+            is2ex_o[FU_NUM-2].ex           = rob_entry_q[lsu_instr_commit_ptr].rd.exception;
+            is2ex_o[FU_NUM-2].pc           = rob_entry_q[lsu_instr_commit_ptr].opcode.pc;
+            is2ex_o[FU_NUM-2].operator     = rob_entry_q[lsu_instr_commit_ptr].opcode.operator;
+            is2ex_o[FU_NUM-2].operand_a    = rob_entry_q[lsu_instr_commit_ptr].rs1.operand;
+            is2ex_o[FU_NUM-2].operand_b    = rob_entry_q[lsu_instr_commit_ptr].rs2.operand;
+            is2ex_o[FU_NUM-2].is_rvc       = rob_entry_q[lsu_instr_commit_ptr].opcode.is_rvc;
+            is2ex_o[FU_NUM-2].bp           = rob_entry_q[lsu_instr_commit_ptr].opcode.bp;
+            is2ex_o[FU_NUM-2].imm          = rob_entry_q[lsu_instr_commit_ptr].opcode.imm;
+            is2ex_o[FU_NUM-2].tag          = lsu_instr_commit_ptr;
         end
     end
     // ---------------------
@@ -508,23 +509,39 @@ import apd_pkg::*;
     // assign a_fu = rob_entry_q[0].opcode.fu inside { LOAD, STORE };
     // assign a_ex = ~rob_entry_q[0].rd.exception.valid;
     // assign a_pc = rob_entry_q[0].opcode.pc;
-    logic commit_a_nonlsu_after_lsu_instr_en;
-    assign commit_a_lsu_instr_en = rob_entry_q[oldest_ptr].dispatched & ~flush_i &
-                                    (
-                                        rob_entry_q[oldest_ptr].opcode.fu inside { LOAD, STORE }    // lsu instr
-                                    &   ~rob_entry_q[oldest_ptr].rd.exception.valid          // not issue instr with exception
+    logic commit_a_nonlsu_with_lsu_instr_en;
+    logic nonlsu_after_lsu_instr_en;
+    logic [BACK_END_ISSUE_NUM-1:0] is_lsu_instr_en;
+    logic [$clog2(BACK_END_ISSUE_NUM)-1:0] is_lsu_instr_idx;
+    always_comb begin
+        is_lsu_instr_en = '0;
+        for(int i = 0; i < BACK_END_ISSUE_NUM; i++) begin
+            is_lsu_instr_en[i] = (
+                                        rob_entry_q[oldest_ptr_plusn[i]].opcode.fu inside { LOAD, STORE }    // lsu instr
+                                    &   ~rob_entry_q[oldest_ptr_plusn[i]].rd.exception.valid          // not issue instr with exception
                                     );
+        end
+    end
+    assign lsu_instr_commit_ptr     = is_lsu_instr_en[0] ? oldest_ptr_plusn[0] : oldest_ptr_plusn[1];
+    assign nonlsu_instr_commit_ptr  = is_lsu_instr_en[0] ? oldest_ptr_plusn[1] : oldest_ptr_plusn[0];
+    assign nonlsu_after_lsu_instr_en = is_lsu_instr_en[0];
+    assign is_lsu_instr_idx         = is_lsu_instr_en[0] ? 0 : 1;
+
+    assign commit_a_lsu_instr_en = rob_entry_q[lsu_instr_commit_ptr].dispatched & ~flush_i 
+                                 & is_lsu_instr_en[is_lsu_instr_idx]
+                                 & (is_lsu_instr_en[0] ? 1 : commit_valid[0] & ~commit_a_misbp_instr_en & ~commit_a_csr_instr_en);
+
     assign commit_a_lsu_instr_finish_en = commit_a_lsu_instr_en & 
                                     (
-                                        ( rob_entry_q[oldest_ptr].opcode.fu inside { STORE } & ex_ready_i.lsu_ready )
+                                        ( rob_entry_q[lsu_instr_commit_ptr].opcode.fu inside { STORE } & ex_ready_i.lsu_ready )
                                       | (
-                                          rob_entry_q[oldest_ptr].opcode.fu inside { LOAD }  & ex2wb_i[FU_NUM-2].valid 
-                                        & (ex2wb_i[FU_NUM-2].tag == oldest_ptr)
+                                          rob_entry_q[lsu_instr_commit_ptr].opcode.fu inside { LOAD }  & ex2wb_i[FU_NUM-2].valid 
+                                        & (ex2wb_i[FU_NUM-2].tag == lsu_instr_commit_ptr)
                                         )
                                     );
-    assign commit_a_nonlsu_after_lsu_instr_en = commit_a_lsu_instr_finish_en && 
+    assign commit_a_nonlsu_with_lsu_instr_en = (commit_a_lsu_instr_finish_en || !nonlsu_after_lsu_instr_en) && 
                                     (
-                                        !(rob_entry_q[oldest_ptr_plusn[1]].opcode.fu inside { STORE, LOAD })
+                                        !(rob_entry_q[nonlsu_instr_commit_ptr].opcode.fu inside { STORE, LOAD })
                                     );
     // the earliest instr to commit is a mis-predicted branch
     assign commit_a_misbp_instr_en  = commit_valid[0] 
@@ -533,20 +550,25 @@ import apd_pkg::*;
 
     // judge commit valid on oldest ptr
     assign commit_valid[0] = rob_entry_q[oldest_ptr].dispatched 
-                                    & (rob_entry_q[oldest_ptr].issued | commit_a_csr_instr_finish_en | commit_a_lsu_instr_finish_en)
+                                    & (rob_entry_q[oldest_ptr].issued | commit_a_csr_instr_finish_en | (commit_a_lsu_instr_finish_en & is_lsu_instr_en[0]) )
                                     & rob_entry_q[oldest_ptr].rs1.present
                                     & rob_entry_q[oldest_ptr].rs2.present
-                                    & (rob_entry_q[oldest_ptr].rd.completed | commit_a_csr_instr_finish_en | commit_a_lsu_instr_finish_en)
-                                    & (~rob_entry_q[oldest_ptr].rd.exception.valid | commit_a_csr_instr_finish_en | commit_a_lsu_instr_finish_en)
+                                    & (rob_entry_q[oldest_ptr].rd.completed | commit_a_csr_instr_finish_en | (commit_a_lsu_instr_finish_en & is_lsu_instr_en[0]))
+                                    & (~rob_entry_q[oldest_ptr].rd.exception.valid | commit_a_csr_instr_finish_en | (commit_a_lsu_instr_finish_en & is_lsu_instr_en[0]))
                                     & ~flush_i;
     generate
         for(i = 1; i < BACK_END_ISSUE_NUM; i++) begin // do not commit if the earlier instr to commit is a CSR or LSU or mispredicted BRANCH/JUMP
             assign commit_valid[i] = rob_entry_q[oldest_ptr_plusn[i]].dispatched 
-                                    & rob_entry_q[oldest_ptr_plusn[i]].issued
+                                    & (rob_entry_q[oldest_ptr_plusn[i]].issued | (commit_a_lsu_instr_finish_en & ~is_lsu_instr_en[0] & is_lsu_instr_en[1]) )
                                     & rob_entry_q[oldest_ptr_plusn[i]].rs1.present
                                     & rob_entry_q[oldest_ptr_plusn[i]].rs2.present
-                                    & rob_entry_q[oldest_ptr_plusn[i]].rd.completed
-                                    & ~(rob_entry_q[oldest_ptr_plusn[i]].rd.exception.valid | commit_a_csr_instr_en | (commit_a_lsu_instr_en & ~commit_a_nonlsu_after_lsu_instr_en) | commit_a_misbp_instr_en)
+                                    & (rob_entry_q[oldest_ptr_plusn[i]].rd.completed | (commit_a_lsu_instr_finish_en & ~is_lsu_instr_en[0] & is_lsu_instr_en[1]) )
+                                    & ~(    rob_entry_q[oldest_ptr_plusn[i]].rd.exception.valid 
+                                        |   commit_a_csr_instr_en 
+                                        |   (commit_a_lsu_instr_en & is_lsu_instr_en[0] & ~commit_a_nonlsu_with_lsu_instr_en) 
+                                        |   (commit_a_lsu_instr_finish_en ? ~(~is_lsu_instr_en[0] & is_lsu_instr_en[i]) : 0) 
+                                        |   commit_a_misbp_instr_en
+                                        )
                                     & ~flush_i
                                     & commit_valid[0];
         end
@@ -570,13 +592,13 @@ import apd_pkg::*;
                 rob2rf_commit_o[i] = rob2rf_commit_t'{
                     wb_valid    :  (        rob_entry_q[oldest_ptr_plusn[i]].rd.present 
                                         || (
-                                                commit_a_csr_instr_finish_en 
+                                                commit_a_csr_instr_finish_en
                                             &&  rob_entry_q[oldest_ptr_plusn[i]].opcode.rd_en
                                             &&  !rob_entry_q[oldest_ptr_plusn[i]].rd.exception.valid
                                             &&  !ex2wb_i[FU_NUM-1].ex.valid
                                             ) 
                                         || (
-                                                commit_a_lsu_instr_finish_en
+                                                commit_a_lsu_instr_finish_en && is_lsu_instr_en[i] && ((i>0) ? is_lsu_instr_en[0] == 0 : 1)
                                             &&  rob_entry_q[oldest_ptr_plusn[i]].opcode.rd_en
                                             &&  !rob_entry_q[oldest_ptr_plusn[i]].rd.exception.valid
                                             &&  !ex2wb_i[FU_NUM-2].ex.valid
@@ -584,7 +606,7 @@ import apd_pkg::*;
                                     ) 
                                 && !rob_entry_q[oldest_ptr_plusn[i]].rd.exception.valid,
                     wb_data     :  (    commit_a_csr_instr_finish_en ? ex2wb_i[FU_NUM-1].data 
-                                    :   (commit_a_lsu_instr_finish_en && !(commit_a_nonlsu_after_lsu_instr_en && i>0)) ? ex2wb_i[FU_NUM-2].data 
+                                    :   (commit_a_lsu_instr_finish_en && is_lsu_instr_en[i] && ((i>0) ? is_lsu_instr_en[0] == 0 : 1)) ? ex2wb_i[FU_NUM-2].data 
                                     :   rob_entry_q[oldest_ptr_plusn[i]].rd.result
                                     ),
                     wb_rd       : rob_entry_q[oldest_ptr_plusn[i]].rd.rd,
