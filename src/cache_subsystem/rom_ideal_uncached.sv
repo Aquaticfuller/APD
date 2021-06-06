@@ -25,7 +25,9 @@ import apd_pkg::*;
 
     logic[ROM_LINE_WIDTH-1:0] rom_q[bit[36-1:0]];
     logic[ROM_LINE_WIDTH-1:0] rom_output;
+    logic[ROM_LINE_WIDTH-1:0] rom_output_fr;
     logic[36-1:0]             rom_read_index;
+    logic[36-1:0]             rom_read_index_fr;
     logic                     rom_valid_q;
     logic                     rom_ready_q;
     
@@ -34,9 +36,9 @@ import apd_pkg::*;
     logic                     fr_read_en; 
     logic                     mmu_read_en; 
 
-    logic [511:0] a_line, b_line, c_line, d_line;
-    logic [39-1:0] a_addr, b_addr;
-    logic a_addr_en, b_addr_en;
+    // logic [511:0] a_line, b_line, c_line, d_line;
+    // logic [39-1:0] a_addr, b_addr;
+    // logic a_addr_en, b_addr_en;
 
 //    // -----------
 //    // Update ROM
@@ -65,7 +67,8 @@ import apd_pkg::*;
     assign lsu_write_en   = lsu2dc_i.valid && lsu2dc_i.rw_req;
     assign fr_read_en     = fr2ic_i.req;
     assign mmu_read_en    = mmu2mem_i.data_req;
-    assign rom_read_index = lsu_read_en ? lsu2dc_i.paddr : (mmu_read_en ? mmu2mem_i.paddr : (fr_read_en ? fr2ic_i.paddr : '0));
+    assign rom_read_index = lsu_read_en ? lsu2dc_i.paddr : (mmu_read_en ? mmu2mem_i.paddr : '0);
+    assign rom_read_index_fr = fr_read_en ? fr2ic_i.paddr : '0;
 //    always @(*) begin
 //        $display("rom_read_index = %h", rom_read_index);
 //        $display("lsu_read_en = %h", lsu_read_en);
@@ -75,24 +78,32 @@ import apd_pkg::*;
 
     always_comb begin : read_rom_comb
         rom_output = '0;
+        rom_output_fr = '0;
         if(!rst_ni) begin
             rom_output = '0;
-        end else if(rom_valid_q && (lsu_read_en || fr_read_en || mmu_read_en)) begin
+            rom_output_fr = '0;
+        end else begin
             // $display("rom_read_index = %h", rom_read_index);
-            rom_output =  rom_q[(rom_read_index >> apd_pkg::LOG_BYTE_PER_LINE)];
-            b_line = rom_q[rom_read_index >> apd_pkg::LOG_BYTE_PER_LINE];
-            b_addr = rom_read_index;
-            b_addr_en = (rom_read_index == 39'h8101fec0);
+            if(rom_valid_q && (lsu_read_en || mmu_read_en)) begin
+                rom_output      =  rom_q[(rom_read_index >> apd_pkg::LOG_BYTE_PER_LINE)];
+            end
+            if(fr_read_en) begin
+                rom_output_fr   =  rom_q[(rom_read_index_fr >> apd_pkg::LOG_BYTE_PER_LINE)];
+            end
+            
+            // b_line = rom_q[rom_read_index >> apd_pkg::LOG_BYTE_PER_LINE];
+            // b_addr = rom_read_index;
+            // b_addr_en = (rom_read_index == 39'h8101fec0);
         end
-        c_line = rom_q[(39'h8101fec0 >> apd_pkg::LOG_BYTE_PER_LINE)];
-        d_line = rom_q[(39'h8101fe90 >> apd_pkg::LOG_BYTE_PER_LINE)];
+        // c_line = rom_q[(39'h8101fec0 >> apd_pkg::LOG_BYTE_PER_LINE)];
+        // d_line = rom_q[(39'h8101fe90 >> apd_pkg::LOG_BYTE_PER_LINE)];
     end
 
 
     // ic2frontend
-    assign ic2fr_o.data  = rom_output;
-    assign ic2fr_o.valid = rom_valid_q && fr2ic_i.req && !lsu_read_en;
-    assign ic2fr_o.ready = rom_ready_q && !lsu_read_en; // wordaround, TODO
+    assign ic2fr_o.data  = rom_output_fr;
+    assign ic2fr_o.valid = rom_valid_q && fr2ic_i.req;
+    assign ic2fr_o.ready = rom_ready_q; // wordaround, TODO
     assign ic2fr_o.paddr = {fr2ic_i.paddr[riscv_pkg::VLEN-1:apd_pkg::LOG_BYTE_PER_LINE], {apd_pkg::LOG_BYTE_PER_LINE{1'b0}}}; 
     
     // dc2lsu
@@ -285,9 +296,9 @@ import apd_pkg::*;
             for(int i = 0; i < ROM_LINE_WIDTH/8; i++) begin
                 if (lsu_byte_mask[i] & lsu_write_en) begin
                     rom_q[lsu2dc_i.paddr >> apd_pkg::LOG_BYTE_PER_LINE][i*8 +: 8]  = lsu_write_data[i*8 +: 8];
-                    a_line = rom_q[lsu2dc_i.paddr >> apd_pkg::LOG_BYTE_PER_LINE];
-                    a_addr = lsu2dc_i.paddr;
-                    a_addr_en = (lsu2dc_i.paddr == 39'h8101fec0);
+                    // a_line = rom_q[lsu2dc_i.paddr >> apd_pkg::LOG_BYTE_PER_LINE];
+                    // a_addr = lsu2dc_i.paddr;
+                    // a_addr_en = (lsu2dc_i.paddr == 39'h8101fec0);
                 end
                 if (lsu_write_en) begin
                     struct_addr[i] = lsu2dc_i.paddr[i];
