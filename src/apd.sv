@@ -167,7 +167,9 @@ import apd_pkg::*;
         .bp_addr_o              ( bp_addr                 ),
 
         // from rob to push and pop RAS
-        .rob2ras_commit_i       ( rob2ras_commit          )
+        .rob2ras_commit_i       ( rob2ras_commit          ),
+        // from rob to update PAg bht
+        .resolved_branch_i      ( resolved_branch         )
     );
 
 

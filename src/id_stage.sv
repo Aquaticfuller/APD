@@ -23,7 +23,9 @@ module id_stage import apd_pkg::*; #(
     output logic [riscv_pkg::VLEN-1:0] bp_addr_o,
     
     // From ROB to push and pop RAS
-    input rob2ras_commit_t                  rob2ras_commit_i
+    input rob2ras_commit_t                  rob2ras_commit_i,
+    // From ROB, for branch mispredict // for PAg
+    input  bp_resolve_t                     resolved_branch_i
 );
     logic [apd_pkg::ISSUE_NUM-1:0][31:0]    inst_c2i; // instruction compressed inst to I inst
     logic [apd_pkg::ISSUE_NUM-1:0]          is_illegal_c2i;
@@ -76,6 +78,7 @@ module id_stage import apd_pkg::*; #(
     // branch predictor chooser
     // ------------------------
     bpc_update_t        bpc_update;
+    logic [BHT_NUM-1:0] choose_bht;
     bpc_prediction_t [ISSUE_NUM-1:0] bpc_predict;
     assign bpc_update = bpc_update_t'{
         valid       : rob2ras_commit_i.valid && rob2ras_commit_i.is_ret,
@@ -88,6 +91,7 @@ module id_stage import apd_pkg::*; #(
         .NR_ENTRIES(32)
     ) bp_chooser_u
     (
+        // ras / btb
         .clk_i              ( clk_i             ),
         .rst_ni             ( rst_ni            ),
         .bp_flush_i         ( '0                ),
@@ -98,7 +102,11 @@ module id_stage import apd_pkg::*; #(
         .is_ret             ( rob2ras_commit_i.valid && rob2ras_commit_i.is_ret ),
         .is_call            ( rob2ras_commit_i.valid && rob2ras_commit_i.is_call),
 
-        .bpc_prediction_o   ( bpc_predict       )
+        .bpc_prediction_o   ( bpc_predict       ),
+        
+        // bht: gag/pag
+        .resolved_branch_i  ( resolved_branch_i ),
+        .choose_bht_o       ( choose_bht        )
     );
 
     // ---------------
@@ -109,6 +117,7 @@ module id_stage import apd_pkg::*; #(
     logic    [ISSUE_NUM-1:0] bp_flush;
     logic    [ISSUE_NUM-1:0][riscv_pkg::VLEN-1:0] bp_addr;
     logic    [ISSUE_NUM-1:0] is_call_id, is_ret_id;
+    bht_prediction_t [apd_pkg::ISSUE_NUM-1:0]  pag_predict;
     generate
         for(i = 0; i < apd_pkg::ISSUE_NUM; i++) begin
             bp_unit bp_unit_u
@@ -117,6 +126,8 @@ module id_stage import apd_pkg::*; #(
                 .bp_decoder_i   ( inst_decoded[i].bp                ),
                 .bp_fetch_i     ( inst_entry_f2d_i.issue_inst[i].bp ),
                 .bpc_predict_i  ( bpc_predict[i]                    ),
+                .pag_predict_i  ( pag_predict[i]                    ),
+                .choose_bht_i   ( choose_bht                        ),
 
                 .ras_i          ( {ras_prediction_id, ras_prediction_commit} ),
                 .rs1_i          ( inst_decoded[i].rs1               ),
@@ -137,6 +148,31 @@ module id_stage import apd_pkg::*; #(
 
     assign bp_flush_o   = |bp_flush && update_en;
     assign bp_addr_o    =  bp_flush[0] ? bp_addr[0] : bp_addr[1];
+
+    // --------------------
+    // PAg bht
+    // --------------------
+    // branch history table - PAg:  Per address history reg, global history table, 2 bit saturation counter
+    bht_update_t bht_update;
+    assign bht_update = bht_update_t'{
+        valid           :   resolved_branch_i.valid
+                         && (resolved_branch_i.cf_type inside { Branch }),
+        pc              : resolved_branch_i.pc,
+        taken           : resolved_branch_i.is_taken
+    };
+    bht_2bit_pag #(
+        .PA_ENTRIES (  1024   ),
+        .GH_ENTRIES (  4096   )
+    ) bht_2bit_pag_u
+    (
+        .clk_i              ( clk_i            ),
+        .rst_ni             ( rst_ni           ),
+        .bht_flush_i        ( 1'b0             ),
+        .vpc_i              ( {inst_decoded[1].pc, inst_decoded[0].pc} ),
+        .bht_update_i       ( bht_update        ),
+
+        .bht_prediction_o   ( pag_predict       )
+    );
 
     // --------------------
     // RAS

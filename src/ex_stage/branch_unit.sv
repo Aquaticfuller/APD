@@ -27,6 +27,18 @@ module branch_unit (
     logic bp_branch_taken;
     assign bp_branch_taken = branch_predict_i.cf == apd_pkg::Branch;
 
+    logic is_branch_en;
+    assign is_branch_en = apd_pkg::op_is_branch(fu_data_i.operator);
+
+    logic [apd_pkg::BHT_NUM-1:0] bp_branch_taken_bht_choose;
+    genvar i;
+    generate
+        for(i = 0; i < apd_pkg::BHT_NUM; i++) begin
+            assign bp_branch_taken_bht_choose[i] = branch_predict_i.cf_can[i] == apd_pkg::Branch;
+        end
+    endgenerate
+
+
    // here we handle the various possibilities of mis-predicts
     always_comb begin : mispredict_handler
         // set the jump base, for JALR we need to look at the register, for all other control flow instructions we can take the current PC
@@ -42,8 +54,13 @@ module branch_unit (
         resolved_branch_o.is_mispredict  = 1'b0;
         resolved_branch_o.cf_type        = branch_predict_i.cf;
 
+        resolved_branch_o.use_bht        = branch_predict_i.use_bht;
         resolved_branch_o.addr_miss      = '0;
         resolved_branch_o.direction_miss = '0;
+        for(int i = 0; i < apd_pkg::BHT_NUM; i++) begin
+            resolved_branch_o.bht_miss[i] = branch_comp_res_i != bp_branch_taken_bht_choose[i];
+        end
+        assign resolved_branch_o.is_branch_en = is_branch_en;
         // calculate next PC, depending on whether the instruction is compressed or not this may be different
         // TODO(zarubaf): We already calculate this a couple of times, maybe re-use?
         next_pc                          = pc_i + ((is_compressed_instr_i) ? {{riscv_pkg::VLEN-2{1'b0}}, 2'h2} : {{riscv_pkg::VLEN-3{1'b0}}, 3'h4});
@@ -63,7 +80,7 @@ module branch_unit (
             resolved_branch_o.is_taken = branch_comp_res_i;
             // check the outcome of the branch speculation
             if (
-                    apd_pkg::op_is_branch(fu_data_i.operator) 
+                    is_branch_en 
                 &&  branch_comp_res_i != bp_branch_taken ? 1'b1 : bp_branch_taken && addr_mismatch_en
                 ) begin
                 // we mis-predicted the outcome
@@ -75,7 +92,7 @@ module branch_unit (
                 resolved_branch_o.direction_miss = branch_comp_res_i != bp_branch_taken;
             end
 
-            if (!apd_pkg::op_is_branch(fu_data_i.operator) // JALR, JAL
+            if (!is_branch_en // JALR, JAL
                 // check if the address of the jump register is correct and that we actually predicted
                 && (branch_predict_i.cf == apd_pkg::NoCF || addr_mismatch_en)) begin
                 resolved_branch_o.is_mispredict  = 1'b1;

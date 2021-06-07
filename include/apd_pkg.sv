@@ -51,6 +51,7 @@ package apd_pkg;
     localparam BACK_END_ISSUE_NUM = 2;
     localparam ROB2EX_ISSUE_NUM = 2;
     localparam ALU_NUM = 2;
+    localparam BHT_NUM = 2;
     `define UNCACHED
     `ifdef UNCACHED
         localparam UNCACHED = 1;
@@ -390,6 +391,8 @@ package apd_pkg;
     } cf_t;    
     typedef struct packed {
         cf_t                    cf;              // type of control flow prediction
+        cf_t  [BHT_NUM-1:0]     cf_can;
+        logic [BHT_NUM-1:0]     use_bht;
         logic [riscv_pkg::VLEN-1:0] predict_address; // target address at which to jump, or not
         logic [2-1:0]           use_ras; // 0: ras_commit, 1: ras_id
     } bp_rob_t           ; // TODO
@@ -452,7 +455,10 @@ package apd_pkg;
         logic                   is_mispredict;   // set if this was a mis-predict
         logic                   is_taken;        // branch is taken
         cf_t                    cf_type;         // Type of control flow change
-    
+
+        logic [BHT_NUM-1:0]     use_bht;
+        logic [BHT_NUM-1:0]     bht_miss;
+        logic                   is_branch_en;
         // for performance counter
         logic                   addr_miss;
         logic                   direction_miss;

@@ -8,14 +8,23 @@ import apd_pkg::*;
     input  logic                        clk_i,
     input  logic                        rst_ni,
     input  logic                        bp_flush_i,
+    // ras / btb
     input  logic [apd_pkg::ISSUE_NUM-1:0][riscv_pkg::VLEN-1:0]      vpc_i,
     input  bpc_update_t     bpc_update_i,
 
     input logic is_ret,
     input logic is_call,
 
-    output bpc_prediction_t [apd_pkg::ISSUE_NUM-1:0] bpc_prediction_o
+    output bpc_prediction_t [apd_pkg::ISSUE_NUM-1:0] bpc_prediction_o,
+
+    // bht: gag/pag
+    input  bp_resolve_t resolved_branch_i,
+    output logic [BHT_NUM-1:0] choose_bht_o
 );
+    //-------------------
+    // // ras / btb
+    // ------------------
+
     // the last bit is always zero, we don't need it for indexing
     localparam OFFSET = 1;
     // re-shape the branch history table
@@ -67,7 +76,8 @@ import apd_pkg::*;
     end
 
     // prediction assignment
-    for (genvar i = 0; i < apd_pkg::ISSUE_NUM; i++) begin : gen_bpc_output
+    genvar i;
+    for (i = 0; i < apd_pkg::ISSUE_NUM; i++) begin : gen_bpc_output
         assign bpc_prediction_o[i].valid = bpc_q[index[i]].valid 
                                          && (bpc_q[index[i]].tag == vpc_i[i][VLEN-1 : PREDICTION_BITS]);
         assign bpc_prediction_o[i].use_ras[0] = bpc_q[index[i]].saturation_counter[0][1] == 1'b1;
@@ -126,4 +136,47 @@ import apd_pkg::*;
             end
         end
     end
+
+    //-------------------
+    // // bht: gag/pag
+    // ------------------
+    xlen_t [BHT_NUM-1:0] bht_counter_q, bht_counter_d, bht_counter_diff;
+
+    always_comb begin : bht_counter_comb
+        bht_counter_diff = 0;
+        if(resolved_branch_i.valid && resolved_branch_i.is_branch_en) begin
+            for(int i = 0; i < BHT_NUM; i++) begin
+                if(resolved_branch_i.bht_miss[i])begin  // that bht miss
+                    bht_counter_diff[i] = (|bht_counter_q[i] == 0) ? 0 : -1;
+                end else begin                          // that bht miss
+                    bht_counter_diff[i] = 1;
+                end
+            end
+        end
+    end
+
+    generate
+        for(i = 0; i < BHT_NUM; i++) begin
+            assign bht_counter_d[i] = bht_counter_q[i] + bht_counter_diff[i];
+        end
+    endgenerate
+
+    always_ff @( posedge clk_i or negedge rst_ni ) begin : bht_counter_ff
+        if(!rst_ni) begin
+            for(int i = 0; i < BHT_NUM; i++) begin
+                bht_counter_q[i] <= '0;
+            end
+        end else if (&top_u.dut.csr_regfile_u.cycle_q[19:0]) begin
+            for(int i = 0; i < BHT_NUM; i++) begin
+                bht_counter_q[i] <= '0;
+            end
+        end else begin
+            if(resolved_branch_i.valid) begin
+                bht_counter_q <= bht_counter_d;
+            end
+        end
+    end
+
+    assign choose_bht_o[0] = bht_counter_q[0] > bht_counter_q[1];
+    assign choose_bht_o[1] = ~choose_bht_o[0];
 endmodule
