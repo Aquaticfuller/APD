@@ -14,7 +14,7 @@ import riscv_pkg::*;
 
   input  logic [BACK_END_ISSUE_NUM-1:0] bp_hit_i,
   input  logic [BACK_END_ISSUE_NUM-1:0] bp_miss_i,
-  input  rob2ras_commit_t rob2ras_commit_i
+  input  rob2perf_commit_t              rob2perf_commit_i
 
 );
 
@@ -46,6 +46,10 @@ import riscv_pkg::*;
 
     logic [XLEN-1:0] bp_hit_q, bp_miss_q;
     logic [XLEN-1:0] bp_call_q, bp_ret_q, bp_call_miss_q, bp_ret_miss_q;
+    logic [XLEN-1:0] bp_ras_hit_q, bp_ras_miss_q;
+    logic [XLEN-1:0] bp_btb_miss_q;
+    logic [XLEN-1:0] bp_bht_miss_q;
+    logic [XLEN-1:0] bp_btb_bht_miss_q;
 
     logic l1i_req_en, l1d_req_en, l2_req_en;
     assign l1i_req_en = l1i2perf_i.read_req || l1i2perf_i.write_req;
@@ -143,6 +147,12 @@ import riscv_pkg::*;
           bp_call_miss_q    <= '0;
           bp_ret_miss_q     <= '0;
 
+          bp_ras_hit_q      <= '0; 
+          bp_ras_miss_q     <= '0;
+          bp_btb_miss_q     <= '0;
+          bp_bht_miss_q     <= '0;
+          bp_btb_bht_miss_q <= '0;
+
         end else begin
           l1i_read_req_q      <= l1i_read_req_d;
           l1i_write_req_q     <= l1i_write_req_d;
@@ -173,21 +183,43 @@ import riscv_pkg::*;
             bp_miss_q <= bp_miss_q + 1;
           end
 
-          if(rob2ras_commit_i.is_call && rob2ras_commit_i.valid) begin
+
+          if(rob2perf_commit_i.is_call && rob2perf_commit_i.valid) begin
               bp_call_q <= bp_call_q + 1;
-              // $display("call, mcycle 0x%x, instr pc: 0x%x, target pc: 0x%x, call, %s", top_u.dut.csr_regfile_u.cycle_q, rob2ras_commit_i.pc, rob2ras_commit_i.target_address, bp_miss_i ? "miss" : "hit");
+              // $display("call, mcycle 0x%x, instr pc: 0x%x, target pc: 0x%x, call, %s", top_u.dut.csr_regfile_u.cycle_q, rob2perf_commit_i.pc, rob2perf_commit_i.target_address, bp_miss_i ? "miss" : "hit");
               if(bp_miss_i) begin
                   bp_call_miss_q <= bp_call_miss_q + 1;
               end
           end
 
-          if(rob2ras_commit_i.is_ret  && rob2ras_commit_i.valid) begin
+          if(rob2perf_commit_i.is_ret  && rob2perf_commit_i.valid) begin
               bp_ret_q  <= bp_ret_q  + 1;
-              // $display("ret, mcycle 0x%x, instr pc: 0x%x, target pc: 0x%x, ret, %s", top_u.dut.csr_regfile_u.cycle_q, rob2ras_commit_i.pc, rob2ras_commit_i.target_address, bp_miss_i ? "miss" : "hit");
+              // $display("ret, mcycle 0x%x, instr pc: 0x%x, target pc: 0x%x, ret, %s", top_u.dut.csr_regfile_u.cycle_q, rob2perf_commit_i.pc, rob2perf_commit_i.target_address, bp_miss_i ? "miss" : "hit");
               if(bp_miss_i) begin
                   bp_ret_miss_q <= bp_ret_miss_q + 1;
               end
           end
+
+          if((|rob2perf_commit_i.use_ras) && rob2perf_commit_i.valid) begin
+              if(rob2perf_commit_i.ras_miss) begin
+                  bp_ras_miss_q <= bp_ras_miss_q + 1;
+              end else begin
+                  bp_ras_hit_q  <= bp_ras_hit_q + 1;
+              end
+          end
+
+          if(rob2perf_commit_i.btb_miss && rob2perf_commit_i.valid) begin
+              bp_btb_miss_q <= bp_btb_miss_q + 1;
+          end
+
+          if(rob2perf_commit_i.bht_miss && rob2perf_commit_i.valid) begin
+              bp_bht_miss_q <= bp_bht_miss_q + 1;
+          end
+
+          if(rob2perf_commit_i.btb_miss && rob2perf_commit_i.bht_miss && rob2perf_commit_i.valid) begin
+              bp_btb_bht_miss_q <= bp_btb_bht_miss_q + 1;
+          end
+
         end
     end
 

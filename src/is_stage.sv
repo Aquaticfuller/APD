@@ -27,7 +27,8 @@ module is_stage import apd_pkg::*; #(
     // to performance counter/csr counter
     output logic [BACK_END_ISSUE_NUM-1:0] commit_valid_o,
     output logic [BACK_END_ISSUE_NUM-1:0] bp_hit_o,
-    output logic [BACK_END_ISSUE_NUM-1:0] bp_miss_o
+    output logic [BACK_END_ISSUE_NUM-1:0] bp_miss_o,
+    output rob2perf_commit_t              rob2perf_commit_o
 );
     
     localparam FRONTEND_ISSUE_NUM_WIDTH = apd_pkg::ISSUE_NUM ? $clog2(apd_pkg::ISSUE_NUM) : 1;
@@ -152,6 +153,7 @@ module is_stage import apd_pkg::*; #(
         // to performance counter/csr counter
         .commit_valid_o  ( commit_valid_o     ),
         .bp_hit_o        ( bp_hit_o           ),
-        .bp_miss_o       ( bp_miss_o          )
+        .bp_miss_o       ( bp_miss_o          ),
+        .rob2perf_commit_o ( rob2perf_commit_o )
     );
 endmodule

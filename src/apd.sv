@@ -70,6 +70,7 @@ import apd_pkg::*;
 
     logic [BACK_END_ISSUE_NUM-1:0] bp_hit;
     logic [BACK_END_ISSUE_NUM-1:0] bp_miss;
+    rob2perf_commit_t      rob2perf_commit;
 
     cache_perf_counter_t l1i2perf;
     cache_perf_counter_t l1d2perf;
@@ -225,7 +226,8 @@ import apd_pkg::*;
         // to performance counter/csr counter
         .commit_valid_o         ( commit_valid          ),
         .bp_hit_o               ( bp_hit                ),
-        .bp_miss_o              ( bp_miss               )
+        .bp_miss_o              ( bp_miss               ),
+        .rob2perf_commit_o      ( rob2perf_commit       )
     );
     // ---------------
     // EX stage
@@ -526,7 +528,7 @@ import apd_pkg::*;
 
       .bp_hit_i           ( bp_hit                ),
       .bp_miss_i          ( bp_miss               ),
-      .rob2ras_commit_i   ( rob2ras_commit        )
+      .rob2perf_commit_i  ( rob2perf_commit       )
 
     );
 

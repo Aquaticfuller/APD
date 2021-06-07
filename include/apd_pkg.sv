@@ -452,6 +452,10 @@ package apd_pkg;
         logic                   is_mispredict;   // set if this was a mis-predict
         logic                   is_taken;        // branch is taken
         cf_t                    cf_type;         // Type of control flow change
+    
+        // for performance counter
+        logic                   addr_miss;
+        logic                   direction_miss;
     } bp_resolve_t;
 
     typedef struct packed {
@@ -554,6 +558,20 @@ package apd_pkg;
         logic [2-1:0]           use_ras; // 0: ras_commit, 1: ras_id
         logic                   mis_predict;
     } rob2ras_commit_t;
+
+    typedef struct packed {
+        logic                       valid;
+        logic                       is_call;
+        logic                       is_ret;
+        logic [riscv_pkg::VLEN-1:0] pc; 
+        logic [riscv_pkg::VLEN-1:0] target_address;  // target address at which to jump, for call/ret
+        logic [2-1:0]               use_ras; // 0: ras_commit, 1: ras_id
+        logic                       mis_predict;
+
+        logic                       ras_miss;
+        logic                       btb_miss;
+        logic                       bht_miss;
+    } rob2perf_commit_t;
 
     // RENAME
     typedef struct packed {

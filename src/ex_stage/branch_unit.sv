@@ -41,6 +41,9 @@ module branch_unit (
         resolved_branch_o.valid          = branch_valid_i;
         resolved_branch_o.is_mispredict  = 1'b0;
         resolved_branch_o.cf_type        = branch_predict_i.cf;
+
+        resolved_branch_o.addr_miss      = '0;
+        resolved_branch_o.direction_miss = '0;
         // calculate next PC, depending on whether the instruction is compressed or not this may be different
         // TODO(zarubaf): We already calculate this a couple of times, maybe re-use?
         next_pc                          = pc_i + ((is_compressed_instr_i) ? {{riscv_pkg::VLEN-2{1'b0}}, 2'h2} : {{riscv_pkg::VLEN-3{1'b0}}, 3'h4});
@@ -67,6 +70,9 @@ module branch_unit (
                 // if the outcome doesn't match we've got a mis-predict
                 resolved_branch_o.is_mispredict  = 1'b1;
                 resolved_branch_o.cf_type = apd_pkg::Branch;
+
+                resolved_branch_o.addr_miss      = addr_mismatch_en;
+                resolved_branch_o.direction_miss = branch_comp_res_i != bp_branch_taken;
             end
 
             if (!apd_pkg::op_is_branch(fu_data_i.operator) // JALR, JAL
@@ -75,6 +81,9 @@ module branch_unit (
                 resolved_branch_o.is_mispredict  = 1'b1;
                 // update BTB only if this wasn't a return 
                 if (branch_predict_i.cf != apd_pkg::Return) resolved_branch_o.cf_type = apd_pkg::JumpR;
+
+                resolved_branch_o.addr_miss      = addr_mismatch_en;
+                resolved_branch_o.direction_miss = branch_predict_i.cf == apd_pkg::NoCF;
             end
             
             // if(fu_data_i.operator != apd_pkg::JALR && !apd_pkg::op_is_branch(fu_data_i.operator) // JAL

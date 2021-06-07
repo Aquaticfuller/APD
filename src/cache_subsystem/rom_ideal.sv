@@ -403,8 +403,31 @@ module rom_ideal
                 $display("bp_ret_q          = %d,", top_u.dut.performance_counter_u.bp_ret_q );
                 $display("bp_call_miss_q    = %d,", top_u.dut.performance_counter_u.bp_call_miss_q );
                 $display("bp_ret_miss_q     = %d,", top_u.dut.performance_counter_u.bp_ret_miss_q );
-                $display("ras hit rate      = %f%s\n", 100.0 - (top_u.dut.performance_counter_u.bp_ret_miss_q *1.0 )
-                                                    / (top_u.dut.performance_counter_u.bp_ret_q * 1.0) * 100.0,
+                $display("ras hit rate      = %f%s\n", (top_u.dut.performance_counter_u.bp_ras_hit_q * 1.0 )
+                                                    / (  top_u.dut.performance_counter_u.bp_ras_hit_q * 1.0
+                                                       + top_u.dut.performance_counter_u.bp_ras_miss_q * 1.0
+                                                    ) * 100.0,
+                                                    "%");
+                $display("bp_ras_miss_q     = %d,", top_u.dut.performance_counter_u.bp_ras_miss_q );
+                $display("ras miss in all bp miss = %f%s\n",( top_u.dut.performance_counter_u.bp_ras_miss_q * 1.0)
+                                                    / ( top_u.dut.performance_counter_u.bp_miss_q * 1.0 ) * 100.0,
+                                                    "%");
+                
+                $display("bp_btb_miss_q     = %d,", top_u.dut.performance_counter_u.bp_btb_miss_q - top_u.dut.performance_counter_u.bp_btb_bht_miss_q);
+                $display("btb miss in all bp miss = %f%s\n",( top_u.dut.performance_counter_u.bp_btb_miss_q * 1.0 
+                                                            - top_u.dut.performance_counter_u.bp_btb_bht_miss_q * 1.0)
+                                                    / ( top_u.dut.performance_counter_u.bp_miss_q * 1.0 ) * 100.0,
+                                                    "%");
+                
+                $display("bp_bht_miss_q     = %d,", top_u.dut.performance_counter_u.bp_bht_miss_q - top_u.dut.performance_counter_u.bp_btb_bht_miss_q);
+                $display("bht miss in all bp miss = %f%s\n",( top_u.dut.performance_counter_u.bp_bht_miss_q * 1.0 
+                                                            - top_u.dut.performance_counter_u.bp_btb_bht_miss_q * 1.0)
+                                                    / ( top_u.dut.performance_counter_u.bp_miss_q * 1.0 ) * 100.0,
+                                                    "%");
+
+                $display("bp_btb_bht_miss_q = %d,", top_u.dut.performance_counter_u.bp_btb_bht_miss_q );
+                $display("btb_bht together miss in all bp miss = %f%s\n",( top_u.dut.performance_counter_u.bp_btb_bht_miss_q * 1.0)
+                                                    / ( top_u.dut.performance_counter_u.bp_miss_q * 1.0 ) * 100.0,
                                                     "%");
 `else
             if (cc2mem_i.data[0:0] == 1'b1) begin

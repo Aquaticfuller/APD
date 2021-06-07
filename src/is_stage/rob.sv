@@ -37,7 +37,8 @@ import apd_pkg::*;
   // to performance counter/csr counter
   output logic [BACK_END_ISSUE_NUM-1:0] commit_valid_o,
   output logic [BACK_END_ISSUE_NUM-1:0] bp_hit_o,
-  output logic [BACK_END_ISSUE_NUM-1:0] bp_miss_o
+  output logic [BACK_END_ISSUE_NUM-1:0] bp_miss_o,
+  output rob2perf_commit_t              rob2perf_commit_o
 );
 
     genvar i, j;
@@ -784,6 +785,20 @@ import apd_pkg::*;
         end
     endgenerate
 
+    assign rob2perf_commit_o = rob2perf_commit_t'{
+        valid           : resolved_branch_o.valid,
+        is_call         : is_call,
+        is_ret          : is_ret,
+        pc              : rob_entry_q[jump_ptr].opcode.pc,
+        target_address  : is_call ? rob_entry_q[jump_ptr].rd.result 
+                                  : rob_entry_q[jump_ptr].rs1.operand,
+        use_ras         : rob_entry_q[jump_ptr].opcode.bp.use_ras,
+        mis_predict     : rob_entry_q[jump_ptr].rd.resolved_branch.is_mispredict,
+
+        ras_miss        :  (|rob_entry_q[jump_ptr].opcode.bp.use_ras) & (resolved_branch_o.addr_miss | resolved_branch_o.direction_miss),
+        btb_miss        : ~(|rob_entry_q[jump_ptr].opcode.bp.use_ras) & resolved_branch_o.addr_miss,
+        bht_miss        : ~(|rob_entry_q[jump_ptr].opcode.bp.use_ras) & resolved_branch_o.direction_miss
+    };
 
     //synthesis translate_off
     //buffer pointer assertions go here
