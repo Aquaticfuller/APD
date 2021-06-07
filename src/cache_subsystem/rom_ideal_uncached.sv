@@ -227,6 +227,9 @@ import apd_pkg::*;
                 $display("receive exit code: %x", lsu2dc_i.data[63:0]);
                 $display("pc = %x", top_u.dut.is_stage_u.rob_u.wb_pc);
                 $display("\nRun cycle = %d cycles", top_u.dut.csr_regfile_u.cycle_q);
+                $display("Run instr = %d instrs", top_u.dut.csr_regfile_u.instret_q);
+                $display("IPC       = %f instr/cycle", (top_u.dut.csr_regfile_u.instret_q * 1.0)
+                                               / (top_u.dut.csr_regfile_u.cycle_q * 1.0));
                 $display("Total load store Latency = %d cycles", 
                                     top_u.dut.performance_counter_u.l1i_hit_cycles_q 
                                 +   top_u.dut.performance_counter_u.l1i_miss_cycles_q

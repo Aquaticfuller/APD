@@ -225,7 +225,7 @@ import apd_pkg::*; #(
     assign btb_update = '{
         valid           :   resolved_branch_i.valid
                          && resolved_branch_i.is_mispredict
-                         && (resolved_branch_i.cf_type inside { Branch, Jump, JumpR }),
+                         && (resolved_branch_i.cf_type inside { Branch, JumpR }),
         pc              : resolved_branch_i.pc,
         target_address  : resolved_branch_i.target_address
     };

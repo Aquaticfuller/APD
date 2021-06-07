@@ -77,7 +77,7 @@ module bht_2bit #(
             // ghr_q   <= '0;
             for (int unsigned i = 0; i < NR_ROWS; i++) begin
                 for (int j = 0; j < apd_pkg::INSTR_PER_FETCH; j++) begin
-                    bht_q[i][j] <= '{
+                    bht_q[i][j] = '{
                         valid               : 1'b0,
                         saturation_counter  : 2'b10
                     };

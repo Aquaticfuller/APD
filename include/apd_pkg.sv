@@ -35,8 +35,8 @@ package apd_pkg;
     localparam apd_cfg_t ApdDefaultConfig = '{
       // BPs
       RASDepth: 8,
-      BTBEntries: 32*32,
-      BHTEntries: 32*16,
+      BTBEntries: 32*64,
+      BHTEntries: 32*64,
       // I$
       ICacheWidth: 512,
       ICacheLineNum: 128,

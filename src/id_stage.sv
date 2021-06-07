@@ -122,6 +122,9 @@ module id_stage import apd_pkg::*; #(
                 .rs1_i          ( inst_decoded[i].rs1               ),
                 .rd_i           ( inst_decoded[i].rd                ),
 
+                .pc_i           ( inst_decoded[i].pc                ),
+                .imm_i          ( inst_decoded[i].result            ),
+
                 .bp_o           ( bp_id_solve[i]                    ),
                 .bp_flush_o     ( bp_flush[i]                       ),
                 .bp_addr_o      ( bp_addr[i]                        ),
