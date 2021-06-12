@@ -31,7 +31,7 @@ module is_stage import apd_pkg::*; #(
     output rob2perf_commit_t              rob2perf_commit_o
 );
     
-    localparam FRONTEND_ISSUE_NUM_WIDTH = apd_pkg::ISSUE_NUM ? $clog2(apd_pkg::ISSUE_NUM) : 1;
+    localparam FRONTEND_ISSUE_NUM_WIDTH = (apd_pkg::ISSUE_NUM > 1) ? $clog2(apd_pkg::ISSUE_NUM) : 1;
     
     id_per_issue_t [BACK_END_ISSUE_NUM-1:0] pick_entry;
     logic          [BACK_END_ISSUE_NUM-1:0] pick_entry_valid;

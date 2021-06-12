@@ -115,6 +115,7 @@ module id_stage import apd_pkg::*; #(
     bp_rob_t [ISSUE_NUM-1:0] bp_id_solve;
     ras_t                    ras_prediction_commit, ras_prediction_id;
     logic    [ISSUE_NUM-1:0] bp_flush;
+    logic    [ISSUE_NUM-1:0] bp_flushed_at_if;
     logic    [ISSUE_NUM-1:0][riscv_pkg::VLEN-1:0] bp_addr;
     logic    [ISSUE_NUM-1:0] is_call_id, is_ret_id;
     bht_prediction_t [apd_pkg::ISSUE_NUM-1:0]  pag_predict;
@@ -128,6 +129,8 @@ module id_stage import apd_pkg::*; #(
                 .bpc_predict_i  ( bpc_predict[i]                    ),
                 .pag_predict_i  ( pag_predict[i]                    ),
                 .choose_bht_i   ( choose_bht                        ),
+                .bp_performed_at_if_i ( inst_entry_f2d_i.issue_inst[i].bp_performed ),
+                .bp_performed_at_if_error_i ( inst_entry_f2d_i.issue_inst[i].error_found_at_if ),
 
                 .ras_i          ( {ras_prediction_id, ras_prediction_commit} ),
                 .rs1_i          ( inst_decoded[i].rs1               ),
@@ -135,9 +138,11 @@ module id_stage import apd_pkg::*; #(
 
                 .pc_i           ( inst_decoded[i].pc                ),
                 .imm_i          ( inst_decoded[i].result            ),
+                .rvc_en_i       ( inst_decoded[i].is_compressed     ),
 
                 .bp_o           ( bp_id_solve[i]                    ),
                 .bp_flush_o     ( bp_flush[i]                       ),
+                .bp_flushed_at_if_o ( bp_flushed_at_if[i]           ),
                 .bp_addr_o      ( bp_addr[i]                        ),
 
                 .is_call_o      ( is_call_id[i]                     ),
@@ -146,8 +151,8 @@ module id_stage import apd_pkg::*; #(
         end
     endgenerate
 
-    assign bp_flush_o   = |bp_flush && update_en;
-    assign bp_addr_o    =  bp_flush[0] ? bp_addr[0] : bp_addr[1];
+    assign bp_flush_o   = (bp_flush[0] || (bp_flush[1] && !bp_flushed_at_if[0]) ) && update_en;
+    assign bp_addr_o    = bp_flush[0] ? bp_addr[0] : bp_addr[1];
 
     // --------------------
     // PAg bht
@@ -233,12 +238,14 @@ module id_stage import apd_pkg::*; #(
 
     generate
         for(i = 0; i < apd_pkg::ISSUE_NUM; i++) begin
-            assign issue_entry_d.issue_inst[i].sbe                      = update_en ? inst_bp_solved[i] : issue_entry_q.issue_inst[i].sbe;
-            assign issue_entry_d.issue_inst[i].is_ctrl_flow             = update_en ? is_control_flow_inst[i] : issue_entry_q.issue_inst[i].is_ctrl_flow;
+            assign issue_entry_d.issue_inst[i].sbe              = update_en ? inst_bp_solved[i] : issue_entry_q.issue_inst[i].sbe;
+            assign issue_entry_d.issue_inst[i].is_ctrl_flow     = update_en ? is_control_flow_inst[i] : issue_entry_q.issue_inst[i].is_ctrl_flow;
             if(i == 0) begin
-                assign issue_entry_d.issue_inst[i].valid                = !flush_i && (update_en ? inst_entry_f2d_i.issue_inst[i].valid : issue_entry_q.issue_inst[i].valid);
+                assign issue_entry_d.issue_inst[i].valid        = !flush_i && (update_en ? inst_entry_f2d_i.issue_inst[i].valid 
+                                                                                         : issue_entry_q.issue_inst[i].valid);
             end else begin
-                assign issue_entry_d.issue_inst[i].valid                = !flush_i && issue_entry_d.issue_inst[0].sbe.bp.cf inside { NoCF } && (update_en ? inst_entry_f2d_i.issue_inst[i].valid : issue_entry_q.issue_inst[i].valid);
+                assign issue_entry_d.issue_inst[i].valid        = !flush_i && (update_en ? inst_entry_f2d_i.issue_inst[i].valid && (issue_entry_d.issue_inst[0].sbe.bp.cf inside { NoCF } || bp_flushed_at_if[0]) && !bp_flush[0] 
+                                                                                         : issue_entry_q.issue_inst[i].valid);
             end
         end
     endgenerate

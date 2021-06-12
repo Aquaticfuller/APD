@@ -80,7 +80,7 @@ import apd_pkg::*;
         end
     endgenerate
     // assign rob_ready_o  = !rob_full_en && renaming_ready_i;
-    assign rob_empty_en = free_cnt_q == ROB_ENTRY_NUM;
+    assign rob_empty_en = free_cnt_q == ROB_ENTRY_NUM[ROB_ENTRY_NUM_INDEX:0];
     assign rob_full_en  = free_cnt_q == '0;
 
     logic [ROB_ENTRY_NUM-1:0][ROB_ENTRY_NUM_INDEX-1:0] oldest_ptr_plusn; // plus 0 ~ ROB_ENTRY_NUM-1

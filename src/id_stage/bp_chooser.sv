@@ -85,9 +85,9 @@ import apd_pkg::*;
     end
 
     logic          update_ras_valid; 
-    logic [2-1:0]  update_ras_idx;
+    logic [$clog2(2)-1:0]  update_ras_idx;
     assign update_ras_valid = |bpc_update_i.use_ras;
-    assign update_ras_idx   = ~bpc_update_i.use_ras[0];
+    assign update_ras_idx   = bpc_update_i.use_ras[0] ? 0 : 1;
     // assign update_ras_valid = bpc_update_i.use_ras[0];
     // assign update_ras_idx   = '0;
     always_comb begin : update_bht
@@ -177,6 +177,6 @@ import apd_pkg::*;
         end
     end
 
-    assign choose_bht_o[0] = bht_counter_q[0] > bht_counter_q[1];
+    assign choose_bht_o[0] = 0;//bht_counter_q[0] > bht_counter_q[1];
     assign choose_bht_o[1] = ~choose_bht_o[0];
 endmodule

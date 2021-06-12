@@ -10,7 +10,8 @@ RTL_LSU_PATH    	= $(RTL_ROOT)/load_store_unit
 RTL_MMU_PATH    	= $(RTL_ROOT)/mmu
 RTL_LIB_PATH        = ../include
 
-BIN_PATH = riscv-tests/isa/rv64ui-p-sb#../64elfs/sample6430_elf64#test_program/isa_2/isa_verilator/rv64mi-p-illegal#test_program/benchmarks/dhrystone
+# BIN_PATH = riscv-tests/isa/rv64ui-p-sb#../64elfs/sample6430_elf64#test_program/isa_2/isa_verilator/rv64mi-p-illegal#test_program/benchmarks/dhrystone
+BIN_PATH = test_program/benchmarks/median
 
 # verilator spike cosim
 SPIKE_LIB_PATH = ../mine_spike/riscv-isa-sim/build
@@ -120,14 +121,14 @@ verilator_cosim:
 
 verilator:
 	-mkdir obj_dir
-	verilator --trace --unroll-count 256   -I"$(LIB_FILES)"   -Wno-fatal  --cc    $(VERILATOR_FILES)  -LDFLAGS "-ldl -lpthread" --top-module "testbench"
+	verilator --trace --trace-structs --unroll-count 256   -I"$(LIB_FILES)"   -Wno-fatal  --cc    $(VERILATOR_FILES)  -LDFLAGS "-ldl -lpthread" --top-module "testbench"
 	make -j$(JOBS) -C obj_dir -f $(TOP_NAME).mk $(TOP_NAME)
 
 verilator_spike:
 	 -mkdir obj_dir
 		ar rcs $(SPIKE_LIB_PATH)/libspike.a $(SPIKE_LIB_PATH)/spike.o  $(SPIKE_LIB_PATH)/libspike_main.a  \
     $(SPIKE_LIB_PATH)/libriscv.a  $(SPIKE_LIB_PATH)/libsoftfloat.a  $(SPIKE_LIB_PATH)/libfesvr.a
-	  verilator --unroll-count 256 --trace -DSPIKE_DEBUG -I"$(LIB_FILES)"  -Wno-fatal  --cc  $(VERILATOR_FILES) $(SPIKE_LIB_FILES) -CFLAGS "-I$(SPIKE_INCLUDE_PATH) -DSPIKE_DEBUG" -LDFLAGS "-ldl -lpthread" --top-module "testbench"
+	  verilator --unroll-count 256 --trace --trace-structs -DSPIKE_DEBUG -I"$(LIB_FILES)"  -Wno-fatal  --cc  $(VERILATOR_FILES) $(SPIKE_LIB_FILES) -CFLAGS "-I$(SPIKE_INCLUDE_PATH) -DSPIKE_DEBUG" -LDFLAGS "-ldl -lpthread" --top-module "testbench"
 	  make -j$(JOBS) -C obj_dir -f $(TOP_NAME).mk $(TOP_NAME)
 
 
@@ -142,7 +143,7 @@ verilator_run:
 verilator_run_dhrystone:
 	-mkdir logs
 	make -j$(JOBS) -C ./test_program/benchmarks
-	cd obj_dir/ && ./$(TOP_NAME) ../test_program/benchmarks/dhrystone  # +trace 
+	cd obj_dir/ && ./$(TOP_NAME) ../test_program/benchmarks/dhrystone # +trace 
 
 
 verilator_run_coremark:

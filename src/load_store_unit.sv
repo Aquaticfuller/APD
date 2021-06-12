@@ -124,8 +124,8 @@ import apd_pkg::*;
     // assign lsu2dc_o.fence  = lsu_data_in_fun.fence;
     
     logic a_lsu_80007010, a_lsu_pt;
-    assign a_lsu_80007010 = lsu2dc_o.valid && (lsu2dc_o.paddr == 'h80007010) && lsu2dc_o.rw_req;
-    assign a_lsu_pt = lsu2dc_o.valid && (lsu2dc_o.paddr >= 'h80007000 && lsu2dc_o.paddr < 'h80007040) && lsu2dc_o.rw_req;
+    assign a_lsu_80007010 = lsu2dc_o.valid && (lsu2dc_o.paddr == 39'h80007010) && lsu2dc_o.rw_req;
+    assign a_lsu_pt = lsu2dc_o.valid && (lsu2dc_o.paddr >= 39'h80007000 && lsu2dc_o.paddr < 39'h80007040) && lsu2dc_o.rw_req;
     // assign a_lsu_pt = lsu2dc_o.valid && (lsu2dc_o.vaddr >= 'h80004000 && lsu2dc_o.vaddr <= 'h800083ee) && lsu2dc_o.rw_req;
     
 //    assign lsu2dc_o.rw_req = '0;

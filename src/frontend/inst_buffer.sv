@@ -11,12 +11,15 @@ module inst_buffer import apd_pkg::*;
     input  logic                    rst_ni,
     input  logic                    flush_i,                         //flush_i instructin buffer
     input  apd_pkg::idx_per_ic_line_t flush_order_i,
+    output apd_pkg::idx_per_ic_line_t flush_order_nextcnt_o,
     
     input  logic                    stall_i,                         //pipeline stall_i
     input  logic [LINEWIDTH-1:0]    line_i,     //instruction in
+    input  logic [$clog2(INSTR_PER_FETCH):0] line_valid_cnt_i,
     input  apd_pkg::exception_t     ex_i,
     input  apd_pkg::ib_entry_bp_t [apd_pkg::INSTR_PER_FETCH-1:0] bp_i,
-    input  logic [riscv_pkg::VLEN-1:0]  line_addr_i,
+    input  ib_entry_bp_performed_t[apd_pkg::INSTR_PER_FETCH-1:0] bp_performed_at_if_i,
+    input  logic [apd_pkg::INSTR_PER_FETCH-1:0][riscv_pkg::VLEN-1:0] line_addr_i,
     input  logic                    line_ready_i,  //memory system is ready
     input  logic                    line_valid_i, 
     input  logic                    mmu_valid_i,
@@ -38,7 +41,16 @@ module inst_buffer import apd_pkg::*;
     logic [DEPTH_BIT_NUM:0] rff_free_cnt, next_free_cnt;             //number of free entries (credit based flow control)
     
     ib_entry_t [DEPTH-1:0]dff_inst_buf;
-    
+    typedef struct packed {
+        // logic                       valid; // have been filled after a flush
+        // logic [15:0]                entry;
+        logic [riscv_pkg::VLEN-1:0] addr;             // update at PC
+    } ib_debug_t;
+
+    ib_debug_t [DEPTH-1:0]debug_inst_buf;
+
+    logic [DEPTH-1:0][riscv_pkg::VLEN-1:0] ib_debug_addr;
+
     logic flush_q;
     always_ff @(posedge clk_i) begin
         flush_q <= flush_i;
@@ -66,7 +78,7 @@ module inst_buffer import apd_pkg::*;
     logic ib_notfull;
     logic wr_will_take_space_en;
     apd_pkg::idx_per_ic_line_t dff_flush_order, flush_order_nextcnt;
-    
+    assign flush_order_nextcnt_o = flush_order_nextcnt;
     // -----------------
     // post flush logic
     // -----------------
@@ -124,6 +136,14 @@ module inst_buffer import apd_pkg::*;
     assign inst_ib2d_o.issue_inst[1].bp     = is_entry_rvc[0] ? dff_inst_buf[rff_rd_ptr_plus_1].bp
                                                               : dff_inst_buf[rff_rd_ptr_plus_2].bp;
 
+    assign inst_ib2d_o.issue_inst[0].bp_performed = dff_inst_buf[rff_rd_ptr].bp_performed;
+    assign inst_ib2d_o.issue_inst[1].bp_performed = is_entry_rvc[0] ? dff_inst_buf[rff_rd_ptr_plus_1].bp_performed
+                                                                    : dff_inst_buf[rff_rd_ptr_plus_2].bp_performed;
+
+    assign inst_ib2d_o.issue_inst[0].error_found_at_if = is_entry_rvc[0] ? 0 : dff_inst_buf[rff_rd_ptr_plus_1].bp_performed.valid && dff_inst_buf[rff_rd_ptr_plus_1].bp_performed.taken;
+    assign inst_ib2d_o.issue_inst[1].error_found_at_if = is_entry_rvc[0] ? is_entry_rvc[1] ? 0 : dff_inst_buf[rff_rd_ptr_plus_2].bp_performed.valid && dff_inst_buf[rff_rd_ptr_plus_2].bp_performed.taken
+                                                       : is_entry_rvc[2] ? 0 : dff_inst_buf[rff_rd_ptr_plus_3].bp_performed.valid && dff_inst_buf[rff_rd_ptr_plus_3].bp_performed.taken;
+
     assign inst_valid_o = inst_ib2d_o.issue_inst[0].valid && line_valid_after_flush;
     // ----------------
     // FIFO ptr update
@@ -142,7 +162,7 @@ module inst_buffer import apd_pkg::*;
         
         //buffer credit calculation
         wr_will_take_space_en = line_req_o & line_ready_i & ib_ready_o & mmu_valid_i;
-        next_free_cnt = rff_free_cnt - (wr_will_take_space_en ? ENTRIESPERLINE : 0) + flush_order_nextcnt
+        next_free_cnt = rff_free_cnt - (wr_will_take_space_en ? line_valid_cnt_i : 0) + flush_order_nextcnt
                                      + ((inst_valid_o & id_ready_i) ? incr_rd_ptr : 0 );
             
     end
@@ -219,7 +239,7 @@ module inst_buffer import apd_pkg::*;
     
             //even if the pipeline is stalled, we cannot lose data 
             if (line_valid_i & ib_ready_o)
-                    rff_wr_ptr <= rff_wr_ptr + ENTRIESPERLINE;
+                    rff_wr_ptr <= rff_wr_ptr + line_valid_cnt_i;
                 
         end     
     end
@@ -229,19 +249,40 @@ module inst_buffer import apd_pkg::*;
         chk_rff_rd_ptr_bitwidth: assert property (@(posedge clk_i) (rst_ni) |-> DEPTHMSB+1-$clog2(ENTRIESPERLINE) >= 0) else $error("%m: rff_rd_ptr bit width less than 0");
     `endif
     `endif
-    
+
+    rd_ptr_t [ENTRIESPERLINE-1:0] rff_wr_ptr_pre_entry;
+
+    genvar i;
+    generate
+        for(i = 0; i < ENTRIESPERLINE; i++) begin
+            assign rff_wr_ptr_pre_entry[i] = rff_wr_ptr+i[DEPTHMSB:0];
+        end
+    endgenerate
+
     always_ff @(posedge clk_i) begin : update_ib_ff
         if(flush_i) begin
-            for (int i=0;i<ENTRIESPERLINE;i++) begin
-                dff_inst_buf[rff_wr_ptr+i].valid        <= 1'b0;
+            for (int i=0;i<DEPTH;i++) begin
+                dff_inst_buf[i].valid        <= 1'b0;
+                debug_inst_buf[i]            <= '0;
+                ib_debug_addr[i]             <= '0;
             end
         end else if (line_valid_i) begin
             for (int i=0;i<ENTRIESPERLINE;i++) begin
-                dff_inst_buf[rff_wr_ptr+i].valid        <= 1'b1;
-                dff_inst_buf[rff_wr_ptr+i].entry        <= line_i[i*16 +: 16];
-                dff_inst_buf[rff_wr_ptr+i].addr         <= { {line_addr_i[riscv_pkg::VLEN-1:OFFSET_WIDTH]}, {i[$clog2(ENTRIESPERLINE)-1:0]}, {1'b0}};
-                dff_inst_buf[rff_wr_ptr+i].exception    <= ex_i;
-                dff_inst_buf[rff_wr_ptr+i].bp           <= bp_i[i];
+                if(i < line_valid_cnt_i) begin
+                    dff_inst_buf[rff_wr_ptr_pre_entry[i]].valid        <= 1'b1;
+                    dff_inst_buf[rff_wr_ptr_pre_entry[i]].entry        <= line_i[i*16 +: 16];
+                    dff_inst_buf[rff_wr_ptr_pre_entry[i]].addr         <= line_addr_i[i]; //{ {line_addr_i[riscv_pkg::VLEN-1:OFFSET_WIDTH]}, {i[$clog2(ENTRIESPERLINE)-1:0]}, {1'b0}};
+                    dff_inst_buf[rff_wr_ptr_pre_entry[i]].exception    <= ex_i;
+                    dff_inst_buf[rff_wr_ptr_pre_entry[i]].bp           <= bp_i[i];
+                    dff_inst_buf[rff_wr_ptr_pre_entry[i]].bp_performed <= bp_performed_at_if_i[i];
+
+                    // debug_inst_buf[rff_wr_ptr_pre_entry[i]].valid        <= 1'b1;
+                    // debug_inst_buf[rff_wr_ptr_pre_entry[i]].entry        <= line_i[i*16 +: 16];
+                    debug_inst_buf[rff_wr_ptr_pre_entry[i]].addr         <= line_addr_i[i];
+                    ib_debug_addr[rff_wr_ptr_pre_entry[i]]               <= line_addr_i[i];
+                end else begin
+                    dff_inst_buf[rff_wr_ptr_pre_entry[i]].valid        <= 1'b0;
+                end
             end
         end
     end 

@@ -36,7 +36,7 @@ package apd_pkg;
       // BPs
       RASDepth: 8,
       BTBEntries: 32*64,
-      BHTEntries: 32*64,
+      BHTEntries: 32*128,
       // I$
       ICacheWidth: 512,
       ICacheLineNum: 128,
@@ -143,7 +143,13 @@ package apd_pkg;
         logic                       bht_valid;
         logic                       predict_taken;
         logic [riscv_pkg::VLEN-1:0] predict_address;
-    } ib_entry_bp_t;
+    } ib_entry_bp_t; // bp for id
+
+    typedef struct packed {
+        logic                       valid;
+        logic                       taken;
+        logic [riscv_pkg::VLEN-1:0] predict_address; // target address at which to jump, or not
+    } ib_entry_bp_performed_t; // bp performed at if
     
     typedef struct packed {
         logic                       valid; // have been filled after a flush
@@ -151,6 +157,7 @@ package apd_pkg;
         logic [riscv_pkg::VLEN-1:0] addr;             // update at PC
         exception_t                 exception;
         ib_entry_bp_t               bp;
+        ib_entry_bp_performed_t     bp_performed;
     } ib_entry_t;
 
     function automatic logic is_inst_rvc(logic [1:0] inst_msb);
@@ -189,7 +196,12 @@ package apd_pkg;
     typedef struct packed {
         logic       valid;
         logic [1:0] saturation_counter;
-    } bht_entry_t;
+    } bht_entry_2bit_t;
+
+    typedef struct packed {
+        logic       valid;
+        logic       saturation_counter;
+    } bht_entry_1bit_t;
 
     typedef struct packed {
         logic       valid;
@@ -339,6 +351,8 @@ package apd_pkg;
         logic                       is_rvc;
         exception_t                 ex;
         ib_entry_bp_t               bp;
+        ib_entry_bp_performed_t     bp_performed;
+        logic                       error_found_at_if; // error when pop the inst from ib and find its second 16bit has performed a bp at if
     } inst_per_issue_t;
     
     typedef struct packed {
@@ -395,7 +409,7 @@ package apd_pkg;
         logic [BHT_NUM-1:0]     use_bht;
         logic [riscv_pkg::VLEN-1:0] predict_address; // target address at which to jump, or not
         logic [2-1:0]           use_ras; // 0: ras_commit, 1: ras_id
-    } bp_rob_t           ; // TODO
+    } bp_rob_t; // TODO
     
     
     

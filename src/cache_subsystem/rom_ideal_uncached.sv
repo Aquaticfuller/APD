@@ -223,7 +223,7 @@ import apd_pkg::*;
             struct_addr = lsu2dc_i.data[31:0];
             // exit
 `ifndef LAB_TEST
-            if (lsu2dc_i.data[31:0] == 32'b1) begin
+            if (lsu2dc_i.data[0:0] == 1'b1) begin
                 $display("receive exit code: %x", lsu2dc_i.data[63:0]);
                 $display("pc = %x", top_u.dut.is_stage_u.rob_u.wb_pc);
                 $display("\nRun cycle = %d cycles", top_u.dut.csr_regfile_u.cycle_q);

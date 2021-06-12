@@ -17,7 +17,7 @@ module pick import apd_pkg::*; #(
   
 
 );
-    localparam FRONTEND_ISSUE_NUM_WIDTH = apd_pkg::ISSUE_NUM ? $clog2(apd_pkg::ISSUE_NUM) : 1;
+    localparam FRONTEND_ISSUE_NUM_WIDTH = (apd_pkg::ISSUE_NUM > 1) ? $clog2(apd_pkg::ISSUE_NUM) : 1;
     
     logic[FRONTEND_ISSUE_NUM_WIDTH-1:0] id2is_ptr_d, id2is_ptr_q_plus1, id2is_ptr_q, id2is_ptr_output;
     logic[BACK_END_ISSUE_NUM-1:0] id2is_valid;

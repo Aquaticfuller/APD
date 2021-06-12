@@ -133,8 +133,8 @@ module mult import apd_pkg::*; (
                     operand_a = sext32(fu_data_i.operand_a[31:0]);
                     operand_b = sext32(fu_data_i.operand_b[31:0]);
                 end else begin
-                    operand_a = fu_data_i.operand_a[31:0];
-                    operand_b = fu_data_i.operand_b[31:0];
+                    operand_a[31:0] = fu_data_i.operand_a[31:0];
+                    operand_b[31:0] = fu_data_i.operand_b[31:0];
                 end
 
                 // save whether we want sign extend the result or not, this is done for all word operations

@@ -46,10 +46,10 @@ import apd_pkg::*;
     always_comb begin : we_decoder
         for (int unsigned j = 0; j < NR_WRITE_PORTS; j++) begin
             for (int unsigned i = 0; i < NUM_WORDS; i++) begin
-                if (waddr_i[j] == i) begin
+                if (waddr_i[j] == i[4:0]) begin
                     we_dec[j][i] = we_i[j];
                     for(int unsigned k = 0; k < j; k++) begin
-                        we_dec[k][i] = we_i[k] & ~we_i[j] & (waddr_i[k] == i); // if the later instr in one issue write the same reg, cover the previous one
+                        we_dec[k][i] = we_i[k] & ~we_i[j] & (waddr_i[k] == i[4:0]); // if the later instr in one issue write the same reg, cover the previous one
                     end
                 end else begin
                     we_dec[j][i] = 1'b0;
@@ -61,10 +61,10 @@ import apd_pkg::*;
     always_comb begin : rename_decoder
         for (int unsigned j = 0; j < NR_WRITE_PORTS; j++) begin
             for (int unsigned i = 0; i < NUM_WORDS; i++) begin
-                if (rename_addr_i[j] == i) begin
+                if (rename_addr_i[j] == i[4:0]) begin
                     rename_dec[j][i] = rename_en_i[j] & rename_ready_o;
                     for(int unsigned k = 0; k < j; k++) begin
-                        rename_dec[k][i] = rename_en_i[k] & ~rename_en_i[j] & rename_ready_o & (rename_addr_i[k] == i); // if the later instr in one issue rename the same reg, cover the previous one
+                        rename_dec[k][i] = rename_en_i[k] & ~rename_en_i[j] & rename_ready_o & (rename_addr_i[k] == i[4:0]); // if the later instr in one issue rename the same reg, cover the previous one
                     end
                 end else begin
                     rename_dec[j][i] = 1'b0;

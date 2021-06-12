@@ -55,6 +55,41 @@ import apd_pkg::*; #(
 
     // end
 
+    // bp performed at if
+    logic [$clog2(INSTR_PER_FETCH):0]               bp_at_if_idx_plus1;
+    logic [$clog2(INSTR_PER_FETCH)-1:0]             bp_at_if_idx;
+    logic [$clog2(INSTR_PER_FETCH):0]               bp_at_if_idx_predict_line;
+    ib_entry_bp_performed_t [INSTR_PER_FETCH-1:0]   bp_at_if;
+    logic                                           bp_at_if_valid_comb;
+    logic                                           bp_at_if_flush_pc_en;
+    logic                                           bp_old_addr_d, bp_old_addr_q;
+    logic [$clog2(ICACHE_LINE_WIDTH)-1:0]           bp_at_if_shift_d, bp_at_if_shift_q;
+    assign bp_at_if_flush_pc_en = bp_at_if_valid_comb && !bp_old_addr_q && ic2f_i.valid
+                                && (bp_at_if_idx_plus1 <= ENTRIESPERLINE) && !flush_i;
+    
+    always_comb begin : if_bp_comb
+        bp_old_addr_d = 0;
+        if(bp_at_if_flush_pc_en) begin // bp at if stage
+            bp_old_addr_d = 1;
+        end
+    end
+
+    always_ff @(posedge clk_i or negedge rst_ni) begin : if_bp_ff
+        if(!rst_ni) begin
+            bp_old_addr_q <= 0;
+            bp_at_if_shift_q <= '0;
+        end else begin
+            if(flush_i) begin
+                bp_old_addr_q <= 0;
+                bp_at_if_shift_q <= '0;
+            end else if (ic2f_i.valid) begin
+                bp_old_addr_q <= bp_old_addr_d;
+                bp_at_if_shift_q <= bp_at_if_shift_d;
+            end
+        end
+    end
+
+
     logic if_ready;
     assign if_ready = ic2f_i.ready & ib_ready;
     assign inst_wr  = '1; // TODO 
@@ -63,12 +98,16 @@ import apd_pkg::*; #(
             fetch_addr_d    = boot_addr_i;
         end else begin
             fetch_addr_d    = fetch_addr_q;
-        end
-        
-        if(if_ready & f2ic_o.req) begin
-            fetch_addr_d    = fetch_addr_d + apd_pkg::BYTE_PER_LINE; // pc + 64 for next cache line
+            if(if_ready & f2ic_o.req) begin
+                fetch_addr_d    = fetch_addr_d + apd_pkg::BYTE_PER_LINE; // pc + 64 for next cache line
+            end
+
+            if(bp_at_if_flush_pc_en) begin // bp at if stage
+                fetch_addr_d  = bp_at_if[bp_at_if_idx].predict_address;
+            end
         end
     end
+    
 
     always_ff @(posedge clk_i or negedge rst_ni) begin : npc_mux_ff
         if(!rst_ni) begin
@@ -161,7 +200,12 @@ import apd_pkg::*; #(
         end
         
     endgenerate
-    
+
+    apd_pkg::idx_per_ic_line_t flush_order_nextcnt;
+    logic [apd_pkg::FETCH_WIDTH-1:0]    line_bp_select;
+    logic [apd_pkg::INSTR_PER_FETCH-1:0][riscv_pkg::VLEN-1:0] line_addr_bp_select;
+    logic [VLEN-1:0]            bp_at_if_line_start_pc;
+    assign bp_at_if_line_start_pc = bp_at_if[bp_at_if_idx].predict_address;
 
     inst_buffer #(
         .DEPTH      (apd_pkg::IB_FIFO_DEPTH ), 
@@ -172,23 +216,26 @@ import apd_pkg::*; #(
         .rst_ni         ( rst_ni        ),
         .flush_i        ( flush_i       ),                         //flush instructin buffer
         .flush_order_i  ( flush_pc_i[$clog2(ENTRIESPERLINE):1]  ),
+        .flush_order_nextcnt_o ( flush_order_nextcnt ),
         // following: TODO
-       .stall_i         ( '0            ),                         //pipeline stall
-       .line_i          ( fetch_exception.valid ? '0 : ic2f_i.data   ),     //instruction in
-       .ex_i            ( fetch_exception ),
-       .bp_i            ( fetch_bp      ),
-       .line_addr_i     ( fetch_addr_q  ),
-       .line_ready_i    ( ic2f_i.ready  ),  //memory system is ready
-       .line_valid_i    ( ic2f_i.valid  ),
-       .mmu_valid_i     ( mmu2f_in_fuc.fetch_valid ),
-   
-       .line_req_o      ( ic_line_req   ),     //prefetch a line (split transaction)
-       .inst_ib2d_o     ( inst_from_ib  ),
-       .inst_valid_o    ( inst_valid    ),
-       
-       .id_ready_i      ( inst_entry_d2f_ready_i ), // TODO, from ID
-       .inst_wr_i       ( inst_wr       ),
-       .ib_ready_o      ( ib_ready      )
+        .stall_i         ( '0            ),                         //pipeline stall
+        .line_i          ( fetch_exception.valid ? '0 : bp_old_addr_q && !flush_i ? line_bp_select : ic2f_i.data   ),     //instruction in
+        .line_valid_cnt_i ( bp_at_if_flush_pc_en ? bp_at_if_idx_plus1 : bp_old_addr_q && !flush_i ? bp_at_if_idx_predict_line : ENTRIESPERLINE[$clog2(INSTR_PER_FETCH):0]),
+        .ex_i            ( fetch_exception ),
+        .bp_i            ( fetch_bp      ),
+        .bp_performed_at_if_i ( bp_at_if ),
+        .line_addr_i     ( line_addr_bp_select ),
+        .line_ready_i    ( ic2f_i.ready  ),  //memory system is ready
+        .line_valid_i    ( ic2f_i.valid  ),
+        .mmu_valid_i     ( mmu2f_in_fuc.fetch_valid ),
+    
+        .line_req_o      ( ic_line_req   ),     //prefetch a line (split transaction)
+        .inst_ib2d_o     ( inst_from_ib  ),
+        .inst_valid_o    ( inst_valid    ),
+        
+        .id_ready_i      ( inst_entry_d2f_ready_i ), // TODO, from ID
+        .inst_wr_i       ( inst_wr       ),
+        .ib_ready_o      ( ib_ready      )
     );
     `ifndef SYNTHESIS
     `ifndef VERILATOR
@@ -225,7 +272,7 @@ import apd_pkg::*; #(
     assign btb_update = '{
         valid           :   resolved_branch_i.valid
                          && resolved_branch_i.is_mispredict
-                         && (resolved_branch_i.cf_type inside { Branch, JumpR }),
+                         && (resolved_branch_i.cf_type inside { Branch, JumpR, Jump }),
         pc              : resolved_branch_i.pc,
         target_address  : resolved_branch_i.target_address
     };
@@ -250,12 +297,12 @@ import apd_pkg::*; #(
     // ----------------------
     assign bht_update = '{
         valid           :   resolved_branch_i.valid
-                         && (resolved_branch_i.cf_type inside { Branch }),
+                         && (resolved_branch_i.cf_type inside { Branch, JumpR, Jump }),
         pc              : resolved_branch_i.pc,
         taken           : resolved_branch_i.is_taken
     };
 
-    bht_1bit #(
+    bht_2bit #(
       .NR_ENTRIES (apd_pkg::ApdDefaultConfig.BHTEntries)
     ) bht_u (
       .clk_i            ( clk_i            ),
@@ -266,6 +313,55 @@ import apd_pkg::*; #(
       .bht_prediction_o ( bht_prediction   )
     );
 
+    // ---------------
+    // BP at IF stage
+    // ---------------
+    apd_pkg::idx_per_ic_line_t [INSTR_PER_FETCH-1:0] flush_order_bp;
+    always_comb begin : bp_at_if_comb
+        bp_at_if_idx_plus1  = ENTRIESPERLINE;
+        bp_at_if_idx        = '0;
+        bp_at_if            = '0;
+        bp_at_if_valid_comb = '0;
+        for(int i = 0; i < INSTR_PER_FETCH; i++) begin
+            flush_order_bp[i] = i[$clog2(ENTRIESPERLINE)-1:0];
+            if(     bht_prediction[i].valid 
+                &&  bht_prediction[i].taken
+                &&  btb_prediction[i].valid
+                &&  flush_order_bp[i] >= flush_order_nextcnt) begin
+                    if(ic2f_i.data[i*16+:2] == 2'b11) begin //rvi
+                        bp_at_if_idx_plus1 = i + 2;
+                    end else begin // rvc
+                        bp_at_if_idx_plus1 = i + 1;
+                    end
+                    bp_at_if_idx       = i;
+                    bp_at_if[i]  = ib_entry_bp_performed_t'{
+                        valid           : bp_at_if_flush_pc_en,
+                        taken           : 1,
+                        predict_address : btb_prediction[i].target_address
+                    };
+                    bp_at_if_valid_comb = !bp_old_addr_q;
+                    break;
+            end
+        end
+    end
 
+    // always_ff @( posedge clk_i or negedge rst_ni ) begin : bp_at_if_idx_predict_line_ff
+    //     bp_at_if_idx_predict_line <= ENTRIESPERLINE[$clog2(INSTR_PER_FETCH):0] - bp_at_if_idx_plus1;
+    // end
+    assign bp_at_if_idx_predict_line = ENTRIESPERLINE[$clog2(INSTR_PER_FETCH):0] - bp_at_if_shift_q[$clog2(INSTR_PER_FETCH):0];
 
+    logic [apd_pkg::INSTR_PER_FETCH-1:0][$clog2(INSTR_PER_FETCH)-1:0] bp_at_if_shift_addr_idx;
+    assign bp_at_if_shift_d = bp_at_if_flush_pc_en ? {4'b0, bp_at_if[bp_at_if_idx].predict_address[$clog2(ENTRIESPERLINE):1]} : 0;
+    always_comb begin : line_bp_select_comb
+        line_bp_select = '0;
+        line_bp_select = ic2f_i.data >> (bp_at_if_shift_q << 4);
+    end
+    always_comb begin : line_addr_bp_select_comb
+        for(int i = 0; i < INSTR_PER_FETCH; i++) begin
+            bp_at_if_shift_addr_idx[i] = i[$clog2(INSTR_PER_FETCH)-1:0] + bp_at_if_shift_q[$clog2(INSTR_PER_FETCH)-1:0];
+            line_addr_bp_select[i] = {  {fetch_addr_q[riscv_pkg::VLEN-1:$clog2(apd_pkg::ApdDefaultConfig.ICacheWidth / 8)]}, 
+                                        {bp_at_if_shift_addr_idx[i][$clog2(INSTR_PER_FETCH)-1:0]}, 
+                                        {1'b0} };
+        end
+    end
 endmodule

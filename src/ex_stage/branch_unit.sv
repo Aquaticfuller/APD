@@ -19,6 +19,13 @@ module branch_unit (
 //    output apd_pkg::exception_t    branch_exception_o      // branch exception out
 );
     logic [riscv_pkg::VLEN-1:0] target_address;
+    logic [riscv_pkg::VLEN-1:0] jump_base;
+    assign jump_base = (fu_data_i.operator == apd_pkg::JALR) ? fu_data_i.operand_a[riscv_pkg::VLEN-1:0] : pc_i;
+    always_comb begin : target_address_comb
+        target_address = $unsigned($signed(jump_base) + $signed(fu_data_i.imm[riscv_pkg::VLEN-1:0]));
+        if (fu_data_i.operator == apd_pkg::JALR) target_address[0] = 1'b0;
+    end
+
     logic [riscv_pkg::VLEN-1:0] next_pc;
 
     logic addr_mismatch_en;
@@ -42,11 +49,11 @@ module branch_unit (
    // here we handle the various possibilities of mis-predicts
     always_comb begin : mispredict_handler
         // set the jump base, for JALR we need to look at the register, for all other control flow instructions we can take the current PC
-        automatic logic [riscv_pkg::VLEN-1:0] jump_base;
-        // TODO: The ALU can be used to calculate the branch target
-        jump_base = (fu_data_i.operator == apd_pkg::JALR) ? fu_data_i.operand_a[riscv_pkg::VLEN-1:0] : pc_i;
+        // automatic logic [riscv_pkg::VLEN-1:0] jump_base;
+        // // TODO: The ALU can be used to calculate the branch target
+        // jump_base = (fu_data_i.operator == apd_pkg::JALR) ? fu_data_i.operand_a[riscv_pkg::VLEN-1:0] : pc_i;
 
-        target_address                   = {riscv_pkg::VLEN{1'b0}};
+        // target_address                   = {riscv_pkg::VLEN{1'b0}};
 //        resolve_branch_o                 = 1'b0;
         resolved_branch_o.target_address = {riscv_pkg::VLEN{1'b0}};
         resolved_branch_o.is_taken       = 1'b0;
@@ -60,14 +67,14 @@ module branch_unit (
         for(int i = 0; i < apd_pkg::BHT_NUM; i++) begin
             resolved_branch_o.bht_miss[i] = branch_comp_res_i != bp_branch_taken_bht_choose[i];
         end
-        assign resolved_branch_o.is_branch_en = is_branch_en;
+        resolved_branch_o.is_branch_en = is_branch_en;
         // calculate next PC, depending on whether the instruction is compressed or not this may be different
         // TODO(zarubaf): We already calculate this a couple of times, maybe re-use?
         next_pc                          = pc_i + ((is_compressed_instr_i) ? {{riscv_pkg::VLEN-2{1'b0}}, 2'h2} : {{riscv_pkg::VLEN-3{1'b0}}, 3'h4});
-        // calculate target address simple 64 bit addition
-        target_address                   = $unsigned($signed(jump_base) + $signed(fu_data_i.imm[riscv_pkg::VLEN-1:0]));
+        // // calculate target address simple 64 bit addition
+        // target_address                   = $unsigned($signed(jump_base) + $signed(fu_data_i.imm[riscv_pkg::VLEN-1:0]));
         // on a JALR we are supposed to reset the LSB to 0 (according to the specification)
-        if (fu_data_i.operator == apd_pkg::JALR) target_address[0] = 1'b0;
+        // if (fu_data_i.operator == apd_pkg::JALR) target_address[0] = 1'b0;
         // we need to put the branch target address into rd, this is the result of this unit
         branch_result_o = next_pc;
         resolved_branch_o.pc = pc_i;

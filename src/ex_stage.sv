@@ -90,7 +90,7 @@ import apd_pkg::*;
     
     assign ex_ready_o = '{
         // alu_ready       : 1'b1,
-        default         : 1'b1,
+        default         : '1,
         mult_ready      : mult_ready,
         branch_ready    : 1'b1,
         lsu_ready       : lsu_ready,

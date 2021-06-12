@@ -19,7 +19,7 @@ module bht_1bit #(
     // number of bits we should use for prediction
     localparam PREDICTION_BITS = $clog2(NR_ROWS) + OFFSET + ROW_ADDR_BITS;
 
-    bht_entry_t bht_d[NR_ROWS-1:0][apd_pkg::INSTR_PER_FETCH-1:0], bht_q[NR_ROWS-1:0][apd_pkg::INSTR_PER_FETCH-1:0];
+    bht_entry_1bit_t bht_d[NR_ROWS-1:0][apd_pkg::INSTR_PER_FETCH-1:0], bht_q[NR_ROWS-1:0][apd_pkg::INSTR_PER_FETCH-1:0];
     // logic [$clog2(NR_ROWS)-1:0] ghr_d, ghr_q; // global history table
 
     logic [$clog2(NR_ROWS)-1:0]  index, update_pc;
