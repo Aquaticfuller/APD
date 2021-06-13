@@ -53,7 +53,7 @@ module bht_1bit_pag #(
         end else if(bht_flush_i) begin
             pahg_q <= '0;
         end else begin
-            if(bht_update_i) begin
+            if(bht_update_i.valid) begin
                 pahg_q[update_pa_idx] <= pahg_d;
             end
         end

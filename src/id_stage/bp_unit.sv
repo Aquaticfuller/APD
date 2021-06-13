@@ -27,7 +27,10 @@ import apd_pkg::*;
     output [riscv_pkg::VLEN-1:0] bp_addr_o,
 
     output logic        is_call_o,
-    output logic        is_ret_o
+    output logic        is_ret_o,
+    output logic        is_jal_o,
+
+    output bp_at_if_perf_counter_t bp_at_if_perf_o
 );
     logic is_unconditional_jump_en;
     logic is_jal_en;
@@ -43,6 +46,7 @@ import apd_pkg::*;
     // --------------
     assign is_unconditional_jump_en = bp_decoder_i.cf inside { Jump, JumpR };
     assign is_jal_en                = bp_decoder_i.cf inside { Jump };
+    assign is_jal_o                 = is_jal_en;
     assign is_conditional_jump_en   = bp_decoder_i.cf inside { Branch };
     assign is_ret   =   bp_decoder_i.cf inside { JumpR } 
                     &&  rs1_i inside {5'd1, 5'd5}
@@ -113,9 +117,17 @@ import apd_pkg::*;
     assign bp_flush_o   = (instr_valid_i && !(bp_o.cf inside {NoCF}) && !if_bp_at_if_same)
                         || if_bp_at_if_different;
     assign bp_flushed_at_if_o = instr_valid_i && !(bp_o.cf inside {NoCF}) && if_bp_at_if_same;
-    assign bp_addr_o    = if_bp_at_if_different ? ((bp_o.cf inside {NoCF} || bp_performed_at_if_error_i) ? jal_pc_or_next_pc 
+    assign bp_addr_o    = if_bp_at_if_different ? ((bp_o.cf inside {NoCF} /*|| bp_performed_at_if_error_i*/) ? jal_pc_or_next_pc 
                                                                                                          : bp_o.predict_address) 
                                                 : bp_o.predict_address;
     assign is_call_o    = is_call;
     assign is_ret_o     = is_ret;
+
+    assign bp_at_if_perf_o = bp_at_if_perf_counter_t'{
+        valid                        : 1'b1,
+        bp_at_if_same_as_bp_at_id    : if_bp_at_if_same,
+        bp_at_if_diff_with_bp_at_id  : if_bp_at_if_different,
+        bp_at_if_extra_cycle         : if_bp_at_if_different && bp_o.cf inside {NoCF}
+    };
+
 endmodule

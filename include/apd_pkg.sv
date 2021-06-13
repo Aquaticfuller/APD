@@ -764,6 +764,13 @@ package apd_pkg;
         logic                         in_fence_en;
     } cache_perf_counter_t;    
     
+    typedef struct packed {
+        logic           valid;
+        logic           bp_at_if_same_as_bp_at_id;
+        logic           bp_at_if_diff_with_bp_at_id;
+        logic           bp_at_if_extra_cycle;
+    } bp_at_if_perf_counter_t;    
+
     function automatic logic cache_rw_req_counter_update 
     (
         input  cache_perf_counter_t perf_i,

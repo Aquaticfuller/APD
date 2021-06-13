@@ -151,6 +151,16 @@ verilator_run_coremark:
 	-make -j$(JOBS) -C ./test_program/coremark PORT_DIR=simple
 	cd obj_dir/ && ./$(TOP_NAME) ../test_program/coremark/coremark
 
+verilator_run_embench:
+	-mkdir logs
+	-cd ./test_program/embench-iot && ./build_all.py --clean --arch=riscv64
+	cd obj_dir/ && ./$(TOP_NAME) ../test_program/embench-iot/bd/src/crc32/crc32
+
+vcs_run_embench:
+	-mkdir logs
+	-cd ./test_program/embench-iot && ./build_all.py --clean --arch=riscv64
+	./simv +backdoor_load_image=./test_program/embench-iot/bd/src/crc32/crc32.bin
+
 vcs_run_dhrystone:
 	./simv +backdoor_load_image=./test_program/benchmarks/dhrystone.bin 
 

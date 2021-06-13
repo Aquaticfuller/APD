@@ -140,7 +140,26 @@ import apd_pkg::*;
     //-------------------
     // // bht: gag/pag
     // ------------------
+    parameter BUT_HISTORY_BIT = 4;
     xlen_t [BHT_NUM-1:0] bht_counter_q, bht_counter_d, bht_counter_diff;
+    logic  [BHT_NUM-1:0][BUT_HISTORY_BIT-1:0] bht_history_d, bht_history_q;
+
+    generate
+        for (i = 0; i < BHT_NUM; i++) begin
+            assign bht_history_d[i] = {~resolved_branch_i.bht_miss[i], bht_history_q[i][BUT_HISTORY_BIT-1:1]};
+            
+            always_ff @( posedge clk_i or negedge rst_ni ) begin : bht_history_ff
+                if(!rst_ni) begin
+                    bht_history_q[i] <= '0;
+                end else begin
+                    if(resolved_branch_i.valid && resolved_branch_i.is_branch_en) begin
+                        bht_history_q[i] <= bht_history_d[i];
+                    end
+                end
+            end
+        end
+    endgenerate
+    
 
     always_comb begin : bht_counter_comb
         bht_counter_diff = 0;
@@ -149,7 +168,7 @@ import apd_pkg::*;
                 if(resolved_branch_i.bht_miss[i])begin  // that bht miss
                     bht_counter_diff[i] = (|bht_counter_q[i] == 0) ? 0 : -1;
                 end else begin                          // that bht miss
-                    bht_counter_diff[i] = 1;
+                    bht_counter_diff[i] = bht_history_d[i];
                 end
             end
         end
@@ -177,6 +196,6 @@ import apd_pkg::*;
         end
     end
 
-    assign choose_bht_o[0] = 0;//bht_counter_q[0] > bht_counter_q[1];
+    assign choose_bht_o[0] = bht_counter_q[0] > bht_counter_q[1];
     assign choose_bht_o[1] = ~choose_bht_o[0];
 endmodule

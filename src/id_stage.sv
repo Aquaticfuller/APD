@@ -1,5 +1,8 @@
 
-module id_stage import apd_pkg::*; #(
+module id_stage 
+import riscv_pkg::*;
+import apd_pkg::*;
+#(
 )(
     input  logic                clk_i,
     input  logic                rst_ni,
@@ -117,8 +120,9 @@ module id_stage import apd_pkg::*; #(
     logic    [ISSUE_NUM-1:0] bp_flush;
     logic    [ISSUE_NUM-1:0] bp_flushed_at_if;
     logic    [ISSUE_NUM-1:0][riscv_pkg::VLEN-1:0] bp_addr;
-    logic    [ISSUE_NUM-1:0] is_call_id, is_ret_id;
+    logic    [ISSUE_NUM-1:0] is_call_id, is_ret_id, is_jal_id;
     bht_prediction_t [apd_pkg::ISSUE_NUM-1:0]  pag_predict;
+    bp_at_if_perf_counter_t [ISSUE_NUM-1:0] bp_at_if_perf;
     generate
         for(i = 0; i < apd_pkg::ISSUE_NUM; i++) begin
             bp_unit bp_unit_u
@@ -146,12 +150,44 @@ module id_stage import apd_pkg::*; #(
                 .bp_addr_o      ( bp_addr[i]                        ),
 
                 .is_call_o      ( is_call_id[i]                     ),
-                .is_ret_o       ( is_ret_id[i]                      )
+                .is_ret_o       ( is_ret_id[i]                      ),
+                .is_jal_o       ( is_jal_id[i]                      ),
+
+                .bp_at_if_perf_o ( bp_at_if_perf[i]                 )
             );
         end
     endgenerate
 
-    assign bp_flush_o   = (bp_flush[0] || (bp_flush[1] && !bp_flushed_at_if[0]) ) && update_en;
+    xlen_t [ISSUE_NUM-1:0] bp_at_if_same_as_bp_at_id, bp_at_if_diff_with_bp_at_id, bp_at_if_extra_cycle;
+    generate
+        for(i = 0; i < ISSUE_NUM; i++) begin
+            always_ff @( posedge clk_i or negedge rst_ni ) begin
+                if(!rst_ni) begin
+                    bp_at_if_same_as_bp_at_id[i]    <= '0;
+                    bp_at_if_diff_with_bp_at_id[i]  <= '0;
+                    bp_at_if_extra_cycle[i]         <= '0;
+                end else if(issue_entry_d.issue_inst[i].valid && update_en) begin
+                    if(bp_at_if_perf[i].bp_at_if_same_as_bp_at_id) 
+                        bp_at_if_same_as_bp_at_id[i] <= bp_at_if_same_as_bp_at_id + 1;
+                    if(bp_at_if_perf[i].bp_at_if_diff_with_bp_at_id) 
+                        bp_at_if_diff_with_bp_at_id[i] <= bp_at_if_diff_with_bp_at_id + 1;
+                    if(bp_at_if_perf[i].bp_at_if_extra_cycle) 
+                        bp_at_if_extra_cycle[i] <= bp_at_if_extra_cycle + 1;
+                end
+            end
+        end
+    endgenerate
+        
+    final begin
+      for(int i = 0; i < ISSUE_NUM; i++) begin
+        $display("for issue %d", i);
+        $display("bp_at_if_same_as_bp_at_id     = %d", bp_at_if_same_as_bp_at_id[i]);
+        $display("bp_at_if_diff_with_bp_at_id   = %d", bp_at_if_diff_with_bp_at_id[i]);
+        $display("bp_at_if_extra_cycle          = %d", bp_at_if_extra_cycle[i]);
+      end
+    end
+
+    assign bp_flush_o   = (bp_flush[0] || (bp_flush[1] && (!bp_flushed_at_if[0] || is_jal_id[1])) ) && update_en;
     assign bp_addr_o    = bp_flush[0] ? bp_addr[0] : bp_addr[1];
 
     // --------------------
@@ -160,8 +196,8 @@ module id_stage import apd_pkg::*; #(
     // branch history table - PAg:  Per address history reg, global history table, 2 bit saturation counter
     bht_update_t bht_update;
     assign bht_update = bht_update_t'{
-        valid           :   resolved_branch_i.valid
-                         && (resolved_branch_i.cf_type inside { Branch }),
+        valid           :   resolved_branch_i.valid,
+                        //  && (resolved_branch_i.cf_type inside { Branch }),
         pc              : resolved_branch_i.pc,
         taken           : resolved_branch_i.is_taken
     };
