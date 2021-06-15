@@ -306,6 +306,7 @@ import apd_pkg::*;
     assign dc2lsu_mid = dc2lsu;
 `endif
 
+`ifndef SYNTHESIS
 `ifndef UNCACHED
             cache_subsystem #(
             .ADDR_SIZE  ( riscv_pkg::PLEN       ),
@@ -338,6 +339,7 @@ import apd_pkg::*;
             .l1d2perf_o         ( l1d2perf            ),
             .l22perf_o          ( l22perf             )
             );
+`endif
 `endif
     // -------------
     // COMMIT stage
@@ -468,6 +470,7 @@ import apd_pkg::*;
     // ---------
     // mmu
     // ---------
+`ifndef SYNTHESIS
     logic              itlb_miss;
     logic              dtlb_miss;
     
@@ -513,10 +516,11 @@ import apd_pkg::*;
 //      .pmpcfg_i                         ( '0  ), // TODO, pmp
 //      .pmpaddr_i                        ( '0  ) // TODO, pmp
     );
-
+`endif
     // ---------------------------
     // performance_counter
     // ---------------------------
+`ifndef SYNTHESIS
     performance_counter performance_counter_u
     (
       .clk_i                            ( clk_i                 ),
@@ -533,5 +537,5 @@ import apd_pkg::*;
       .rob2perf_commit_i  ( rob2perf_commit       )
 
     );
-
+`endif
 endmodule

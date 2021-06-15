@@ -24,7 +24,7 @@
 #define CSRNUM 9
 #define SPIKE_OFFSET 5 // spike has a few instrs start from addr 0x0, overlook them
 #define STEP 0
-#define SPIKE_STEP_NUM 1000000
+#define SPIKE_STEP_NUM 10000000
 #define SPIKE_DEBUG_CSR
 #endif
 
@@ -418,7 +418,7 @@ int cosim_spike(std::vector<state_t> &reg_record, std::vector<insn_t>  &inst_rec
     // char str4[] = "../test_program/isa_2/isa_verilator/rv64um-p-mul"; // "../test_program/benchmarks/dhrystone.riscv";
     char str4[100];
     strcpy(str4, argv[1]);
-    // strcat(str4, ".riscv");
+    strcat(str4, ".riscv");
 
     command[0] = str0;
     command[1] = str1;

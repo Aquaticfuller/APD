@@ -815,18 +815,20 @@ import apd_pkg::*;
 
     logic [BACK_END_ISSUE_NUM-1:0][riscv_pkg::VLEN-1:0] wb_pc;
     logic [BACK_END_ISSUE_NUM-1:0]                      commit_valid_q;
-    always_ff @(posedge clk_i or negedge rst_ni) begin
-        for(int i = 0; i < BACK_END_ISSUE_NUM; i++) begin
-            if(!rst_ni) begin
-                wb_pc[i] <= 'h80000000;
-                commit_valid_q[i] <= 0;
-            end else if(commit_valid[i]) begin
-                wb_pc[i] <= rob_entry_q[oldest_ptr_plusn[i]].opcode.pc;
-                commit_valid_q[i] <= 1;
-            end else begin
-                commit_valid_q[i] <= 0;
+    generate
+         for(i = 0; i < BACK_END_ISSUE_NUM; i++) begin
+            always_ff @(posedge clk_i or negedge rst_ni) begin
+                if(!rst_ni) begin
+                    wb_pc[i] <= 'h80000000;
+                    commit_valid_q[i] <= 0;
+                end else if(commit_valid[i]) begin
+                    wb_pc[i] <= rob_entry_q[oldest_ptr_plusn[i]].opcode.pc;
+                    commit_valid_q[i] <= 1;
+                end else begin
+                    commit_valid_q[i] <= 0;
+                end
             end
-        end
-    end
+         end
+    endgenerate
 
 endmodule

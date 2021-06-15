@@ -187,9 +187,6 @@ import apd_pkg::*;
         end
     end
 
-    always_ff @( posedge clk_i or negedge rst_ni ) begin : renaming_table_ff
-        
-    end
 
   for (genvar i = 0; i < NR_READ_PORTS; i++) begin
     assign rdata_o[i] = mem[raddr_i[i]];

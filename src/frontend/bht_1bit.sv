@@ -22,7 +22,7 @@ module bht_1bit #(
     localparam PA_PREDICTION_BITS = $clog2(PA_ROWS) + OFFSET;
     localparam GH_PREDICTION_BITS = $clog2(GH_ROWS) + OFFSET + ROW_ADDR_BITS;
 
-    bht_entry_1bit_t [GH_ROWS-1:0][apd_pkg::INSTR_PER_FETCH-1:0] bht_d, bht_q;
+    apd_pkg::bht_entry_1bit_t [GH_ROWS-1:0][apd_pkg::INSTR_PER_FETCH-1:0] bht_d, bht_q;
     // logic [$clog2(GH_ROWS)-1:0] ghr_d, ghr_q; // global history table
     logic [PA_ROWS-1:0][$clog2(GH_ROWS)-1:0]  pahg_q;       // Per address history reg
     logic              [$clog2(GH_ROWS)-1:0]  pahg_d;       // Per address history reg

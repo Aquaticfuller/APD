@@ -70,7 +70,7 @@ private:
   processor_t* get_core(const std::string& i);
   // friend class processor_t;
   void step(size_t n); // step through simulation   // riscv/execute.cc Line 150 // fetch/decode/execute loop  void processor_t::step(size_t n)
-  static const size_t INTERLEAVE = 1000000;
+  static const size_t INTERLEAVE = 10000000;
   static const size_t INSNS_PER_RTC_TICK = 100; // 10 MHz clock for 1 BIPS core
   static const size_t CPU_HZ = 1000000000; // 1GHz CPU
   size_t current_step;

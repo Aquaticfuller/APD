@@ -179,7 +179,7 @@ import apd_pkg::*;
     logic a1, a2, a12_q;
     logic [31:0] exit_verilator;
 
-    assign a1 = (lsu2dc_i.paddr == TOHOST_ADDR) || (lsu2dc_i.paddr == 32'h80003000); // for rv64uc-p-rvc, whose tohost is 80003000
+    assign a1 = (lsu2dc_i.paddr == TOHOST_ADDR);// || (lsu2dc_i.paddr == 32'h80003000); // for rv64uc-p-rvc, whose tohost is 80003000
     assign a2 = ((|lsu2dc_i.data[31:0]) == 1'b1);
     always_ff @(posedge clk_i)begin
         a12_q <= a1 & a2;

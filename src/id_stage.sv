@@ -37,7 +37,7 @@ import apd_pkg::*;
     logic              [apd_pkg::ISSUE_NUM-1:0] is_control_flow_inst;
 
     logic           update_en; // enable if this cycle has at least 1 valid inst, and this stage registers have space to store it
-    
+    inst_id2is_t    issue_entry_d, issue_entry_q;
     // ---------------
     // 1. rvc -> rvi
     // ---------------
@@ -257,7 +257,6 @@ import apd_pkg::*;
     // ---------------
     // Pipeline register
     // ---------------
-    inst_id2is_t    issue_entry_d, issue_entry_q;
     logic           push_done_d, push_done_q;
     
     assign update_en                = inst_entry_f2d_i.issue_inst[0].valid && issue_entry_id2issue_ready_i;

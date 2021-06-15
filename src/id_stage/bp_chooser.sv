@@ -185,10 +185,10 @@ import apd_pkg::*;
             for(int i = 0; i < BHT_NUM; i++) begin
                 bht_counter_q[i] <= '0;
             end
-        end else if (&top_u.dut.csr_regfile_u.cycle_q[19:0]) begin
-            for(int i = 0; i < BHT_NUM; i++) begin
-                bht_counter_q[i] <= '0;
-            end
+        // end else if (&top_u.dut.csr_regfile_u.cycle_q[19:0]) begin
+        //     for(int i = 0; i < BHT_NUM; i++) begin
+        //         bht_counter_q[i] <= '0;
+        //     end
         end else begin
             if(resolved_branch_i.valid) begin
                 bht_counter_q <= bht_counter_d;

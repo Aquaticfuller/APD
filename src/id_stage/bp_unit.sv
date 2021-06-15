@@ -103,13 +103,13 @@ import apd_pkg::*;
                            )
                            && (bp_performed_at_if_i.predict_address == bp_o.predict_address);
                            
-    assign if_bp_at_if_different =  instr_valid_i && bp_performed_at_if_i.valid
+    assign if_bp_at_if_different =  instr_valid_i && (bp_performed_at_if_i.valid
                                     && ((
                                           ( bp_performed_at_if_i.taken &&  (bp_o.cf inside {NoCF})) 
                                         || (!bp_performed_at_if_i.taken && !(bp_o.cf inside {NoCF}))
                                     )
                                     || (bp_performed_at_if_i.predict_address != bp_o.predict_address))
-                                || bp_performed_at_if_error_i;
+                                || bp_performed_at_if_error_i);
 
     // ---------------
     // control output

@@ -154,7 +154,7 @@ verilator_run_coremark:
 verilator_run_embench:
 	-mkdir logs
 	-cd ./test_program/embench-iot && ./build_all.py --clean --arch=riscv64
-	cd obj_dir/ && ./$(TOP_NAME) ../test_program/embench-iot/bd/src/crc32/crc32
+	cd obj_dir/ && ./$(TOP_NAME) ../test_program/embench-iot/bd/src/aha-mont64/aha-mont64
 
 vcs_run_embench:
 	-mkdir logs

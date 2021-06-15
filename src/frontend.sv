@@ -305,8 +305,8 @@ import apd_pkg::*; #(
 
     bht_1bit #(
     //   .NR_ENTRIES (apd_pkg::ApdDefaultConfig.BHTEntries)
-    .PA_ENTRIES         ( 1024 ),
-    .GH_ENTRIES         ( 1024 )
+    .PA_ENTRIES         ( 512 ),
+    .GH_ENTRIES         ( 512 )
     ) bht_u (
       .clk_i            ( clk_i            ),
       .rst_ni           ( rst_ni           ),
