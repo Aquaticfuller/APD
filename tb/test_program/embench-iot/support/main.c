@@ -41,7 +41,7 @@ main (int argc __attribute__ ((unused)),
    }
    else
    {
-      printf("insns: %lld, cycles: %lld\n", mcycle, minsn);
+      printf("insns: %lld, cycles: %lld\n", minsn, mcycle);
    }
    
   return (!correct);
