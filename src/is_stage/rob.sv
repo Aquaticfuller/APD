@@ -176,10 +176,10 @@ import apd_pkg::*;
     // write to free ptr rob entry
     generate
         for(i = 0; i < BACK_END_ISSUE_NUM; i++) begin
-            assign rob_entry_new_d[i] = rob_entry_t'{
+            assign rob_entry_new_d[i] = '{
                 dispatched : 1'b1,
                 issued     : 1'b0, // TODO
-                opcode     : rob_entry_opcode_t'{
+                opcode     : '{
                                 fu      : dispatch_entry_i[i].fu,
                                 pc      : dispatch_entry_i[i].pc,
                                 operator: dispatch_entry_i[i].operator,
@@ -188,21 +188,21 @@ import apd_pkg::*;
                                 imm     : dispatch_entry_i[i].imm,
                                 rd_en   : dispatch_entry_i[i].rd_en
                             },
-                rs1        : rob_entry_rs_t'{
+                rs1        : '{
                                 present : rs1_forwarding[i].present,
                                 tag     : rs1_forwarding[i].tag,
                                 operand : rs1_forwarding[i].operand,
 
                                 rs      : dispatch_entry_i[i].rs1
                             },
-                rs2         : rob_entry_rs_t'{
+                rs2         : '{
                                 present : rs2_forwarding[i].present,
                                 tag     : rs2_forwarding[i].tag,
                                 operand : rs2_forwarding[i].operand,
 
                                 rs      : dispatch_entry_i[i].rs2
                             },
-                rd          : rob_entry_rd_t'{
+                rd          : '{
                                 completed : dispatch_entry_i[i].ex.valid, // do not issue instr with exception to ex, direct complete
                                 present   : 1'b0, 
                                 rd        : dispatch_entry_i[i].rd,
@@ -232,7 +232,7 @@ import apd_pkg::*;
 
     generate
         for(i = 0; i < BACK_END_ISSUE_NUM; i++) begin
-            assign rob2rf_renaming_o[i] = rob2rf_renaming_t'{
+            assign rob2rf_renaming_o[i] = '{
                 valid   : dispatch_valid[i] & renaming_not_covered[i],
                 rd      : dispatch_entry_i[i].rd,
                 tag     : free_ptr_plusn[i],
@@ -590,7 +590,7 @@ import apd_pkg::*;
         for(int i = 0; i < BACK_END_ISSUE_NUM; i++) begin
             rob2rf_commit_o[i]   = '0;
             if((commit_valid[i] && (!rob_empty_en))) begin
-                rob2rf_commit_o[i] = rob2rf_commit_t'{
+                rob2rf_commit_o[i] = '{
                     wb_valid    :  (        rob_entry_q[oldest_ptr_plusn[i]].rd.present 
                                         || (
                                                 commit_a_csr_instr_finish_en
@@ -633,7 +633,7 @@ import apd_pkg::*;
                      && rob_entry_q[jump_ptr].rs1.rs inside {5'd1, 5'd5}
                      && rob_entry_q[jump_ptr].rs1.rs != rob_entry_q[jump_ptr].rd.rd;
 
-    assign rob2ras_commit_o = rob2ras_commit_t'{
+    assign rob2ras_commit_o = '{
             valid           : commit_valid[0] && !rob_empty_en,
             is_call         : is_call,
             is_ret          : is_ret,
@@ -785,7 +785,7 @@ import apd_pkg::*;
         end
     endgenerate
 
-    assign rob2perf_commit_o = rob2perf_commit_t'{
+    assign rob2perf_commit_o = '{
         valid           : resolved_branch_o.valid,
         is_call         : is_call,
         is_ret          : is_ret,

@@ -105,7 +105,7 @@ import apd_pkg::*;
     genvar i;
     generate
         for(i = 0; i < ALU_NUM; i++) begin
-            assign ex2rob_o[i] = ex2wb_t'{
+            assign ex2rob_o[i] = '{
                 valid   : is_entry_valid_i.alu_valid[i],
                 data    : alu_result[i],
                 ex      : '0,
@@ -117,7 +117,7 @@ import apd_pkg::*;
     endgenerate
     
     // mult
-    assign ex2rob_o[ALU_NUM] = ex2wb_t'{
+    assign ex2rob_o[ALU_NUM] = '{
         valid   : mult_valid,
         data    : mult_result,
         ex      : '0,
@@ -126,7 +126,7 @@ import apd_pkg::*;
         pc      : mult_data_pipe.pc
     };
     // branch
-    assign ex2rob_o[ALU_NUM+1] = ex2wb_t'{
+    assign ex2rob_o[ALU_NUM+1] = '{
         valid   : is_entry_valid_i.branch_valid,
         data    : branch_result_rd,
         ex      : '0,
@@ -135,7 +135,7 @@ import apd_pkg::*;
         pc      : branch_data_pipe.pc
     };
     // lsu
-    assign ex2rob_o[FU_NUM-2] = ex2wb_t'{
+    assign ex2rob_o[FU_NUM-2] = '{
         valid   : (lsu_valid && lsu_data_pipe.fu inside { LOAD }) || lsu_exception.valid,
         data    : lsu_result,
         ex      : lsu_exception,
@@ -144,7 +144,7 @@ import apd_pkg::*;
         pc      : lsu_data_pipe.pc
     };
     // csr
-    assign ex2rob_o[FU_NUM-1] = ex2wb_t'{
+    assign ex2rob_o[FU_NUM-1] = '{
         valid   : is_entry_valid_i.csr_valid,
         data    : csr_result,
         ex      : csr_exception_i,

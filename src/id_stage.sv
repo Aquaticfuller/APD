@@ -83,7 +83,7 @@ import apd_pkg::*;
     bpc_update_t        bpc_update;
     logic [BHT_NUM-1:0] choose_bht;
     bpc_prediction_t [ISSUE_NUM-1:0] bpc_predict;
-    assign bpc_update = bpc_update_t'{
+    assign bpc_update = '{
         valid       : rob2ras_commit_i.valid && rob2ras_commit_i.is_ret,
         pc          : rob2ras_commit_i.pc,
         mis_predict : rob2ras_commit_i.mis_predict,
@@ -177,7 +177,8 @@ import apd_pkg::*;
             end
         end
     endgenerate
-        
+
+`ifndef SYNTHESIS
     final begin
       for(int i = 0; i < ISSUE_NUM; i++) begin
         $display("for issue %d", i);
@@ -186,6 +187,7 @@ import apd_pkg::*;
         $display("bp_at_if_extra_cycle          = %d", bp_at_if_extra_cycle[i]);
       end
     end
+`endif
 
     assign bp_flush_o   = (bp_flush[0] || (bp_flush[1] && (!bp_flushed_at_if[0] || is_jal_id[1])) ) && update_en;
     assign bp_addr_o    = bp_flush[0] ? bp_addr[0] : bp_addr[1];
@@ -195,7 +197,7 @@ import apd_pkg::*;
     // --------------------
     // branch history table - PAg:  Per address history reg, global history table, 2 bit saturation counter
     bht_update_t bht_update;
-    assign bht_update = bht_update_t'{
+    assign bht_update = '{
         valid           :   resolved_branch_i.valid,
                         //  && (resolved_branch_i.cf_type inside { Branch }),
         pc              : resolved_branch_i.pc,

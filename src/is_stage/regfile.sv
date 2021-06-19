@@ -108,7 +108,11 @@ import apd_pkg::*;
 `ifndef LAB_TEST2
             // mem <= '0;
             mem <= '{default: 
-                        renameing_table_entry_t'{
+        `ifdef VCS
+                renameing_table_entry_t'{
+        `else
+                        '{
+        `endif
                             present : 1'b1,
                             tag     : '0,
                             value   : '0
@@ -118,13 +122,13 @@ import apd_pkg::*;
             // mem <= {5'd2: 64'h7f7e9b50, default: '0};
             mem <= '{
                       5'd2: 
-                        renameing_table_entry_t'{
+                        '{
                             present : 1'b1,
                             tag     : '0,
                             value   : 64'h7f7e9b50
                           } 
                       default: 
-                        renameing_table_entry_t'{
+                        '{
                             present : 1'b1,
                             tag     : '0,
                             value   : '0

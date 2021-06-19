@@ -771,6 +771,7 @@ package apd_pkg;
         logic           bp_at_if_extra_cycle;
     } bp_at_if_perf_counter_t;    
 
+`ifndef SYNTHESIS
     function automatic logic cache_rw_req_counter_update 
     (
         input  cache_perf_counter_t perf_i,
@@ -824,6 +825,6 @@ package apd_pkg;
             end
         end
     endfunction
-
+`endif
 
 endpackage // apd_pkg

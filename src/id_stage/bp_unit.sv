@@ -123,7 +123,7 @@ import apd_pkg::*;
     assign is_call_o    = is_call;
     assign is_ret_o     = is_ret;
 
-    assign bp_at_if_perf_o = bp_at_if_perf_counter_t'{
+    assign bp_at_if_perf_o = '{
         valid                        : 1'b1,
         bp_at_if_same_as_bp_at_id    : if_bp_at_if_same,
         bp_at_if_diff_with_bp_at_id  : if_bp_at_if_different,

@@ -3,7 +3,7 @@ module inst_buffer import apd_pkg::*;
 #(  
     parameter DEPTH = apd_pkg::IB_FIFO_DEPTH, 
     parameter LINEWIDTH = apd_pkg::FETCH_WIDTH,
-    parameter OFFSET_WIDTH = $clog2(apd_pkg::ApdDefaultConfig.ICacheWidth / 8),
+    parameter OFFSET_WIDTH = $clog2(ICACHE_LINE_WIDTH / 8),
     parameter ENTRIESPERLINE = LINEWIDTH/16
     ) // Depth is in 16-bit RVC instructions
 (

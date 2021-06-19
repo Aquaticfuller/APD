@@ -78,11 +78,11 @@ module bht_2bit_pag #(
     // prediction output
     generate
         for (i = 0; i < apd_pkg::ISSUE_NUM; i++) begin : gen_bht_output
-            assign bht_prediction_o[i] = apd_pkg::bht_prediction_t'{
+            assign bht_prediction_o[i] = '{
                         valid   : 1,
                         taken   : ght_q[read_gh_idx[i]][1] == 1'b1
             };
-            // assign bht_prediction_o[i] = apd_pkg::bht_prediction_t'{
+            // assign bht_prediction_o[i] = '{
             //             valid   : ght_q[read_gh_idx[i]].valid,
             //             taken   : ght_q[read_gh_idx[i]].saturation_counter[1] == 1'b1
             // };

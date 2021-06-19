@@ -337,7 +337,7 @@ import apd_pkg::*; #(
                         bp_at_if_idx_plus1 = i + 1;
                     end
                     bp_at_if_idx       = i;
-                    bp_at_if[i]  = ib_entry_bp_performed_t'{
+                    bp_at_if[i]  = '{
                         valid           : bp_at_if_flush_pc_en,
                         taken           : 1,
                         predict_address : btb_prediction[i].target_address
@@ -362,7 +362,7 @@ import apd_pkg::*; #(
     always_comb begin : line_addr_bp_select_comb
         for(int i = 0; i < INSTR_PER_FETCH; i++) begin
             bp_at_if_shift_addr_idx[i] = i[$clog2(INSTR_PER_FETCH)-1:0] + bp_at_if_shift_q[$clog2(INSTR_PER_FETCH)-1:0];
-            line_addr_bp_select[i] = {  {fetch_addr_q[riscv_pkg::VLEN-1:$clog2(apd_pkg::ApdDefaultConfig.ICacheWidth / 8)]}, 
+            line_addr_bp_select[i] = {  {fetch_addr_q[riscv_pkg::VLEN-1:$clog2(ICACHE_LINE_WIDTH / 8)]}, 
                                         {bp_at_if_shift_addr_idx[i][$clog2(INSTR_PER_FETCH)-1:0]}, 
                                         {1'b0} };
         end

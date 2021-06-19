@@ -23,3 +23,5 @@ DVEfiles/
 *_output
 mapping/
 tb/rust
+
+*.v
